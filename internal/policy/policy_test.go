@@ -33,6 +33,11 @@ func TestEvaluate(t *testing.T) {
 		{"mcp__github__delete_file", map[string]any{}, TOTP},
 		{"mcp__gmail_personal__send_email", map[string]any{}, Ask},
 		{"mcp__mark__send_message", map[string]any{}, Ask},
+		{"mcp__claude_ai_Gmail__send_email", map[string]any{}, Ask},
+		{"mcp__claude_ai_Slack__slack_send_message", map[string]any{}, Ask},
+		{"mcp__claude_ai_Linear__create_comment", map[string]any{}, Allow},
+		{"mcp__claude_ai_Google_Drive__delete_file", map[string]any{}, TOTP},
+		{"mcp__claude_ai_Google_Calendar__list_events", map[string]any{}, Allow},
 		{"Write", map[string]any{"file_path": filepath.Join(proj, "a.go")}, Allow},
 		{"Edit", map[string]any{"file_path": filepath.Join(home, ".bashrc")}, Ask},
 	}

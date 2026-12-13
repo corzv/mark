@@ -67,6 +67,7 @@ var Builtins = []Rule{
 	{Tool: `^mcp__.*__(delete|remove|destroy|drop)\w*$`, Level: TOTP, Reason: "borra recursos"},
 	{Tool: `^mcp__.*(gmail|mail).*__(send|reply|forward)\w*$`, Level: Ask, Reason: "envía un correo"},
 	{Tool: `^mcp__mark__send_message$`, Level: Ask, Reason: "escribe a otra persona"},
+	{Tool: `^mcp__.*__\w*(send|post|reply)_?\w*(message|email|mail|comment|dm)\w*$`, Level: Ask, Reason: "escribe a otra persona"},
 	{Tool: `^mcp__.*__deploy\w*$`, Level: Ask, Reason: "deploy"},
 }
 
@@ -85,7 +86,8 @@ func New(userRules []Rule, def Level) (*Policy, error) {
 			return nil, fmt.Errorf("policy rule %d: invalid level %q", i, r.Level)
 		}
 		var err error
-		if r.toolRe, err = regexp.Compile(r.Tool); err != nil {
+		// Tool names vary in case across MCP servers (mcp__claude_ai_Gmail__…).
+		if r.toolRe, err = regexp.Compile(`(?i)` + r.Tool); err != nil {
 			return nil, fmt.Errorf("policy rule %d tool: %w", i, err)
 		}
 		if r.Match != "" {
