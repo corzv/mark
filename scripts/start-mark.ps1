@@ -14,6 +14,13 @@ if (-not $mutex.WaitOne(0)) {
     exit 0
 }
 Remove-Item $stopFlag -ErrorAction SilentlyContinue
+
+# Open Mark's window once per logon (banner, status, live activity). Closing it
+# doesn't stop Mark: it only reads Mark's files.
+if ($env:MARK_NO_CONSOLE -ne "1") {
+    Start-Process -FilePath $exe -ArgumentList "console" -WorkingDirectory $dir
+}
+
 $delay = 5
 try {
     while ($true) {

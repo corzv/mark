@@ -96,6 +96,12 @@ mark gmail-auth personal          # connect a Gmail account (one per alias)
 mark secret set github_personal   # store a token for a connection
 ```
 
+When Mark starts it opens its own window: the banner, what it is connected to, and a live feed of what you ask and what it does. Close it whenever you like; Mark keeps running in the background. Reopen it from the Start menu (**Mark**) or with `mark console`.
+
+<p align="center">
+  <img src="docs/console.png" alt="Mark's console window: ASCII banner, status and live activity" width="760">
+</p>
+
 Mark runs when you log in to Windows, under a supervisor that restarts it if it ever exits. It is not a Windows service on purpose: services have no desktop, so the hotkey, the speakers and browser automation wouldn't work. Logs live in `~/.mark/mark.log` and `~/.mark/supervisor.log`. To stop it, run `~/.mark/bin/stop-mark.ps1`; to start it again, `Start-ScheduledTask -TaskName Mark`.
 
 Every setting is documented in [config.example.yaml](config.example.yaml).

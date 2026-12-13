@@ -70,6 +70,8 @@ type Client struct {
 	maxAge  time.Duration
 	log     *slog.Logger
 	handler func(Incoming)
+	// OnState reports connection changes: waiting_qr, connected, disconnected, logged_out.
+	OnState func(string)
 	// OnStale receives owner messages that arrived while Mark was off (older than maxAge).
 	OnStale       func(Incoming)
 	onFirstOnline func()
@@ -137,6 +139,7 @@ func (c *Client) Start(ctx context.Context, handler func(Incoming), onFirstOnlin
 	for item := range qr {
 		switch item.Event {
 		case "code":
+			c.state("waiting_qr")
 			fmt.Println("\nScan with WhatsApp on Mark's phone (Settings → Linked devices → Link a device):")
 			qrterminal.GenerateHalfBlock(item.Code, qrterminal.L, os.Stdout)
 			if c.QRPage != nil {
@@ -325,6 +328,7 @@ func (c *Client) onEvent(evt any) {
 		c.onMessage(v)
 	case *events.Connected:
 		c.log.Info("whatsapp connected")
+		c.state("connected")
 		// Presence "available" is required for typing indicators to show.
 		_ = c.cli.SendPresence(context.Background(), types.PresenceAvailable)
 		c.onlineOnce.Do(func() {
@@ -337,8 +341,16 @@ func (c *Client) onEvent(evt any) {
 		})
 	case *events.Disconnected:
 		c.log.Warn("whatsapp disconnected; whatsmeow will reconnect")
+		c.state("disconnected")
 	case *events.LoggedOut:
+		c.state("logged_out")
 		c.log.Error("whatsapp logged out: delete whatsapp.db in the data dir and restart to link again", "reason", v.Reason)
+	}
+}
+
+func (c *Client) state(s string) {
+	if c.OnState != nil {
+		c.OnState(s)
 	}
 }
 

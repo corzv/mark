@@ -24,8 +24,18 @@ $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoi
 Register-ScheduledTask -TaskName "Mark" -Action $action -Trigger $trigger -Settings $settings `
     -Description "Mark personal assistant (WhatsApp + Claude Code), supervised" -Force | Out-Null
 
+# Start menu shortcut to reopen Mark's window.
+$lnk = Join-Path ([Environment]::GetFolderPath("Programs")) "Mark.lnk"
+$sh = New-Object -ComObject WScript.Shell
+$sc = $sh.CreateShortcut($lnk)
+$sc.TargetPath = Join-Path $bin "mark.exe"
+$sc.Arguments = "console"
+$sc.WorkingDirectory = Join-Path $HOME ".mark"
+$sc.Description = "Mark: status and live activity"
+$sc.Save()
+
 Start-ScheduledTask -TaskName "Mark"
 Start-Sleep -Seconds 3
-$p = Get-Process mark -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$bin*" }
-if ($p) { Write-Host "Installed and running (PID $($p.Id)). Log: $HOME\.mark\mark.log" }
+$p = Get-CimInstance Win32_Process -Filter "Name='mark.exe'" | Where-Object { $_.CommandLine -notmatch "console" }
+if ($p) { Write-Host "Installed and running (PID $($p.ProcessId)). Log: $HOME\.mark\mark.log" }
 else { Write-Warning "Installed, but Mark is not running yet; check $HOME\.mark\supervisor.log" }

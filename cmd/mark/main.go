@@ -4,6 +4,7 @@
 //	mark totp-setup                       enroll the authenticator app
 //	mark secret set|get-names|delete NAME manage encrypted secrets
 //	mark gmail-auth ALIAS                 connect a Gmail account
+//	mark console                          Mark's window: banner, status and live activity
 package main
 
 import (
@@ -25,6 +26,7 @@ import (
 	"mark/internal/claude"
 	"mark/internal/config"
 	"mark/internal/connections"
+	"mark/internal/console"
 	"mark/internal/desktop"
 	"mark/internal/gitguard"
 	"mark/internal/gmail"
@@ -66,8 +68,10 @@ func main() {
 		err = secretCmd(*configPath, fs.Args())
 	case "gmail-auth":
 		err = gmailAuth(*configPath, fs.Args())
+	case "console":
+		err = runConsole(*configPath)
 	default:
-		err = fmt.Errorf("unknown command %q (commands: totp-setup, secret, gmail-auth)", sub)
+		err = fmt.Errorf("unknown command %q (commands: console, totp-setup, secret, gmail-auth)", sub)
 	}
 	if err != nil {
 		log.Error("mark stopped", "err", err)
@@ -172,6 +176,14 @@ func run(configPath string, log *slog.Logger) error {
 		return err
 	}
 	defer client.Close()
+	status := console.Status{PID: os.Getpid(), StartedAt: time.Now(), WhatsApp: "connecting"}
+	_ = console.WriteStatus(cfg.DataDir, status)
+	client.OnState = func(s string) {
+		status.WhatsApp = s
+		if err := console.WriteStatus(cfg.DataDir, status); err != nil {
+			log.Warn("write status", "err", err)
+		}
+	}
 	client.QRPage = qrpage.New(filepath.Join(cfg.DataDir, "run"), "whatsapp", "Vincular WhatsApp con Mark")
 	client.OpenPage = desktop.Open
 
@@ -326,4 +338,14 @@ func gmailAuth(configPath string, args []string) error {
 		fmt.Println("Gmail account", args[0], "connected.")
 	}
 	return err
+}
+
+func runConsole(configPath string) error {
+	cfg, err := loadConfig(configPath)
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return console.Run(ctx, cfg, os.Stdout)
 }
