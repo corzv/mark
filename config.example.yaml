@@ -1,0 +1,112 @@
+# Mark configuration. Copy to ~/.mark/config.yaml and edit.
+
+# The only number Mark obeys: country code + number, digits only (no +).
+owner_phone: "5215512345678"
+# How Mark introduces you when it writes to other people.
+owner_name: Your Name
+
+# Where Mark keeps its state: mark.db, whatsapp.db, inbox/, secrets/, git-hooks/. Default: ~/.mark
+# data_dir: ~/.mark
+
+claude:
+  # Claude Code executable. On Windows the npm shim is resolved to the native claude.exe.
+  path: claude
+  default_account: personal
+  # One entry per Claude account. Log in once per account:
+  #   $env:CLAUDE_CONFIG_DIR = "<config_dir>"; claude
+  accounts:
+    personal:
+      config_dir: ~/.claude
+    work:
+      config_dir: ~/.claude-personal
+  # Extra tools that never need approval. Everything else goes through `permissions`.
+  allowed_tools: []
+  # model: claude-opus-5-5
+  # style_prompt_file: ~/.mark/style.md   # replaces the built-in chat style
+
+# Working directories, switch with /project <name>.
+projects:
+  mark: ~/dev/mark
+default_project: mark
+
+# People Mark may write to (send_message). Every message needs your "si".
+contacts:
+  alex: "5215511111111"
+
+chat:
+  max_message_chars: 1200   # longer paragraphs get split
+  max_messages: 6           # more paragraphs than this get merged
+  progress_interval: 20s    # at most one "⚙️ tool" update per interval
+  max_message_age: 15m      # ignore messages older than this (e.g. after downtime)
+  idle_timeout: 20m         # close the Claude process after this much silence (session stays resumable)
+
+# Tool-call approvals. Levels: allow | ask (reply "si") | totp (authenticator code) | deny.
+# Built-in rules already guard destructive commands, prod deploys, force pushes,
+# destructive SQL, deletes, emails and messages to others. Yours run first.
+permissions:
+  default: allow
+  timeout: 10m
+  rules:
+    # - tool: ^Bash$
+    #   match: \bterraform\s+apply\b
+    #   level: totp
+    #   reason: infraestructura
+
+# Alerts outside WhatsApp (kill switch, critical approvals, bad codes). Install the ntfy app
+# and subscribe to a long random topic.
+alerts:
+  ntfy_url: ""   # e.g. https://ntfy.sh/mark-<long-random-string>
+
+voice:
+  # Installed by scripts/setup-voice.ps1
+  whisper_cli: ~/.mark/tools/whisper/Release/whisper-cli.exe
+  whisper_model: ~/.mark/tools/whisper/ggml-large-v3-turbo-q5_0.bin
+  language: es
+  tts_voice: es-MX-DaliaNeural   # edge-tts voice; empty disables spoken replies
+  # python: python
+  # ffmpeg: ffmpeg
+
+# Talk to Mark at the PC: hold the hotkey, speak, release. Replies are spoken.
+desktop:
+  enabled: false
+  hotkey: ctrl+alt+m
+  # mic: "Micrófono (HyperX Cloud III)"   # default: first microphone
+
+# Built-in multi-account Gmail (search, read, draft, send-with-approval).
+# Create an OAuth client of type "Desktop app" in Google Cloud, enable the Gmail API,
+# publish the consent screen to "In production" (tokens in "Testing" expire in 7 days),
+# then run `mark gmail-auth <alias>` once per account.
+gmail:
+  credentials: ""   # e.g. ~/.mark/google-client.json
+  accounts:
+    personal: you@gmail.com
+    # work: you@company.com
+
+# Other MCP servers, one entry per service *and account*. Tools appear as mcp__<name>__*.
+# Store tokens with `mark secret set NAME` (or /secret NAME VALUE on WhatsApp) and
+# reference them as ${secret:NAME}. `accounts` limits a connection to some Claude accounts.
+connections:
+  # - name: github_personal
+  #   type: http
+  #   url: https://api.githubcopilot.com/mcp/
+  #   headers: { Authorization: "Bearer ${secret:github_personal}" }
+  # - name: github_work
+  #   accounts: [work]
+  #   type: http
+  #   url: https://api.githubcopilot.com/mcp/
+  #   headers: { Authorization: "Bearer ${secret:github_work}" }
+  # - name: supabase_work
+  #   type: http
+  #   url: https://mcp.supabase.com/mcp?project_ref=<ref>
+  #   headers: { Authorization: "Bearer ${secret:supabase_pat}" }
+  # - name: linear
+  #   type: http
+  #   url: https://mcp.linear.app/mcp
+  #   headers: { Authorization: "Bearer ${secret:linear_api_key}" }
+  # - name: railway
+  #   type: stdio
+  #   command: npx
+  #   args: ["-y", "@railway/mcp-server"]
+  #   env: { RAILWAY_API_TOKEN: "${secret:railway}" }
+  # Services that only support OAuth (e.g. Vercel, Sentry): add them once per Claude account
+  # with `claude mcp add --transport http <name> <url>` and log in with /mcp in that account.

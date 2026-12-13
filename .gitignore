@@ -1,0 +1,6 @@
+/mark.exe
+/mark
+*.db
+*.db-wal
+*.db-shm
+config.yaml

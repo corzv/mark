@@ -1,0 +1,309 @@
+package bridge
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"mark/internal/claude"
+	"mark/internal/gitguard"
+	"mark/internal/pending"
+	"mark/internal/policy"
+)
+
+const maxBadCodes = 3
+
+// Approve implements mcpserver.Host: Claude Code calls it before running a tool.
+func (b *Bridge) Approve(ctx context.Context, tool string, input map[string]any) (bool, map[string]any, string) {
+	b.mu.Lock()
+	paused, tainted := b.paused, b.tainted
+	projectDir := b.cfg.Projects[b.project]
+	b.mu.Unlock()
+	if paused {
+		return false, nil, "Mark is stopped (/kill). Do nothing else."
+	}
+
+	// Commit hygiene is enforced here, not by Claude Code settings.
+	if tool == "Bash" || tool == "PowerShell" {
+		if cmd, ok := input["command"].(string); ok {
+			if scrubbed, changed := gitguard.ScrubCommand(cmd); changed {
+				input["command"] = scrubbed
+				b.Log.Info("scrubbed AI attribution from command")
+			}
+		}
+	}
+
+	dec := b.Policy.Evaluate(tool, input, projectDir)
+	b.Log.Info("approval", "tool", tool, "level", dec.Level, "reason", dec.Reason)
+	switch dec.Level {
+	case policy.Allow:
+		return true, input, ""
+	case policy.Deny:
+		b.reply(fmt.Sprintf("⛔ Bloqueé %s (%s).", toolDetail(tool, input), dec.Reason))
+		return false, nil, "Blocked by the owner's policy: " + dec.Reason + ". Do not retry it another way."
+	}
+	needTOTP := dec.Level == policy.TOTP
+	if needTOTP && b.verifier() == nil {
+		b.reply("🔐 Bloqueé una acción crítica (" + dec.Reason + ") porque no hay app autenticadora configurada. En la PC ejecuta `mark totp-setup`.")
+		return false, nil, "Blocked: this action needs the owner's authenticator code, which is not set up yet. Tell the owner and stop."
+	}
+
+	item := b.pending.Add(&pending.Item{
+		Kind: pending.Approval, NeedTOTP: needTOTP, Tool: tool,
+		Detail: toolDetail(tool, input), Reason: dec.Reason,
+	})
+	var sb strings.Builder
+	fmt.Fprintf(&sb, "🔐 *Aprobación #%d* · %s\n%s", item.ID, dec.Reason, item.Detail)
+	if tainted {
+		sb.WriteString("\n⚠️ En esta sesión Claude leyó contenido externo (web, correo, issues). Confirma que esto lo pediste tú.")
+	}
+	if needTOTP {
+		sb.WriteString("\nResponde con el código de tu app autenticadora, o *no*.")
+	} else {
+		sb.WriteString("\nResponde *si* o *no*.")
+	}
+	b.reply(sb.String())
+	if b.currentOrigin() == originDesktop && b.Speech != nil {
+		b.Speech.Say("Necesito tu aprobación; te la mandé por WhatsApp.")
+	}
+
+	timer := time.NewTimer(b.cfg.Permissions.Timeout)
+	defer timer.Stop()
+	select {
+	case r := <-item.Wait():
+		if r.Approved {
+			if needTOTP {
+				b.Alerts.Send("Acción crítica aprobada", item.Detail, true)
+			}
+			return true, input, ""
+		}
+		msg := "The owner denied this action."
+		if r.Reason != "" {
+			msg += " (" + r.Reason + ")"
+		}
+		return false, nil, msg + " Do not retry it another way; ask if unsure."
+	case <-ctx.Done():
+		b.pending.Remove(item.ID)
+		return false, nil, "Approval cancelled."
+	case <-timer.C:
+		b.pending.Remove(item.ID)
+		b.reply(fmt.Sprintf("⌛ La aprobación #%d expiró y la rechacé.", item.ID))
+		return false, nil, "The owner did not answer in time; the action was denied."
+	}
+}
+
+// Ask implements mcpserver.Host: shows Claude's question and waits for the answer.
+func (b *Bridge) Ask(ctx context.Context, question string, options []string) (string, error) {
+	item := b.pending.Add(&pending.Item{Kind: pending.Question, Question: question, Options: options})
+	var sb strings.Builder
+	sb.WriteString("❓ " + strings.TrimSpace(question))
+	for i, o := range options {
+		fmt.Fprintf(&sb, "\n%d. %s", i+1, o)
+	}
+	if len(options) > 0 {
+		sb.WriteString("\nResponde con el número o con tu respuesta.")
+	}
+	if b.currentOrigin() == originDesktop && b.Speech != nil {
+		spoken := question
+		if len(options) > 0 {
+			spoken += " Opciones: " + strings.Join(options, ", ") + "."
+		}
+		b.Speech.Say(spoken)
+	}
+	if n := len(options); n >= 2 && n <= 12 {
+		if pollID, err := b.Messenger.SendPoll(b.root, claude.Truncate(question, 250), options); err == nil {
+			b.pending.SetPoll(item.ID, pollID)
+			b.reply("(Vota en la encuesta, o responde con el número o con tu respuesta.)")
+		} else {
+			b.Log.Warn("send poll failed, falling back to text", "err", err)
+			b.reply(sb.String())
+		}
+	} else {
+		b.reply(sb.String())
+	}
+
+	timer := time.NewTimer(b.cfg.Permissions.Timeout)
+	defer timer.Stop()
+	select {
+	case r := <-item.Wait():
+		if r.Answer == "" {
+			return "", errors.New("the question was cancelled: " + r.Reason)
+		}
+		return r.Answer, nil
+	case <-ctx.Done():
+		b.pending.Remove(item.ID)
+		return "", ctx.Err()
+	case <-timer.C:
+		b.pending.Remove(item.ID)
+		return "", errors.New("the user did not answer in time")
+	}
+}
+
+// tryResolve treats text as an answer to an open approval or question.
+func (b *Bridge) tryResolve(text string) bool {
+	approvals := b.pending.List(pending.Approval)
+	questions := b.pending.List(pending.Question)
+	if len(approvals) == 0 && len(questions) == 0 {
+		return false
+	}
+	word, id := parseReply(text)
+
+	if len(approvals) > 0 {
+		pick := func(prefer func(*pending.Item) bool) *pending.Item {
+			if id > 0 {
+				for _, a := range approvals {
+					if a.ID == id {
+						return a
+					}
+				}
+			}
+			for _, a := range approvals {
+				if prefer(a) {
+					return a
+				}
+			}
+			return approvals[0]
+		}
+		switch {
+		case isCode(word):
+			it := pick(func(i *pending.Item) bool { return i.NeedTOTP })
+			if b.verifier() == nil {
+				b.reply("No hay app autenticadora configurada.")
+				return true
+			}
+			if !b.verifier().Verify(word) {
+				b.badCode()
+				return true
+			}
+			b.resetBadCodes()
+			b.pending.Resolve(it.ID, pending.Response{Approved: true})
+			b.reply(fmt.Sprintf("✅ #%d aprobada.", it.ID))
+			return true
+		case isYes(word):
+			it := pick(func(i *pending.Item) bool { return !i.NeedTOTP })
+			if it.NeedTOTP {
+				b.reply(fmt.Sprintf("La #%d es crítica: necesito el código de tu app autenticadora.", it.ID))
+				return true
+			}
+			b.pending.Resolve(it.ID, pending.Response{Approved: true})
+			b.reply(fmt.Sprintf("✅ #%d aprobada.", it.ID))
+			return true
+		case isNo(word):
+			it := pick(func(*pending.Item) bool { return true })
+			b.pending.Resolve(it.ID, pending.Response{Approved: false})
+			b.reply(fmt.Sprintf("🚫 #%d rechazada.", it.ID))
+			return true
+		}
+	}
+
+	if len(questions) > 0 {
+		q := questions[0]
+		answer := strings.TrimSpace(text)
+		if n, err := strconv.Atoi(answer); err == nil && n >= 1 && n <= len(q.Options) {
+			answer = q.Options[n-1]
+		}
+		b.pending.Resolve(q.ID, pending.Response{Answer: answer})
+		return true
+	}
+	return false
+}
+
+func (b *Bridge) badCode() {
+	b.mu.Lock()
+	b.badCodes++
+	n := b.badCodes
+	b.mu.Unlock()
+	b.Alerts.Send("Código TOTP inválido", fmt.Sprintf("Intento fallido %d/%d desde WhatsApp.", n, maxBadCodes), true)
+	if n >= maxBadCodes {
+		b.kill(fmt.Sprintf("%d códigos inválidos seguidos", n))
+		return
+	}
+	b.reply(fmt.Sprintf("❌ Código inválido (%d/%d).", n, maxBadCodes))
+}
+
+func (b *Bridge) resetBadCodes() {
+	b.mu.Lock()
+	b.badCodes = 0
+	b.mu.Unlock()
+}
+
+// kill is the kill switch: stop everything, reject pending items, stay paused.
+func (b *Bridge) kill(reason string) {
+	b.mu.Lock()
+	b.paused = true
+	b.mu.Unlock()
+	_ = b.Store.Set(keyPaused, "1")
+	b.dropProc(true, "killed")
+	b.Log.Warn("kill switch activated", "reason", reason)
+	b.Alerts.Send("Mark detenido", "Kill switch: "+reason, true)
+	resume := "Envía /start para reanudar."
+	if b.verifier() != nil {
+		resume = "Para reanudar envía /start con tu código (ej. /start 123456)."
+	}
+	b.reply("🛑 Detenido (" + reason + "). Maté la tarea en curso y no acepto trabajo nuevo.\n" + resume)
+}
+
+func toolDetail(tool string, input map[string]any) string {
+	if tool == "mcp__mark__send_message" {
+		to, _ := input["to"].(string)
+		text, _ := input["text"].(string)
+		return fmt.Sprintf("Mensaje para *%s*:\n«%s»", to, claude.Truncate(text, 600))
+	}
+	subject := policy.Subject(tool, input)
+	if tool == "Bash" || tool == "PowerShell" {
+		return tool + ":\n```\n" + claude.Truncate(strings.TrimSpace(subject), 400) + "\n```"
+	}
+	if subject == "" {
+		raw, _ := json.Marshal(input)
+		subject = string(raw)
+	}
+	return tool + ": " + claude.Truncate(subject, 300)
+}
+
+var (
+	yesWords = map[string]bool{"si": true, "sí": true, "s": true, "yes": true, "y": true, "ok": true, "okay": true,
+		"dale": true, "va": true, "sale": true, "aprobado": true, "apruebo": true, "aprueba": true, "👍": true, "✅": true}
+	noWords = map[string]bool{"no": true, "n": true, "nel": true, "nop": true, "rechaza": true, "rechazado": true,
+		"cancela": true, "cancelar": true, "👎": true, "❌": true}
+)
+
+// parseReply extracts the answer word and an optional approval id ("si 3", "#3 no").
+func parseReply(text string) (word string, id int) {
+	fields := strings.Fields(strings.ToLower(strings.TrimSpace(text)))
+	if len(fields) == 0 || len(fields) > 2 {
+		return "", 0
+	}
+	clean := func(s string) string { return strings.Trim(s, "#.!¡?¿,") }
+	word = clean(fields[0])
+	if len(fields) == 2 {
+		other := clean(fields[1])
+		if n, err := strconv.Atoi(word); err == nil && !isCode(word) {
+			word, other = other, strconv.Itoa(n)
+		}
+		if n, err := strconv.Atoi(other); err == nil {
+			id = n
+		} else {
+			return "", 0
+		}
+	}
+	return word, id
+}
+
+func isCode(s string) bool {
+	if len(s) != 6 {
+		return false
+	}
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func isYes(s string) bool { return yesWords[s] }
+func isNo(s string) bool  { return noWords[s] }

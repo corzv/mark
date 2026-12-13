@@ -1,0 +1,330 @@
+// Command mark runs Mark: a WhatsApp ↔ Claude Code personal assistant.
+//
+//	mark [-config path] [-debug]          run the assistant
+//	mark totp-setup                       enroll the authenticator app
+//	mark secret set|get-names|delete NAME manage encrypted secrets
+//	mark gmail-auth ALIAS                 connect a Gmail account
+package main
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"log/slog"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/mdp/qrterminal/v3"
+
+	"mark/internal/alert"
+	"mark/internal/bridge"
+	"mark/internal/claude"
+	"mark/internal/config"
+	"mark/internal/connections"
+	"mark/internal/desktop"
+	"mark/internal/gitguard"
+	"mark/internal/gmail"
+	"mark/internal/mcpserver"
+	"mark/internal/policy"
+	"mark/internal/qrpage"
+	"mark/internal/secret"
+	"mark/internal/store"
+	"mark/internal/totp"
+	"mark/internal/voice"
+	"mark/internal/wa"
+	"mark/prompts"
+)
+
+func main() {
+	args := os.Args[1:]
+	sub := ""
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		sub, args = args[0], args[1:]
+	}
+	fs := flag.NewFlagSet("mark", flag.ExitOnError)
+	configPath := fs.String("config", "", "path to config.yaml (default ~/.mark/config.yaml)")
+	debug := fs.Bool("debug", false, "verbose logging")
+	_ = fs.Parse(args)
+
+	level := slog.LevelInfo
+	if *debug {
+		level = slog.LevelDebug
+	}
+	log := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: level}))
+
+	var err error
+	switch sub {
+	case "":
+		err = run(*configPath, log)
+	case "totp-setup":
+		err = totpSetup(*configPath)
+	case "secret":
+		err = secretCmd(*configPath, fs.Args())
+	case "gmail-auth":
+		err = gmailAuth(*configPath, fs.Args())
+	default:
+		err = fmt.Errorf("unknown command %q (commands: totp-setup, secret, gmail-auth)", sub)
+	}
+	if err != nil {
+		log.Error("mark stopped", "err", err)
+		os.Exit(1)
+	}
+}
+
+func loadConfig(path string) (*config.Config, error) {
+	if path == "" {
+		p, err := config.DefaultPath()
+		if err != nil {
+			return nil, err
+		}
+		path = p
+	}
+	cfg, err := config.Load(path)
+	if err != nil {
+		return nil, err
+	}
+	return cfg, os.MkdirAll(cfg.DataDir, 0o700)
+}
+
+func totpKeyPath(cfg *config.Config) string     { return filepath.Join(cfg.DataDir, "totp.key") }
+func totpPendingPath(cfg *config.Config) string { return filepath.Join(cfg.DataDir, "totp.pending") }
+
+func run(configPath string, log *slog.Logger) error {
+	cfg, err := loadConfig(configPath)
+	if err != nil {
+		return err
+	}
+	st, err := store.Open(filepath.Join(cfg.DataDir, "mark.db"))
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+
+	runner, err := claude.NewRunner(cfg.Claude.Path, log)
+	if err != nil {
+		return err
+	}
+	pol, err := policy.New(cfg.Permissions.Rules, cfg.Permissions.Default)
+	if err != nil {
+		return err
+	}
+	verifier, err := totp.Load(totpKeyPath(cfg))
+	if err != nil {
+		return fmt.Errorf("load totp key: %w", err)
+	}
+	if verifier == nil {
+		log.Warn("no authenticator active: critical actions are blocked; run `mark totp-setup`, then send /totp CODE")
+	}
+
+	hooksDir := filepath.Join(cfg.DataDir, "git-hooks")
+	if err := gitguard.InstallHooks(hooksDir); err != nil {
+		return fmt.Errorf("install git hooks: %w", err)
+	}
+	// Long approvals must not hit Claude Code's MCP tool timeout.
+	toolTimeoutMS := (cfg.Permissions.Timeout.Milliseconds()) + 60_000
+	extraEnv := append(gitguard.Env(os.Environ(), hooksDir), fmt.Sprintf("MCP_TOOL_TIMEOUT=%d", toolTimeoutMS))
+
+	style := prompts.Style
+	if cfg.Claude.StylePromptFile != "" {
+		raw, err := os.ReadFile(cfg.Claude.StylePromptFile)
+		if err != nil {
+			return fmt.Errorf("read style prompt: %w", err)
+		}
+		style = string(raw)
+	}
+	style += prompts.Context(cfg.OwnerName, cfg.ContactNames())
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	mcpSrv, err := mcpserver.Listen(log)
+	if err != nil {
+		return err
+	}
+	defer mcpSrv.Close()
+
+	vault, err := secret.OpenVault(filepath.Join(cfg.DataDir, "secrets"))
+	if err != nil {
+		return err
+	}
+	var mail mcpserver.Mail
+	if cfg.Gmail.Credentials != "" {
+		gm, err := gmail.New(cfg.Gmail.Credentials, cfg.Gmail.Accounts, vault)
+		if err != nil {
+			return err
+		}
+		mail = gm
+	}
+	runDir := filepath.Join(cfg.DataDir, "run")
+	mcpConfigFor := func(account string) (string, []string, error) {
+		servers, warnings := connections.Build(map[string]any{mcpserver.ServerName: mcpSrv.Entry()}, cfg.Connections, account, vault)
+		path, err := connections.WriteFile(runDir, account, servers)
+		return path, warnings, err
+	}
+
+	inbox := filepath.Join(cfg.DataDir, "inbox")
+	client, err := wa.Open(ctx, filepath.Join(cfg.DataDir, "whatsapp.db"), inbox, cfg.OwnerPhone, cfg.Chat.MaxMessageAge, log)
+	if err != nil {
+		return err
+	}
+	defer client.Close()
+	client.QRPage = qrpage.New(filepath.Join(cfg.DataDir, "run"), "whatsapp", "Vincular WhatsApp con Mark")
+	client.OpenPage = desktop.Open
+
+	deps := bridge.Deps{
+		Config: cfg, Store: st, Messenger: client, Runner: runner, Log: log, Style: style,
+		Policy: pol, TOTP: verifier, Alerts: alert.New(cfg.Alerts.NtfyURL, log),
+		MCPConfigFor: mcpConfigFor, ExtraEnv: extraEnv, Inbox: inbox, Vault: vault,
+		TOTPPendingPath: totpPendingPath(cfg), TOTPKeyPath: totpKeyPath(cfg),
+	}
+	v := cfg.Voice
+	tr, err := voice.NewTranscriber(v.WhisperCLI, v.WhisperModel, v.Language, v.FFmpeg)
+	if err != nil {
+		return err
+	}
+	if tr != nil { // keep the interface nil when not configured
+		deps.Transcriber = tr
+	} else {
+		log.Warn("voice notes disabled: set voice.whisper_cli and voice.whisper_model (scripts/setup-voice.ps1)")
+	}
+	sp, err := voice.NewSpeaker(v.Python, v.TTSVoice, v.FFmpeg)
+	if err != nil {
+		return err
+	}
+	if sp != nil {
+		deps.Speaker = sp
+	}
+	deps.Show = desktop.Open
+	var desk *desktop.Desktop
+	if cfg.Desktop.Enabled {
+		desk = &desktop.Desktop{Hotkey: cfg.Desktop.Hotkey, Mic: cfg.Desktop.Mic, FFmpeg: v.FFmpeg,
+			Transcriber: tr, Speaker: sp, Log: log}
+		deps.Speech = desk
+	}
+	br := bridge.New(ctx, deps)
+	if desk != nil {
+		desk.OnSpeech = br.HandleDesktop
+		if err := desk.Start(ctx); err != nil {
+			return fmt.Errorf("desktop voice: %w", err)
+		}
+	}
+	defer br.Close()
+	mcpSrv.Serve(br, mail)
+
+	if err := client.Start(ctx, br.HandleIncoming, br.Announce); err != nil {
+		return err
+	}
+	log.Info("mark is running", "owner", cfg.OwnerPhone, "data_dir", cfg.DataDir)
+
+	<-ctx.Done()
+	log.Info("shutting down")
+	return nil
+}
+
+func totpSetup(configPath string) error {
+	cfg, err := loadConfig(configPath)
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(totpKeyPath(cfg)); err == nil {
+		return errors.New("an authenticator is already active; delete " + totpKeyPath(cfg) + " first to replace it")
+	}
+	key, err := totp.Generate(cfg.OwnerName)
+	if err != nil {
+		return err
+	}
+	if err := totp.Save(totpPendingPath(cfg), key); err != nil {
+		return err
+	}
+	page := qrpage.New(filepath.Join(cfg.DataDir, "run"), "totp", "Mark · app autenticadora")
+	if err := page.Show(key.URL(), "Escanea con tu app autenticadora (Google Authenticator, Authy, 1Password…). "+
+		"Después mándale a Mark por WhatsApp: /totp y el código de 6 dígitos. Clave manual: "+key.Secret()); err != nil {
+		return err
+	}
+	_ = desktop.Open(page.HTMLPath())
+	fmt.Println("Scan the QR shown in the browser (or enter the secret manually):", key.Secret())
+	qrterminal.GenerateHalfBlock(key.URL(), qrterminal.L, os.Stdout)
+	fmt.Println("Then send Mark on WhatsApp: /totp <6-digit code>  — it activates without restarting.")
+	return nil
+}
+
+func secretCmd(configPath string, args []string) error {
+	cfg, err := loadConfig(configPath)
+	if err != nil {
+		return err
+	}
+	vault, err := secret.OpenVault(filepath.Join(cfg.DataDir, "secrets"))
+	if err != nil {
+		return err
+	}
+	usage := errors.New("usage: mark secret set NAME | mark secret list | mark secret delete NAME")
+	if len(args) == 0 {
+		return usage
+	}
+	switch args[0] {
+	case "list":
+		names, err := vault.Names()
+		for _, n := range names {
+			fmt.Println(n)
+		}
+		return err
+	case "set":
+		if len(args) != 2 {
+			return usage
+		}
+		fmt.Printf("Value for %s (input is visible; paste and press Enter): ", args[1])
+		value, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+		value = strings.TrimRight(value, "\r\n")
+		if value == "" {
+			return errors.New("empty value")
+		}
+		if err := vault.Set(args[1], value); err != nil {
+			return err
+		}
+		fmt.Println("Saved (encrypted for this Windows user).")
+		return nil
+	case "delete":
+		if len(args) != 2 {
+			return usage
+		}
+		return vault.Delete(args[1])
+	}
+	return usage
+}
+
+func gmailAuth(configPath string, args []string) error {
+	cfg, err := loadConfig(configPath)
+	if err != nil {
+		return err
+	}
+	if len(args) != 1 {
+		return errors.New("usage: mark gmail-auth ALIAS (aliases come from gmail.accounts in the config)")
+	}
+	if cfg.Gmail.Credentials == "" {
+		return errors.New("set gmail.credentials in the config first (Google OAuth Desktop app client JSON)")
+	}
+	vault, err := secret.OpenVault(filepath.Join(cfg.DataDir, "secrets"))
+	if err != nil {
+		return err
+	}
+	gm, err := gmail.New(cfg.Gmail.Credentials, cfg.Gmail.Accounts, vault)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer cancel()
+	err = gm.Authorize(ctx, args[0], func(u string) {
+		fmt.Println("Opening the browser to authorize Gmail. If it doesn't open, visit:\n" + u)
+		_ = desktop.Open(u)
+	})
+	if err == nil {
+		fmt.Println("Gmail account", args[0], "connected.")
+	}
+	return err
+}
