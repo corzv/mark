@@ -16,8 +16,10 @@ Copy-Item (Join-Path $PSScriptRoot "start-mark.ps1"), (Join-Path $PSScriptRoot "
 
 $pwsh = (Get-Command pwsh -ErrorAction SilentlyContinue).Source
 if (-not $pwsh) { $pwsh = (Get-Command powershell).Source }
-$action = New-ScheduledTaskAction -Execute $pwsh `
-    -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$(Join-Path $bin 'start-mark.ps1')`""
+# conhost --headless gives the supervisor a console with no window. With Windows
+# Terminal as the default terminal, -WindowStyle Hidden alone still opens an empty tab.
+$action = New-ScheduledTaskAction -Execute "$env:WINDIR\System32\conhost.exe" `
+    -Argument "--headless `"$pwsh`" -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$(Join-Path $bin 'start-mark.ps1')`""
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
     -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
