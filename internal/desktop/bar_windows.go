@@ -77,6 +77,7 @@ const (
 	modWin       = 0x8
 	modNoRepeat  = 0x4000
 	timerAutoHid = 2
+	timerBlur    = 3
 	barWidth     = 720 // CSS px
 	barMinHeight = 60
 )
@@ -187,6 +188,9 @@ func (b *bar) create(dataDir string, keys []int) error {
 		return fmt.Errorf("create window: %w", err)
 	}
 	b.hwnd = hwnd
+	// The first ShowWindow of a process obeys the show flag it was started with, and
+	// Mark is started hidden: spend that call here so the bar can be shown later.
+	procShowWindow.Call(hwnd, swHide)
 	round := uint32(2) // DWMWCP_ROUND
 	border := uint32(0x002f3234)
 	procDwmSetAttribute.Call(hwnd, 33, uintptr(unsafe.Pointer(&round)), 4)
@@ -264,13 +268,19 @@ func barWndProc(hwnd, msg, wp, lp uintptr) uintptr {
 		}
 	case wmActivate:
 		if wp&0xffff == 0 { // WA_INACTIVE
-			if b.idle() {
-				b.hide()
-			}
+			// Taking the focus from another app can bounce activation for a moment;
+			// hide only if the bar is still in the background a little later.
+			procSetTimer.Call(hwnd, timerBlur, 250, 0)
 		} else if b.web != nil {
 			b.web.Focus()
 		}
 	case wmTimer:
+		if wp == timerBlur {
+			procKillTimer.Call(hwnd, timerBlur)
+			if b.idle() && !b.focused() {
+				b.hide()
+			}
+		}
 		if wp == timerAutoHid {
 			procKillTimer.Call(hwnd, timerAutoHid)
 			if b.idle() && !b.focused() {

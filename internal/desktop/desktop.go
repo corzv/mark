@@ -374,10 +374,36 @@ func (d *Desktop) finish(ctx context.Context, r *recording) string {
 		return ""
 	}
 	text = strings.TrimSpace(text)
+	if phantom(text) {
+		d.Log.Info("ignored a phantom transcript", "text", text)
+		return ""
+	}
 	if text != "" {
 		d.Log.Info("heard", "text", text)
 	}
 	return text
+}
+
+// phantoms are what whisper tends to "hear" in silence or background noise.
+var phantoms = []string{
+	"gracias por ver el video", "gracias por ver", "suscríbete",
+	"thanks for watching", "thank you for watching", "[música]", "(música)", "[silencio]",
+}
+
+func phantom(text string) bool {
+	t := strings.ToLower(strings.Trim(text, " .!¡¿?"))
+	if t == "" {
+		return true
+	}
+	if strings.Contains(t, "amara.org") || strings.HasPrefix(t, "subtítulos realizados por") {
+		return true
+	}
+	for _, p := range phantoms {
+		if t == p || (strings.Contains(t, p) && len(t) < len(p)+25) {
+			return true
+		}
+	}
+	return false
 }
 
 var micRe = regexp.MustCompile(`"([^"]+)" \(audio\)`)

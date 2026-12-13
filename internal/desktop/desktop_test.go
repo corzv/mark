@@ -41,3 +41,16 @@ func TestParseHotkey(t *testing.T) {
 		t.Fatal("bad key accepted")
 	}
 }
+
+func TestPhantomTranscripts(t *testing.T) {
+	for _, s := range []string{"Gracias por ver el video.", "¡Suscríbete!", "Subtítulos realizados por la comunidad de Amara.org", "  "} {
+		if !phantom(s) {
+			t.Errorf("%q should be ignored", s)
+		}
+	}
+	for _, s := range []string{"Abre el video de YouTube que vimos ayer", "Gracias por ver el video, ahora mándale el resumen a Alex y abre el repo"} {
+		if phantom(s) {
+			t.Errorf("%q is a real request", s)
+		}
+	}
+}
