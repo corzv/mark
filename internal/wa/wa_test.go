@@ -15,3 +15,23 @@ func TestCanonicalPhone(t *testing.T) {
 		}
 	}
 }
+
+func TestSendAs(t *testing.T) {
+	cases := []struct {
+		mime, path string
+		want       mediaKind
+	}{
+		{"image/png", "a.png", asImage},
+		{"image/jpeg", "a.jpg", asImage},
+		{"image/webp", "a.webp", asDocument},
+		{"image/gif", "a.gif", asDocument},
+		{"image/svg+xml", "a.svg", asDocument},
+		{"audio/ogg", "note.ogg", asVoice},
+		{"application/pdf", "a.pdf", asDocument},
+	}
+	for _, c := range cases {
+		if got := sendAs(c.mime, c.path); got != c.want {
+			t.Errorf("%s: got %d want %d", c.path, got, c.want)
+		}
+	}
+}

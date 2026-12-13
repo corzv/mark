@@ -226,7 +226,28 @@ func (c *Client) SendPoll(ctx context.Context, question string, options []string
 	return resp.ID, nil
 }
 
-// SendFile sends a file to the owner: images inline, .ogg as a voice note, the rest as documents.
+type mediaKind int
+
+const (
+	asDocument mediaKind = iota
+	asImage
+	asVoice
+)
+
+// sendAs picks how WhatsApp should carry a file. Only JPEG and PNG render as photos;
+// WebP, GIF, HEIC, SVG… are accepted by the server but never shown, so they go as documents.
+func sendAs(mimeType, path string) mediaKind {
+	base := strings.TrimSpace(strings.SplitN(mimeType, ";", 2)[0])
+	switch {
+	case base == "image/jpeg" || base == "image/png":
+		return asImage
+	case strings.EqualFold(filepath.Ext(path), ".ogg"):
+		return asVoice
+	}
+	return asDocument
+}
+
+// SendFile sends a file to the owner: JPEG/PNG as photos, .ogg as a voice note, the rest as documents.
 func (c *Client) SendFile(ctx context.Context, path, caption string) error {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -237,8 +258,8 @@ func (c *Client) SendFile(ctx context.Context, path, caption string) error {
 		mimeType = http.DetectContentType(data)
 	}
 	var msg *waE2E.Message
-	switch {
-	case strings.HasPrefix(mimeType, "image/") && !strings.Contains(mimeType, "svg"):
+	switch sendAs(mimeType, path) {
+	case asImage:
 		up, err := c.cli.Upload(ctx, data, whatsmeow.MediaImage)
 		if err != nil {
 			return err
@@ -248,7 +269,7 @@ func (c *Client) SendFile(ctx context.Context, path, caption string) error {
 			URL: proto.String(up.URL), DirectPath: proto.String(up.DirectPath), MediaKey: up.MediaKey,
 			FileEncSHA256: up.FileEncSHA256, FileSHA256: up.FileSHA256, FileLength: proto.Uint64(up.FileLength),
 		}}
-	case strings.EqualFold(filepath.Ext(path), ".ogg"):
+	case asVoice:
 		up, err := c.cli.Upload(ctx, data, whatsmeow.MediaAudio)
 		if err != nil {
 			return err
