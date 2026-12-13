@@ -31,6 +31,7 @@ import (
 	"mark/internal/gitguard"
 	"mark/internal/gmail"
 	"mark/internal/mcpserver"
+	"mark/internal/media"
 	"mark/internal/policy"
 	"mark/internal/qrpage"
 	"mark/internal/secret"
@@ -211,6 +212,9 @@ func run(configPath string, log *slog.Logger) error {
 		deps.Speaker = sp
 	}
 	deps.Show = desktop.Open
+	deps.Sticker = func(ctx context.Context, path string) (string, bool, error) {
+		return media.StickerToPNG(ctx, v.Python, path)
+	}
 	var desk *desktop.Desktop
 	if cfg.Desktop.Enabled {
 		desk = &desktop.Desktop{Hotkey: cfg.Desktop.Hotkey, Mic: cfg.Desktop.Mic, FFmpeg: v.FFmpeg,

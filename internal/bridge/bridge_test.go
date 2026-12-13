@@ -513,3 +513,22 @@ func TestStaleMessagesAreReportedNotRun(t *testing.T) {
 		t.Fatal("stale message reached Claude")
 	}
 }
+
+func TestStickerReachesClaudeAsImage(t *testing.T) {
+	h := newHarness(t)
+	h.b.Sticker = func(_ context.Context, p string) (string, bool, error) { return p + ".png", true, nil }
+	h.b.HandleIncoming(wa.Incoming{Owner: true, Kind: wa.KindSticker, Path: "C:/inbox/s.webp"})
+	h.waitMsg(t, "echo: [Te envié un sticker animado")
+	if !strings.Contains(h.msg.all(), "C:/inbox/s.webp.png") {
+		t.Fatalf("converted path not passed: %s", h.msg.all())
+	}
+}
+
+func TestNoWhatsAppMessageOnStartup(t *testing.T) {
+	h := newHarness(t)
+	h.b.Announce()
+	time.Sleep(50 * time.Millisecond)
+	if got := h.msg.all(); got != "" {
+		t.Fatalf("startup sent a WhatsApp message: %q", got)
+	}
+}

@@ -33,6 +33,8 @@ func (b *Bridge) HandleIncoming(in wa.Incoming) {
 		}
 	case wa.KindAudio:
 		go b.handleVoiceNote(in.Path)
+	case wa.KindSticker:
+		go b.handleSticker(in)
 	case wa.KindImage, wa.KindDocument, wa.KindVideo:
 		prompt := fmt.Sprintf("[Te envié %s por WhatsApp: %s]", mediaLabel(in.Kind), in.Path)
 		if in.Kind == wa.KindVideo {
@@ -86,6 +88,24 @@ func (b *Bridge) handleVoiceNote(path string) {
 		return
 	}
 	b.submit("[Nota de voz transcrita; responde en texto salvo que pida audio] " + text)
+}
+
+// handleSticker lets Claude see a sticker, so it gets the tone or the joke.
+func (b *Bridge) handleSticker(in wa.Incoming) {
+	path, animated := in.Path, in.Animated
+	if b.Sticker != nil {
+		out, anim, err := b.Sticker(b.root, in.Path)
+		if err != nil {
+			b.Log.Warn("sticker conversion failed; passing the original", "err", err)
+		} else {
+			path, animated = out, anim || animated
+		}
+	}
+	kind := "un sticker"
+	if animated {
+		kind = "un sticker animado (cuadros en orden, de izquierda a derecha y de arriba abajo)"
+	}
+	b.submit(fmt.Sprintf("[Te envié %s por WhatsApp: %s] Ábrelo y reacciona como lo haría una persona: capta el humor o el tono, contesta corto y no lo describas salvo que te lo pida.", kind, path))
 }
 
 // handleContactMessage forwards what other people write to Mark. It never reaches
@@ -238,6 +258,8 @@ func mediaLabel(k wa.Kind) string {
 		return "un audio"
 	case wa.KindVideo:
 		return "un video"
+	case wa.KindSticker:
+		return "un sticker"
 	}
 	return "un mensaje"
 }

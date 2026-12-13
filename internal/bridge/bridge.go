@@ -83,7 +83,9 @@ type Deps struct {
 	Speaker         Speaker                   // nil: no voice replies
 	Speech          Speech                    // nil: no desktop voice
 	Show            func(target string) error // opens files/URLs on screen; nil: unavailable
-	Vault           *secret.Vault             // nil: no secrets
+	// Sticker converts a WhatsApp sticker for Claude (PNG; animated -> frame strip).
+	Sticker func(ctx context.Context, path string) (out string, animated bool, err error)
+	Vault   *secret.Vault // nil: no secrets
 	// MCPConfigFor builds the --mcp-config (file path or JSON) for an account, with
 	// warnings about connections that had to be skipped. Overrides MCPConfig.
 	MCPConfigFor func(account string) (string, []string, error)
@@ -174,23 +176,13 @@ func New(ctx context.Context, d Deps) *Bridge {
 	return b
 }
 
-// Announce tells the owner Mark is online.
+// Announce runs once WhatsApp is online. Mark doesn't message the owner on startup
+// (it only speaks when spoken to); the startup shows in the console and in ntfy.
 func (b *Bridge) Announce() {
 	b.mu.Lock()
-	paused, account, project := b.paused, b.account, b.project
+	paused := b.paused
 	b.mu.Unlock()
-	text := "👋 Mark en línea · cuenta *" + account + "* · proyecto *" + project + "*"
-	if paused {
-		text += "\n🔴 Sigo detenido por /kill. Envía /start para reanudar."
-	}
-	if b.verifier() == nil {
-		if b.pendingTOTP() != nil {
-			text += "\n🔐 Para activar la app autenticadora envía /totp seguido del código que muestra (ej. /totp 123456)."
-		} else {
-			text += "\n⚠️ Sin app autenticadora: las acciones críticas quedan bloqueadas. Ejecuta `mark totp-setup` en la PC."
-		}
-	}
-	b.reply(text)
+	b.Log.Info("mark online", "paused", paused, "authenticator", b.verifier() != nil)
 	b.Alerts.Send("Mark en línea", "Mark arrancó en la PC.", false)
 }
 

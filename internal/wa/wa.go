@@ -41,7 +41,8 @@ const (
 	KindAudio
 	KindVideo
 	KindPollVote
-	KindOther // stickers, contacts, locations…
+	KindSticker
+	KindOther // contacts, locations…
 )
 
 // Incoming is a direct message to Mark.
@@ -56,6 +57,7 @@ type Incoming struct {
 	Path     string // downloaded media (owner only)
 	MimeType string
 	FileName string
+	Animated bool     // stickers
 	PollID   string   // poll votes
 	Selected []string // poll votes: chosen option names
 	Time     time.Time
@@ -408,7 +410,10 @@ func (c *Client) onMessage(v *events.Message) {
 			return
 		}
 		in.Selected = c.optionNames(in.PollID, vote.GetSelectedOptions())
-	case msg.GetStickerMessage() != nil, msg.GetContactMessage() != nil, msg.GetLocationMessage() != nil:
+	case msg.GetStickerMessage() != nil:
+		m := msg.GetStickerMessage()
+		in.Kind, in.MimeType, in.Animated, media = KindSticker, m.GetMimetype(), m.GetIsAnimated(), m
+	case msg.GetContactMessage() != nil, msg.GetLocationMessage() != nil:
 		in.Kind = KindOther
 	default:
 		return // reactions, edits, protocol messages…

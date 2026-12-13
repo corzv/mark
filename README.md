@@ -35,7 +35,7 @@ Mark keeps one Claude Code process alive per account and project. Your messages 
 | **Chat** | Replies split into short WhatsApp messages, typing indicator, `⚙️` progress, markdown turned into WhatsApp formatting. |
 | **Approvals** | A policy sorts every action into `allow`, `ask` (reply *si*), `totp` (authenticator code) or `deny`. Built-in rules cover `rm -r`, force pushes, `reset --hard`, production deploys, destructive SQL, deletes, emails and messages to other people. |
 | **Questions** | When Claude needs a decision, you get a WhatsApp poll. Tap an option, or answer with text. |
-| **Media** | Voice notes are transcribed on your GPU with whisper.cpp (about 4 s). Claude opens the images and documents you send, and sends files back. Replies are text unless you ask for audio. |
+| **Media** | Voice notes are transcribed on your GPU with whisper.cpp (about 4 s). Claude opens the images, documents and stickers you send (animated ones as a strip of frames, so it gets the joke), and sends files back. Replies are text unless you ask for audio. |
 | **Your team** | Mark writes to your contacts from its own number ("Hi Alex, I'm Mark, Sam's assistant…"), after your OK. Their answers are forwarded to you and reach Claude only as untrusted data. |
 | **Voice at the PC** | Hold `Ctrl+Alt+M`, speak, release. Mark answers out loud and opens on screen whatever is easier to see than to hear. Talk over it to interrupt. |
 | **Accounts** | Several Claude accounts (`/account`), one session per account and project (`/project`), resumed across restarts. |

@@ -35,7 +35,7 @@ Mark mantiene un proceso de Claude Code vivo por cuenta y proyecto. Tus mensajes
 | **Chat** | Respuestas en mensajes cortos de WhatsApp, indicador de "escribiendo", avances con `⚙️` y markdown convertido al formato de WhatsApp. |
 | **Aprobaciones** | Una política clasifica cada acción en `allow`, `ask` (respondes *si*), `totp` (código de la app) o `deny`. Las reglas incluidas cubren `rm -r`, force push, `reset --hard`, deploys a producción, SQL destructivo, borrados, correos y mensajes a otras personas. |
 | **Preguntas** | Cuando Claude necesita que decidas, te llega una encuesta de WhatsApp. Tocas una opción o contestas con texto. |
-| **Multimedia** | Los audios se transcriben en tu GPU con whisper.cpp (unos 4 s). Claude abre las imágenes y documentos que mandas y te regresa archivos. Contesta en texto salvo que pidas audio. |
+| **Multimedia** | Los audios se transcriben en tu GPU con whisper.cpp (unos 4 s). Claude abre las imágenes, documentos y stickers que mandas (los animados como una tira de cuadros, para que entienda el chiste) y te regresa archivos. Contesta en texto salvo que pidas audio. |
 | **Tu equipo** | Mark le escribe a tus contactos desde su número ("Hola Alex, soy Mark, asistente de Sam…") después de tu OK. Sus respuestas te llegan reenviadas y a Claude solo como datos no confiables. |
 | **Voz en la PC** | Mantén `Ctrl+Alt+M`, habla y suelta. Mark contesta en voz alta y te abre en pantalla lo que es más fácil ver que escuchar. Si le hablas encima, se calla. |
 | **Cuentas** | Varias cuentas de Claude (`/account`) y una sesión por cuenta y proyecto (`/project`), que se retoma al reiniciar. |
