@@ -17,21 +17,14 @@
 
 ## How it works
 
-```mermaid
-flowchart LR
-    you(["You"]) -- WhatsApp --> wa["Mark's number<br/>(linked device)"]
-    you -. hold Ctrl+Alt+M .-> mic["Voice at the PC"]
-    subgraph pc ["Your PC"]
-        wa --> mark["mark (Go)"]
-        mic --> mark
-        mark <-- "stream-json" --> claude["Claude Code<br/>live session"]
-        claude -- tools --> mcp["MCP · mark<br/>approve · ask · files · email"]
-        mcp --> mark
-        claude --> tools["Shell · git · CLIs<br/>your MCP connections"]
-        mark --- db[("SQLite<br/>audit log")]
-    end
-    mark -. alerts .-> ntfy["ntfy on your phone"]
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/how-it-works-dark.svg">
+    <img src="docs/how-it-works-light.svg" alt="How Mark works: you write on WhatsApp or speak at the PC; mark drives a live Claude Code session on your PC; every tool call goes through the MCP mark server and the approval policy, which asks you when needed" width="100%">
+  </picture>
+</p>
+
+<p align="center"><sub>Drawn with <a href="https://euml.dev">eUML</a>.</sub></p>
 
 Mark keeps one Claude Code process alive per account and project. Your messages are written straight into it, so you can correct a task while it runs ("no, use the other table"). Every tool call goes through Mark's approval tool, where a policy decides what happens before anything touches your machine.
 

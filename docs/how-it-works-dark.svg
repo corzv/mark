@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" class="euml" viewBox="-42.650000000000006 -2 1451.1000000000001 809" role="img" aria-label="Mark — How it works" data-theme="dark"><style>
+/* Valores por defecto con :where (especificidad cero): cualquier sitio los reemplaza con
+   svg.euml { --euml-ink: ...; }. Tema claro, oscuro según el sistema, o fijo con data-theme. */
+:where(svg.euml){--euml-paper:#f4f4f2;--euml-sheet:#ffffff;--euml-ink:#262624;--euml-ink-2:#5e5e5a;--euml-ink-3:#8c8c87;--euml-f1:#efefec;--euml-f2:#dcdcd8;--euml-f3:#bdbdb7;--euml-zone:#ebebe8;--euml-line:#d4d4cf;--euml-shadow:rgba(38,38,36,.11);--euml-soft:rgba(38,38,36,.07);--euml-grid:#e3e3df;--euml-sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--euml-cond:"IBM Plex Sans Condensed","IBM Plex Sans","Arial Narrow",sans-serif;--euml-mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace}
+@media (prefers-color-scheme:dark){:where(svg.euml:not([data-theme="light"])){--euml-paper:#151514;--euml-sheet:#1d1d1c;--euml-ink:#ecebe6;--euml-ink-2:#a8a7a1;--euml-ink-3:#76756f;--euml-f1:#292927;--euml-f2:#373734;--euml-f3:#55544f;--euml-zone:#222220;--euml-line:#393936;--euml-shadow:rgba(0,0,0,.5);--euml-soft:rgba(0,0,0,.35);--euml-grid:#232322}}
+:where([data-theme="light"] svg.euml,svg.euml[data-theme="light"]){--euml-paper:#f4f4f2;--euml-sheet:#ffffff;--euml-ink:#262624;--euml-ink-2:#5e5e5a;--euml-ink-3:#8c8c87;--euml-f1:#efefec;--euml-f2:#dcdcd8;--euml-f3:#bdbdb7;--euml-zone:#ebebe8;--euml-line:#d4d4cf;--euml-shadow:rgba(38,38,36,.11);--euml-soft:rgba(38,38,36,.07);--euml-grid:#e3e3df}
+:where([data-theme="dark"] svg.euml,svg.euml[data-theme="dark"]){--euml-paper:#151514;--euml-sheet:#1d1d1c;--euml-ink:#ecebe6;--euml-ink-2:#a8a7a1;--euml-ink-3:#76756f;--euml-f1:#292927;--euml-f2:#373734;--euml-f3:#55544f;--euml-zone:#222220;--euml-line:#393936;--euml-shadow:rgba(0,0,0,.5);--euml-soft:rgba(0,0,0,.35);--euml-grid:#232322}
+svg.euml{font-family:var(--euml-sans)}
+.euml .ic{stroke:var(--euml-ink);fill:none;stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round;overflow:visible}
+.euml .a{fill:var(--euml-f1)} .euml .b{fill:var(--euml-f2)} .euml .c{fill:var(--euml-f3)} .euml .i{fill:var(--euml-ink)} .euml .w{fill:var(--euml-sheet)} .euml .n{stroke:none}
+.euml .tx{font:500 11px var(--euml-mono);fill:var(--euml-ink);stroke:none;text-anchor:middle}
+.euml .sh-e{fill:var(--euml-shadow);stroke:none}
+.euml .nm{font:600 12.5px var(--euml-sans);fill:var(--euml-ink);text-anchor:middle}
+/* Interfaz como bola: los conectores que llegan por abajo cruzan el nombre; el halo del fondo los deja pasar por detrás. */
+.euml [data-icon="uml-interface"] text{paint-order:stroke;stroke:var(--euml-paper);stroke-width:9px;stroke-linejoin:round}
+.euml .st{font:400 10px var(--euml-mono);fill:var(--euml-ink-2);text-anchor:middle}
+.euml .mt{font:400 10.5px var(--euml-mono);fill:var(--euml-ink);text-anchor:middle}
+.euml .sb{font:400 10.5px var(--euml-sans);fill:var(--euml-ink-2);text-anchor:middle}
+.euml .z{stroke:var(--euml-ink-3);stroke-width:1.2;fill:var(--euml-sheet)}
+.euml .z-platform{fill:var(--euml-zone);stroke:var(--euml-line);stroke-width:1.5}
+.euml .z-provider,.euml .z-repo{stroke-dasharray:5 4}
+.euml .z-repo2{fill:none;stroke-dasharray:2 3}
+.euml .z-private{fill:var(--euml-f1);stroke-dasharray:2 3}
+.euml .z-trust{fill:none;stroke:var(--euml-ink);stroke-width:1.6;stroke-dasharray:12 4 2 4}
+.euml .z-loop{stroke-dasharray:6 4;stroke:var(--euml-ink-2)}
+.euml .zt{font:600 12.5px var(--euml-sans);fill:var(--euml-ink)}
+.euml .zs{font:400 10.5px var(--euml-sans);fill:var(--euml-ink-2)}
+.euml .zt-xl{font:700 26px var(--euml-cond);fill:var(--euml-ink)}
+.euml .zs-m{font:400 12.5px var(--euml-mono);fill:var(--euml-ink-2)}
+.euml .e{fill:none;stroke:var(--euml-ink);stroke-width:1.4;stroke-linejoin:round;stroke-linecap:butt}
+.euml .e-webhook{stroke-dasharray:7 3 1.5 3}
+.euml .e-data{stroke-width:3}
+.euml .e-event{stroke-dasharray:.1 3.6;stroke-linecap:round;stroke-width:1.9}
+.euml .e-external{stroke-dasharray:9 5}
+.euml .e-publish{stroke-dasharray:3.5 3.5}
+.euml .e-stream{stroke-width:4;stroke-dasharray:2.5 2}
+.euml .e-dbl-out{stroke-width:5}
+.euml .e-dbl-in{stroke:var(--euml-sheet);stroke-width:2}
+.euml .e-delegate{stroke-width:2.2}
+.euml .e-tool{stroke-width:1.6}
+.euml .hd{fill:var(--euml-ink);stroke:none}
+.euml .hdo{fill:none;stroke:var(--euml-ink);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.euml .hdt{fill:var(--euml-sheet);stroke:var(--euml-ink);stroke-width:1.4;stroke-linejoin:round}
+.euml .hdf{fill:var(--euml-ink);stroke:var(--euml-ink);stroke-width:1.4;stroke-linejoin:round}
+.euml .e-dash{stroke-dasharray:6 4}
+.euml .cbox{fill:var(--euml-sheet);stroke:var(--euml-ink);stroke-width:1.5}
+.euml .cdiv{fill:none;stroke:var(--euml-ink);stroke-width:1.5}
+.euml .cnm{font:600 12.5px var(--euml-sans);fill:var(--euml-ink);text-anchor:middle}
+.euml .cnm.abs{font-style:italic}
+.euml .cnm.und,.euml .cmb.und{text-decoration:underline}
+.euml .cmb.abs{font-style:italic}
+.euml .ckw{font:400 11px var(--euml-sans);fill:var(--euml-ink-2);text-anchor:middle}
+.euml .cmb{font:400 11.5px var(--euml-sans);fill:var(--euml-ink)}
+.euml .el{font:400 10.5px var(--euml-sans);fill:var(--euml-ink-2)}
+.euml .cht{font:400 10.5px var(--euml-mono);fill:var(--euml-ink-2);text-anchor:middle}
+.euml .nft{fill:var(--euml-f2);stroke:var(--euml-ink);stroke-width:1.5;stroke-linejoin:round}
+.euml .nfs{fill:var(--euml-f3);stroke:var(--euml-ink);stroke-width:1.5;stroke-linejoin:round}
+.euml .cgl{fill:var(--euml-sheet);stroke:var(--euml-ink);stroke-width:1.2;stroke-linejoin:round}
+.euml .cgl-l{fill:none;stroke:var(--euml-ink);stroke-width:1.2;stroke-linejoin:round}
+.euml .ball{fill:var(--euml-sheet);stroke:var(--euml-ink);stroke-width:1.4}
+.euml .port{fill:var(--euml-f2);stroke:var(--euml-ink);stroke-width:1.2}
+.euml .cnote{fill:var(--euml-f1);stroke:var(--euml-ink);stroke-width:1.5;stroke-linejoin:round}
+.euml .cnote-f{fill:var(--euml-sheet);stroke:var(--euml-ink);stroke-width:1.5;stroke-linejoin:round}
+.euml .e-anchor{stroke-dasharray:3 3;stroke:var(--euml-ink-2);stroke-width:1.2}
+.euml .z-subject{fill:var(--euml-sheet);stroke:var(--euml-ink);stroke-width:1.4}
+.euml .z-partition{fill:var(--euml-sheet);stroke:var(--euml-ink);stroke-width:1.4}
+.euml .z-composite{fill:var(--euml-sheet);stroke:var(--euml-ink);stroke-width:1.4}
+.euml .z-fragment{fill:none;stroke:var(--euml-ink-2);stroke-width:1.2}
+.euml .zdiv{fill:none;stroke:var(--euml-ink);stroke-width:1.4}
+.euml .ztag{fill:var(--euml-f1);stroke:var(--euml-ink-2);stroke-width:1.2;stroke-linejoin:round}
+.euml .ztt{font:500 11px var(--euml-mono)}
+.euml .pfill{fill:var(--euml-f3);stroke:var(--euml-ink);stroke-width:1.4}
+.euml .pdia{fill:var(--euml-f1);stroke:var(--euml-ink);stroke-width:1.5;stroke-linejoin:round}
+.euml .life{fill:none;stroke:var(--euml-ink-3);stroke-width:1.2;stroke-dasharray:4 4}
+.euml .act{fill:var(--euml-f2);stroke:var(--euml-ink);stroke-width:1.2}
+.euml .destroy{fill:none;stroke:var(--euml-ink);stroke-width:1.8;stroke-linecap:round}
+.euml .lt{font:400 10.5px var(--euml-sans);fill:var(--euml-ink-2);text-anchor:middle}
+.euml .hit{fill:none;stroke:transparent;stroke-width:14;pointer-events:stroke}
+.euml .hit-box{fill:transparent;stroke:none}
+.euml .esel{fill:none;stroke:var(--euml-ink);stroke-opacity:.16;stroke-width:10;stroke-linecap:round;stroke-linejoin:round}
+.euml .sel2{fill:none;stroke:var(--euml-ink);stroke-width:1.2;vector-effect:non-scaling-stroke}
+.euml .hdl{fill:var(--euml-sheet);stroke:var(--euml-ink);stroke-width:1.2;vector-effect:non-scaling-stroke}
+.euml .key-box{fill:var(--euml-sheet);stroke:var(--euml-line);stroke-width:1.5}
+.euml .key-title{font:600 13px var(--euml-sans);fill:var(--euml-ink)}
+.euml .key-row{font:400 11.5px var(--euml-sans);fill:var(--euml-ink-2)}
+.euml .pk{fill:var(--euml-ink);stroke:var(--euml-sheet);stroke-width:1.5}
+.euml .pko{fill:var(--euml-sheet);stroke:var(--euml-ink);stroke-width:1.7}
+.euml .pkw{fill:var(--euml-sheet);stroke:var(--euml-ink);stroke-width:1.4}
+.euml .pkl{fill:none;stroke:var(--euml-ink);stroke-width:1.2}
+.euml .pkc{fill:none;stroke:var(--euml-ink);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.euml.nolbl .lt{display:none}
+.euml.nost .st{display:none}
+.euml.dim [data-node],.euml.dim [data-edge],.euml.dim [data-label],.euml.dim [data-edge-loop]{opacity:.14;transition:opacity .3s}
+.euml.dim .on{opacity:1}
+/* gestos por símbolo, solo con la opción de movimiento */
+.euml.gestures [class*="m-"]{transform-box:fill-box;transform-origin:center}
+.euml.gestures .m-bob{animation:euml-bob 1.4s ease-in-out infinite}
+.euml.gestures .m-l1,.euml.gestures .m-l2,.euml.gestures .m-l3{stroke-dasharray:34;animation:euml-draw 1.8s ease-out infinite}
+.euml.gestures .m-l2{animation-delay:.2s}.euml.gestures .m-l3{animation-delay:.4s}
+.euml.gestures .m-cur{animation:euml-fade .9s steps(1) infinite}
+.euml.gestures .m-d1,.euml.gestures .m-d2,.euml.gestures .m-d3{animation:euml-fade 1.2s ease-in-out infinite}
+.euml.gestures .m-d2{animation-delay:.2s}.euml.gestures .m-d3{animation-delay:.4s}
+.euml.gestures .m-buzz{animation:euml-buzz .6s ease-in-out infinite}
+.euml.gestures .m-awn{animation:euml-lift 1.6s ease-in-out infinite}
+.euml.gestures .m-tab{animation:euml-shift 1s ease-in-out infinite}
+.euml.gestures .m-tab-b{animation-delay:.25s}
+.euml.gestures .m-ring{stroke-dasharray:6 4;animation:euml-flow .7s linear infinite}
+.euml.gestures .m-q1,.euml.gestures .m-q2,.euml.gestures .m-q3{animation:euml-shift 1.2s ease-in-out infinite}
+.euml.gestures .m-q2{animation-delay:.15s}.euml.gestures .m-q3{animation-delay:.3s}
+.euml.gestures .m-arr{animation:euml-shiftr .9s ease-in-out infinite}
+.euml.gestures .m-lid{animation:euml-lift 1.4s ease-in-out infinite}
+.euml.gestures .m-tab2{animation:euml-lift 1.2s ease-in-out infinite}
+.euml.gestures .m-key{animation:euml-pop 1.2s ease-in-out infinite}
+.euml.gestures .m-spin{animation:euml-spinx 1.8s linear infinite}
+.euml.gestures .m-drift{animation:euml-drift 3s ease-in-out infinite}
+.euml.gestures .m-pop{animation:euml-pop 1.4s ease-in-out infinite}
+.euml.gestures .m-hand{animation:euml-hand 2.4s linear infinite;transform-box:view-box;transform-origin:32px 32px}
+.euml.gestures .m-eye{animation:euml-blink 2.4s infinite}
+.euml.gestures .m-ant{animation:euml-fade 1s ease-in-out infinite}
+.euml.gestures .m-pins{stroke-dasharray:2.5 2.5;animation:euml-flow .5s linear infinite}
+.euml.gestures .m-core{animation:euml-core 1.6s ease-in-out infinite}
+.euml.gestures .m-rot{animation:euml-rot 1.2s ease-in-out infinite;transform-box:view-box;transform-origin:30px 32px}
+.euml.gestures .m-plug{animation:euml-plug 1.2s ease-in-out infinite}
+.euml.gestures .m-cable{stroke-dasharray:4 3;animation:euml-flow .6s linear infinite}
+.euml.gestures .m-b1,.euml.gestures .m-b2,.euml.gestures .m-b3{animation:euml-ink 1.5s ease-in-out infinite}
+.euml.gestures .m-b2{animation-delay:.25s}.euml.gestures .m-b3{animation-delay:.5s}
+.euml.gestures .m-type{stroke-dasharray:20;animation:euml-type 1.6s steps(6) infinite}
+.euml.gestures .m-top{animation:euml-stack 1.6s ease-in-out infinite}
+.euml.gestures .m-mid{animation:euml-stack 1.6s ease-in-out .15s infinite}
+.euml.gestures .m-scan{animation:euml-scan 2s ease-in-out infinite}
+.euml.gestures .m-v{animation:euml-fade 1.4s ease-in-out infinite}
+.euml.gestures .m-v2{animation-delay:.35s}.euml.gestures .m-v3{animation-delay:.7s}
+.euml.gestures .m-c{animation:euml-fade 1.1s ease-in-out infinite}
+.euml.gestures .m-c2{animation-delay:.3s}.euml.gestures .m-c3{animation-delay:.6s}
+.euml.gestures .m-page{animation:euml-flip 2s ease-in-out infinite;transform-box:view-box;transform-origin:32px 32px}
+.euml.gestures .m-boom{animation:euml-boom 2.2s ease-in-out infinite;transform-box:view-box;transform-origin:16px 27px}
+.euml.gestures .m-k1,.euml.gestures .m-k2{stroke-dasharray:14;animation:euml-check 1.8s ease-out infinite}
+.euml.gestures .m-k2{animation-delay:.4s}
+.euml.gestures .m-badge{animation:euml-pop 1.6s ease-in-out infinite}
+@keyframes euml-bob{50%{transform:translateY(-3px)}}
+@keyframes euml-draw{0%{stroke-dashoffset:34}50%,100%{stroke-dashoffset:0}}
+@keyframes euml-fade{50%{opacity:.15}}
+@keyframes euml-buzz{0%,100%{transform:rotate(0)}25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
+@keyframes euml-lift{50%{transform:translateY(-3px)}}
+@keyframes euml-shift{50%{transform:translateX(-3px)}}
+@keyframes euml-shiftr{50%{transform:translateX(3px)}}
+@keyframes euml-flow{to{stroke-dashoffset:-10}}
+@keyframes euml-pop{0%,100%{transform:scale(1)}50%{transform:scale(.8)}}
+@keyframes euml-spinx{0%,100%{transform:scaleX(1)}50%{transform:scaleX(.12)}}
+@keyframes euml-drift{50%{transform:translateX(4px)}}
+@keyframes euml-hand{to{transform:rotate(360deg)}}
+@keyframes euml-blink{0%,84%,100%{transform:scaleY(1)}90%{transform:scaleY(.1)}}
+@keyframes euml-core{50%{fill:var(--euml-f3)}}
+@keyframes euml-rot{0%,100%{transform:rotate(0)}50%{transform:rotate(-26deg)}}
+@keyframes euml-plug{50%{transform:translateY(5px)}}
+@keyframes euml-ink{0%,100%{fill:var(--euml-f2)}35%,55%{fill:var(--euml-ink)}}
+@keyframes euml-type{0%{stroke-dashoffset:20}70%,100%{stroke-dashoffset:0}}
+@keyframes euml-stack{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes euml-scan{0%,100%{transform:translate(0,0)}50%{transform:translate(-9px,-12px)}}
+@keyframes euml-flip{0%,30%,100%{transform:scaleX(1)}55%,75%{transform:scaleX(-1)}}
+@keyframes euml-boom{0%,20%,100%{transform:rotate(0)}45%,70%{transform:rotate(-32deg)}}
+@keyframes euml-check{0%{stroke-dashoffset:14}45%,100%{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){.euml.gestures *{animation:none!important}}
+</style><g data-zone="pc"><title>Proveedor o entorno</title><rect class="z z-provider" x="479" y="30" width="696" height="567" rx="4"/><text class="zt" x="491" y="51">Your PC</text><text class="zs" x="491" y="65">no server · no open ports</text></g><g data-edge="you-wa" data-type="sync"><path class="e" d="M106 300 L 195 300 L 195 180 L 277 180"/><path class="hd" transform="translate(284 180) rotate(0)" d="M0 0L-9 -4.2L-9 4.2Z"/><circle class="hd" cx="195" cy="300" r="3.4"/></g><g data-edge="mark-db" data-type="data"><path class="e e-data" d="M588 398 L 588 436 L 720 436 L 720 474"/></g><g data-edge="mark-wa" data-type="external"><path class="e e-external" d="M554 292 L 445 292 L 445 180 L 343 180"/><path class="hd" transform="translate(336 180) rotate(180)" d="M0 0L-9 -4.2L-9 4.2Z"/></g><g data-edge="you-mic" data-type="sync"><path class="e" d="M106 300 L 195 300 L 195 420 L 277 420"/><path class="hd" transform="translate(284 420) rotate(0)" d="M0 0L-9 -4.2L-9 4.2Z"/><circle class="hd" cx="195" cy="300" r="3.4"/></g><g data-edge="mic-mark" data-type="event"><path class="e e-event" d="M336 420 L 445 420 L 445 308 L 547 308"/><path class="hd" transform="translate(554 308) rotate(0)" d="M0 0L-9 -4.2L-9 4.2Z"/></g><g data-edge="mark-ntfy" data-type="event"><path class="e e-event" d="M572 398 L 572 496 L 310 496 L 310 587"/><path class="hd" transform="translate(310 594) rotate(90)" d="M0 0L-9 -4.2L-9 4.2Z"/></g><g data-edge="claude-llm" data-type="stream"><path class="e e-stream" d="M830 373 L 830 667"/><path class="hd" transform="translate(830 674) rotate(90)" d="M0 0L-9 -4.2L-9 4.2Z"/></g><g data-edge="claude-mcp" data-type="tool"><path class="e e-tool" d="M830 274 L 830 196.5"/><path class="hdo" transform="translate(830 195.5) rotate(-90)" d="M-8 -4.8L0 0L-8 4.8"/><circle class="hd" cx="830" cy="274" r="3"/></g><g data-edge="mcp-policy" data-type="sync"><path class="e" d="M804 110 L 613 110"/><path class="hd" transform="translate(606 110) rotate(180)" d="M0 0L-9 -4.2L-9 4.2Z"/></g><g data-edge="mark-claude" data-type="stream"><path class="e e-stream" d="M606 300 L 797 300"/><path class="hd" transform="translate(804 300) rotate(0)" d="M0 0L-9 -4.2L-9 4.2Z"/></g><g data-edge="policy-mark" data-type="event"><path class="e e-event" d="M580 183 L 580 267"/><path class="hd" transform="translate(580 274) rotate(90)" d="M0 0L-9 -4.2L-9 4.2Z"/></g><g data-edge="claude-conns" data-type="tool"><path class="e e-tool" d="M856 300 L 955 300 L 955 300 L 1293 300"/><path class="hdo" transform="translate(1294 300) rotate(0)" d="M-8 -4.8L0 0L-8 4.8"/><circle class="hd" cx="856" cy="300" r="3"/><circle class="hd" cx="955" cy="300" r="3.4"/></g><g data-edge="claude-tools" data-type="tool"><path class="e e-tool" d="M856 300 L 955 300 L 955 300 L 1053 300"/><path class="hdo" transform="translate(1054 300) rotate(0)" d="M-8 -4.8L0 0L-8 4.8"/><circle class="hd" cx="856" cy="300" r="3"/><circle class="hd" cx="955" cy="300" r="3.4"/></g><g data-label="you-wa"><text class="lt" x="239.5" y="172">messages</text></g><g data-label="mark-db"><text class="lt" x="654" y="428">audit</text></g><g data-label="mark-wa"><text class="lt" x="453" y="240" style="text-anchor:start">linked device</text></g><g data-label="you-mic"><text class="lt" x="239.5" y="412">speak</text></g><g data-label="mic-mark"><text class="lt" x="453" y="368" style="text-anchor:start">whisper</text></g><g data-label="mark-ntfy"><text class="lt" x="441" y="488">alerts</text></g><g data-label="claude-mcp"><text class="lt" x="838" y="238.75" style="text-anchor:start">every tool call</text></g><g data-label="mcp-policy"><text class="lt" x="705" y="102">decide</text></g><g data-label="mark-claude"><text class="lt" x="705" y="292">stream-json</text></g><g data-label="policy-mark"><text class="lt" x="588" y="232.5" style="text-anchor:start">asks you</text></g><g data-edge-loop="claude"><g data-loop="true"><path class="e e-tool" d="M818 278C810 238 768 266 805 291"/><path class="hd" transform="translate(805 291) rotate(36.25383773744479)" d="M0 0L-9 -4.2L-9 4.2Z"/></g></g><g data-node="db" data-icon="db" transform="translate(720 500)"><rect class="hit-box" x="-28" y="-28" width="56" height="56"/><ellipse class="sh-e" cx="0" cy="21" rx="20.240000000000002" ry="4.4"/><svg class="ic mi" x="-22" y="-22" width="44" height="44" viewBox="0 0 64 64"><path class="a" d="M12 16v32a20 7 0 0 0 40 0V16"/><ellipse class="b" cx="32" cy="16" rx="20" ry="7"/><path class="m-ring" d="M12 27a20 7 0 0 0 40 0M12 38a20 7 0 0 0 40 0"/></svg><text class="nm" y="42">SQLite</text><text class="st" y="55">«datastore»</text><text class="sb" y="67">sessions · audit log</text></g><g data-node="wa" data-icon="chat" transform="translate(310 180)"><rect class="hit-box" x="-28" y="-28" width="56" height="56"/><ellipse class="sh-e" cx="0" cy="21" rx="20.240000000000002" ry="4.4"/><svg class="ic mi" x="-22" y="-22" width="44" height="44" viewBox="0 0 64 64"><path class="a" d="M8 14a2 2 0 0 1 2-2h30a2 2 0 0 1 2 2v18a2 2 0 0 1-2 2H18l-6 6v-6h-2a2 2 0 0 1-2-2Z"/><g class="m-pop"><path class="b" d="M24 28a2 2 0 0 1 2-2h28a2 2 0 0 1 2 2v18a2 2 0 0 1-2 2h-2v6l-6-6H26a2 2 0 0 1-2-2Z"/><path d="M31 34H49M31 40H43"/></g></svg><text class="nm" y="42">WhatsApp</text><text class="st" y="55">«channel»</text><text class="mt" y="67">Mark's number</text><text class="sb" y="79">text · voice notes · files</text></g><g data-node="llm" data-icon="llm" transform="translate(830 700)"><rect class="hit-box" x="-28" y="-28" width="56" height="56"/><ellipse class="sh-e" cx="0" cy="21" rx="20.240000000000002" ry="4.4"/><svg class="ic mi" x="-22" y="-22" width="44" height="44" viewBox="0 0 64 64"><path class="m-pins" d="M23 16V9M32 16V9M41 16V9M23 48V55M32 48V55M41 48V55M16 23H9M16 32H9M16 41H9M48 23H55M48 32H55M48 41H55"/><rect class="a m-core" x="16" y="16" width="32" height="32" rx="3"/><text class="tx" x="32" y="36" style="font-size:9.5px">LLM</text></svg><text class="nm" y="42">Claude</text><text class="st" y="55">«ai:llm»</text><text class="mt" y="67">your Anthropic plan</text></g><g data-node="mcp" data-icon="mcp" transform="translate(830 110)"><rect class="hit-box" x="-28" y="-28" width="56" height="56"/><ellipse class="sh-e" cx="0" cy="21" rx="20.240000000000002" ry="4.4"/><svg class="ic mi" x="-22" y="-22" width="44" height="44" viewBox="0 0 64 64"><path class="m-plug" d="M26 22V11M38 22V11"/><rect class="a" x="16" y="21" width="32" height="21" rx="3"/><path class="m-cable" d="M32 42V48Q32 54 38 54H54"/><text class="tx" x="32" y="35" style="font-size:9px">MCP</text></svg><text class="nm" y="42">MCP mark</text><text class="st" y="55">«ai:mcp»</text><text class="sb" y="67">approve · ask_user</text><text class="sb" y="79">send_file · gmail</text></g><g data-node="mic" data-icon="terminal" transform="translate(310 420)"><rect class="hit-box" x="-28" y="-28" width="56" height="56"/><ellipse class="sh-e" cx="0" cy="21" rx="20.240000000000002" ry="4.4"/><svg class="ic mi" x="-22" y="-22" width="44" height="44" viewBox="0 0 64 64"><rect class="a" x="8" y="12" width="48" height="40" rx="4"/><path d="M18 26l8 6-8 6"/><path class="m-cur" d="M30 40H42"/></svg><text class="nm" y="42">Your voice</text><text class="st" y="55">«client:cli»</text><text class="mt" y="67">hold Ctrl+Alt+M</text></g><g data-node="you" data-icon="actor" transform="translate(80 300)"><rect class="hit-box" x="-28" y="-28" width="56" height="56"/><ellipse class="sh-e" cx="0" cy="21" rx="20.240000000000002" ry="4.4"/><svg class="ic mi" x="-22" y="-22" width="44" height="44" viewBox="0 0 64 64"><g class="m-bob"><circle class="a" cx="32" cy="14" r="7"/><path d="M32 21V40M18 28H46M32 40L21 56M32 40L43 56"/></g></svg><text class="nm" y="42">You</text><text class="st" y="55">«actor»</text><text class="sb" y="67">the only one who gives orders</text></g><g data-node="mark" data-icon="component" transform="translate(580 300)"><rect class="hit-box" x="-28" y="-28" width="56" height="56"/><ellipse class="sh-e" cx="0" cy="21" rx="20.240000000000002" ry="4.4"/><svg class="ic mi" x="-22" y="-22" width="44" height="44" viewBox="0 0 64 64"><rect class="a" x="17" y="12" width="38" height="40" rx="2"/><rect class="w m-tab" x="10" y="20" width="14" height="7" rx="1"/><rect class="w m-tab m-tab-b" x="10" y="36" width="14" height="7" rx="1"/></svg><text class="nm" y="42">mark</text><text class="st" y="55">«component»</text><text class="mt" y="67">Go · runs at logon</text><text class="sb" y="79">live session · commands</text><text class="sb" y="91">kill switch</text></g><g data-node="ntfy" data-icon="chat" transform="translate(310 620)"><rect class="hit-box" x="-28" y="-28" width="56" height="56"/><ellipse class="sh-e" cx="0" cy="21" rx="20.240000000000002" ry="4.4"/><svg class="ic mi" x="-22" y="-22" width="44" height="44" viewBox="0 0 64 64"><path class="a" d="M8 14a2 2 0 0 1 2-2h30a2 2 0 0 1 2 2v18a2 2 0 0 1-2 2H18l-6 6v-6h-2a2 2 0 0 1-2-2Z"/><g class="m-pop"><path class="b" d="M24 28a2 2 0 0 1 2-2h28a2 2 0 0 1 2 2v18a2 2 0 0 1-2 2h-2v6l-6-6H26a2 2 0 0 1-2-2Z"/><path d="M31 34H49M31 40H43"/></g></svg><text class="nm" y="42">Alerts</text><text class="st" y="55">«channel»</text><text class="mt" y="67">ntfy on your phone</text></g><g data-node="conns" data-icon="mcp" transform="translate(1320 300)"><rect class="hit-box" x="-28" y="-28" width="56" height="56"/><ellipse class="sh-e" cx="0" cy="21" rx="20.240000000000002" ry="4.4"/><svg class="ic mi" x="-22" y="-22" width="44" height="44" viewBox="0 0 64 64"><path class="m-plug" d="M26 22V11M38 22V11"/><rect class="a" x="16" y="21" width="32" height="21" rx="3"/><path class="m-cable" d="M32 42V48Q32 54 38 54H54"/><text class="tx" x="32" y="35" style="font-size:9px">MCP</text></svg><text class="nm" y="42">Connections</text><text class="st" y="55">«ai:mcp»</text><text class="mt" y="67">per account</text><text class="sb" y="79">GitHub · Supabase</text><text class="sb" y="91">Gmail · Linear</text></g><g data-node="tools" data-icon="tool" transform="translate(1080 300)"><rect class="hit-box" x="-28" y="-28" width="56" height="56"/><ellipse class="sh-e" cx="0" cy="21" rx="20.240000000000002" ry="4.4"/><svg class="ic mi" x="-22" y="-22" width="44" height="44" viewBox="0 0 64 64"><path class="a m-rot" d="M46 11L40 17L47 24L53 18A13 13 0 0 1 36 34L18 52A5 5 0 0 1 11 45L29 27A13 13 0 0 1 46 11Z"/></svg><text class="nm" y="42">Shell · git · CLIs</text><text class="st" y="55">«ai:tool»</text></g><g data-node="claude" data-icon="agent" transform="translate(830 300)"><rect class="hit-box" x="-28" y="-28" width="56" height="56"/><ellipse class="sh-e" cx="0" cy="21" rx="20.240000000000002" ry="4.4"/><svg class="ic mi" x="-22" y="-22" width="44" height="44" viewBox="0 0 64 64"><rect class="b" x="9" y="28" width="6" height="11" rx="1.5"/><rect class="b" x="49" y="28" width="6" height="11" rx="1.5"/><rect class="a" x="14" y="18" width="36" height="31" rx="8"/><path d="M32 18V11"/><circle class="i n m-ant" cx="32" cy="9" r="3.2"/><circle class="i n m-eye" cx="25" cy="31" r="3.5"/><circle class="i n m-eye" cx="39" cy="31" r="3.5"/><path d="M26 41H38"/></svg><text class="nm" y="42">Claude Code</text><text class="st" y="55">«ai:agent»</text><text class="mt" y="67">stream-json in/out</text></g><g data-node="policy" data-icon="guard" transform="translate(580 110)"><rect class="hit-box" x="-28" y="-28" width="56" height="56"/><ellipse class="sh-e" cx="0" cy="21" rx="20.240000000000002" ry="4.4"/><svg class="ic mi" x="-22" y="-22" width="44" height="44" viewBox="0 0 64 64"><rect class="b" x="13" y="20" width="6" height="34"/><rect class="b" x="45" y="20" width="6" height="34"/><g class="m-boom"><rect class="w" x="8" y="22" width="48" height="11"/><path class="i n" d="M14 22h6l-6 11H8ZM26 22h6l-6 11h-6ZM38 22h6l-6 11h-6ZM50 22h6l-6 11h-6Z"/><rect x="8" y="22" width="48" height="11"/></g><path d="M10 54H54"/></svg><text class="nm" y="42">Policy + 2FA</text><text class="st" y="55">«ai:guardrail»</text><text class="sb" y="67">allow · ask · totp · deny</text></g></svg>
