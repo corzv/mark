@@ -504,3 +504,12 @@ func TestConfirmTOTPFromWhatsApp(t *testing.T) {
 		t.Fatal("key not persisted")
 	}
 }
+
+func TestStaleMessagesAreReportedNotRun(t *testing.T) {
+	h := newHarness(t)
+	h.b.HandleStale(wa.Incoming{Owner: true, Kind: wa.KindText, Text: "haz deploy", Time: time.Now().Add(-2 * time.Hour)})
+	h.waitMsg(t, "No lo ejecuté")
+	if len(h.run.reqs) != 0 {
+		t.Fatal("stale message reached Claude")
+	}
+}

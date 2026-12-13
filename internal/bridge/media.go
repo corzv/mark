@@ -363,3 +363,21 @@ func (b *Bridge) WriteSecretEnv(_ context.Context, name, file, key string) (stri
 }
 
 var envKeyRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
+// HandleStale tells the owner about a message that arrived while Mark was off.
+// It is never executed automatically: the context may have changed.
+func (b *Bridge) HandleStale(in wa.Incoming) {
+	b.mu.Lock()
+	b.staleSeen++
+	n := b.staleSeen
+	b.mu.Unlock()
+	if n > 5 {
+		return
+	}
+	what := "un mensaje que no es de texto"
+	if strings.TrimSpace(in.Text) != "" {
+		what = "«" + claude.Truncate(in.Text, 200) + "»"
+	}
+	b.reply(fmt.Sprintf("⏰ Mientras estaba apagado me escribiste (%s): %s\nNo lo ejecuté. Reenvíalo si todavía lo quieres.",
+		in.Time.Local().Format("02/01 15:04"), what))
+}

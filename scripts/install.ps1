@@ -1,5 +1,5 @@
 # Builds Mark, installs it to ~/.mark/bin and registers the "Mark" scheduled task that
-# starts it at logon (hidden). Re-run after pulling changes; it restarts Mark.
+# runs the supervisor at logon (hidden). Re-run after pulling changes; it restarts Mark.
 $ErrorActionPreference = "Stop"
 $repo = Split-Path $PSScriptRoot -Parent
 $bin = Join-Path $HOME ".mark\bin"
@@ -8,11 +8,11 @@ New-Item -ItemType Directory -Force $bin | Out-Null
 Push-Location $repo
 try { go build -o (Join-Path $bin "mark.exe.new") ./cmd/mark } finally { Pop-Location }
 
-# Stop the running instance, swap the binary.
-Get-Process mark -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$bin*" } | Stop-Process -Force
+# Stop the running instance and its supervisor, then swap the binary and scripts.
+& (Join-Path $PSScriptRoot "stop-mark.ps1")
 Start-Sleep -Milliseconds 500
 Move-Item (Join-Path $bin "mark.exe.new") (Join-Path $bin "mark.exe") -Force
-Copy-Item (Join-Path $PSScriptRoot "start-mark.ps1") $bin -Force
+Copy-Item (Join-Path $PSScriptRoot "start-mark.ps1"), (Join-Path $PSScriptRoot "stop-mark.ps1") $bin -Force
 
 $pwsh = (Get-Command pwsh -ErrorAction SilentlyContinue).Source
 if (-not $pwsh) { $pwsh = (Get-Command powershell).Source }
@@ -20,9 +20,12 @@ $action = New-ScheduledTaskAction -Execute $pwsh `
     -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$(Join-Path $bin 'start-mark.ps1')`""
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
-    -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
+    -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
 Register-ScheduledTask -TaskName "Mark" -Action $action -Trigger $trigger -Settings $settings `
-    -Description "Mark personal assistant (WhatsApp + Claude Code)" -Force | Out-Null
-Write-Host "Installed $bin\mark.exe and registered the 'Mark' task (at logon)."
+    -Description "Mark personal assistant (WhatsApp + Claude Code), supervised" -Force | Out-Null
 
-& (Join-Path $bin "start-mark.ps1")
+Start-ScheduledTask -TaskName "Mark"
+Start-Sleep -Seconds 3
+$p = Get-Process mark -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$bin*" }
+if ($p) { Write-Host "Installed and running (PID $($p.Id)). Log: $HOME\.mark\mark.log" }
+else { Write-Warning "Installed, but Mark is not running yet; check $HOME\.mark\supervisor.log" }

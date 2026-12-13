@@ -1,19 +1,39 @@
-# Starts Mark hidden in the background, logging to ~/.mark/mark.log.
-# Used by the "Mark" scheduled task (at logon); safe to run by hand. Won't start twice.
+# Supervisor for Mark: starts it hidden and restarts it whenever it exits, with
+# backoff. Run by the "Mark" scheduled task at logon; only one supervisor runs at a time.
+# To stop Mark on purpose use stop-mark.ps1 (it leaves a stop flag first).
 $ErrorActionPreference = "Stop"
-$home_ = Join-Path $HOME ".mark"
-$exe = Join-Path $home_ "bin\mark.exe"
-$log = Join-Path $home_ "mark.log"
+$dir = Join-Path $HOME ".mark"
+$exe = Join-Path $dir "bin\mark.exe"
+$log = Join-Path $dir "mark.log"
+$stopFlag = Join-Path $dir "stop"
+$supLog = Join-Path $dir "supervisor.log"
 
-$running = Get-Process mark -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }
-if ($running) {
-    Write-Host "Mark is already running (PID $($running.Id))."
+$mutex = New-Object System.Threading.Mutex($false, "Local\MarkSupervisor")
+if (-not $mutex.WaitOne(0)) {
+    Write-Host "Mark supervisor is already running."
     exit 0
 }
-if (Test-Path $log) {
-    # keep the previous run's log
-    Move-Item $log "$log.1" -Force
+Remove-Item $stopFlag -ErrorAction SilentlyContinue
+$delay = 5
+try {
+    while ($true) {
+        if (Test-Path $log) { Move-Item $log "$log.1" -Force }
+        $started = Get-Date
+        $p = Start-Process -FilePath $exe -WorkingDirectory $dir -WindowStyle Hidden `
+            -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru
+        $null = $p.Handle # keep the handle so ExitCode is available
+        Add-Content $supLog "$(Get-Date -Format s) started mark (PID $($p.Id))"
+        $p.WaitForExit()
+        if (Test-Path $stopFlag) {
+            Add-Content $supLog "$(Get-Date -Format s) stopped on request"
+            break
+        }
+        if (((Get-Date) - $started).TotalMinutes -gt 10) { $delay = 5 } # it ran fine for a while
+        Add-Content $supLog "$(Get-Date -Format s) mark exited (code $($p.ExitCode)); restarting in $delay s"
+        Start-Sleep -Seconds $delay
+        $delay = [Math]::Min($delay * 2, 300)
+    }
 }
-$p = Start-Process -FilePath $exe -WorkingDirectory $home_ -WindowStyle Hidden `
-    -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru
-Write-Host "Mark started (PID $($p.Id)). Log: $log"
+finally {
+    $mutex.ReleaseMutex()
+}

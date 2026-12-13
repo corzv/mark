@@ -131,6 +131,7 @@ type Bridge struct {
 	tainted    bool
 	badCodes   int
 	totpActive *totp.Verifier
+	staleSeen  int
 }
 
 // verifier is the active authenticator (nil until enrolled).

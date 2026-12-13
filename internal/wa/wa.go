@@ -63,13 +63,15 @@ type Incoming struct {
 
 // Client is Mark's WhatsApp connection.
 type Client struct {
-	cli           *whatsmeow.Client
-	db            *sql.DB
-	owner         types.JID
-	inbox         string
-	maxAge        time.Duration
-	log           *slog.Logger
-	handler       func(Incoming)
+	cli     *whatsmeow.Client
+	db      *sql.DB
+	owner   types.JID
+	inbox   string
+	maxAge  time.Duration
+	log     *slog.Logger
+	handler func(Incoming)
+	// OnStale receives owner messages that arrived while Mark was off (older than maxAge).
+	OnStale       func(Incoming)
 	onFirstOnline func()
 	onlineOnce    sync.Once
 	ownerMu       sync.RWMutex
@@ -122,7 +124,7 @@ func (c *Client) Start(ctx context.Context, handler func(Incoming), onFirstOnlin
 	c.cli.AddEventHandler(c.onEvent)
 
 	if c.cli.Store.ID != nil {
-		return c.cli.Connect()
+		return c.connectWithRetry(ctx)
 	}
 	qr, err := c.cli.GetQRChannel(ctx)
 	if err != nil {
@@ -156,6 +158,27 @@ func (c *Client) Start(ctx context.Context, handler func(Incoming), onFirstOnlin
 		}
 	}
 	return nil
+}
+
+// connectWithRetry keeps trying the first connection (e.g. network not up yet at
+// logon). After that, whatsmeow reconnects by itself.
+func (c *Client) connectWithRetry(ctx context.Context) error {
+	delay := 5 * time.Second
+	for {
+		err := c.cli.Connect()
+		if err == nil {
+			return nil
+		}
+		c.log.Warn("whatsapp connect failed, retrying", "err", err, "in", delay)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(delay):
+		}
+		if delay < time.Minute {
+			delay *= 2
+		}
+	}
 }
 
 // Close disconnects and closes the device store.
@@ -325,14 +348,21 @@ func (c *Client) onMessage(v *events.Message) {
 	if src.IsFromMe || src.IsGroup || src.Chat.Server == types.BroadcastServer {
 		return
 	}
-	if age := time.Since(v.Info.Timestamp); age > c.maxAge {
-		c.log.Warn("ignored stale message", "age", age.Round(time.Second))
-		return
-	}
 	in := Incoming{
 		ID: v.Info.ID, Time: v.Info.Timestamp, FromName: v.Info.PushName,
 		Owner: c.matchOwner(ctx, src.Sender) || c.matchOwner(ctx, src.SenderAlt),
 		From:  c.phoneOf(ctx, src),
+	}
+	if age := time.Since(v.Info.Timestamp); age > c.maxAge {
+		c.log.Warn("stale message not executed", "age", age.Round(time.Second), "owner", in.Owner)
+		if in.Owner && c.OnStale != nil {
+			in.Kind, in.Text = KindText, v.Message.GetConversation()
+			if in.Text == "" {
+				in.Text = v.Message.GetExtendedTextMessage().GetText()
+			}
+			c.OnStale(in)
+		}
+		return
 	}
 
 	msg := v.Message

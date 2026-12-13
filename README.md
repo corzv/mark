@@ -50,7 +50,10 @@ Architecture diagram: https://app.euml.dev/?d=51e457c4-c88d-4454-a829-eb9de173bf
 2. Configure: `mkdir $HOME\.mark; copy config.example.yaml $HOME\.mark\config.yaml`, then edit.
 3. Voice (optional): `.\scripts\setup-voice.ps1` and fill the `voice:` section.
 4. Install and start: `.\scripts\install.ps1`. It builds to `~/.mark/bin`, registers the
-   "Mark" scheduled task (at logon, hidden) and starts Mark. Logs: `~/.mark/mark.log`.
+   "Mark" scheduled task (at logon, hidden) and starts it. The task runs a supervisor that
+   restarts Mark if it exits (backoff up to 5 min). Logs: `~/.mark/mark.log`,
+   `~/.mark/supervisor.log`. Stop on purpose: `~/.mark/bin/stop-mark.ps1`; start again:
+   `Start-ScheduledTask -TaskName Mark`.
 5. Link WhatsApp: a page opens with a QR; scan it from **Mark's phone**
    (WhatsApp → Linked devices). The page refreshes itself.
 6. Authenticator: `~/.mark/bin/mark.exe totp-setup` opens a QR page; scan it with your app and

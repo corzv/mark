@@ -215,6 +215,7 @@ func run(configPath string, log *slog.Logger) error {
 	defer br.Close()
 	mcpSrv.Serve(br, mail)
 
+	client.OnStale = br.HandleStale
 	if err := client.Start(ctx, br.HandleIncoming, br.Announce); err != nil {
 		return err
 	}
