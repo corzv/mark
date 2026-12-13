@@ -252,3 +252,62 @@ func TestSmokeSecretsAndFileConfig(t *testing.T) {
 		t.Fatal("secret value reached the chat")
 	}
 }
+
+// TestSmokeLongQuestion: a question left unanswered for longer than Claude Code's MCP
+// stream idle limit (~4 min) must still deliver its answer. Takes about 6 minutes.
+// Opt-in: MARK_SMOKE=1 MARK_SMOKE_LONG=1 MARK_SMOKE_CONFIG_DIR=... go test ./internal/bridge -run SmokeLongQuestion -v -timeout 15m
+func TestSmokeLongQuestion(t *testing.T) {
+	if os.Getenv("MARK_SMOKE") != "1" || os.Getenv("MARK_SMOKE_LONG") != "1" {
+		t.Skip("set MARK_SMOKE=1 and MARK_SMOKE_LONG=1 to run against the real claude binary")
+	}
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	root := t.TempDir()
+	st, _ := store.Open(filepath.Join(root, "mark.db"))
+	defer st.Close()
+	runner, err := claude.NewRunner("", log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pol, _ := policy.New(nil, policy.Allow)
+	srv, _ := mcpserver.Listen(log)
+	defer srv.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Minute)
+	defer cancel()
+	msg := &fakeMessenger{}
+	cfg := &config.Config{
+		OwnerPhone: "5215500000000",
+		Claude: config.Claude{DefaultAccount: "a", Accounts: map[string]config.Account{
+			"a": {ConfigDir: os.Getenv("MARK_SMOKE_CONFIG_DIR")}}},
+		Projects:       map[string]string{"p": root},
+		DefaultProject: "p",
+		Chat:           config.Chat{MaxMessageChars: 1200, MaxMessages: 6, ProgressInterval: time.Hour, IdleTimeout: time.Hour},
+		Permissions:    config.Permissions{Timeout: 10 * time.Minute},
+	}
+	b := New(ctx, Deps{Config: cfg, Store: st, Messenger: msg, Runner: runner, Log: log, Policy: pol,
+		MCPConfig: srv.MCPConfig(), Inbox: root, ExtraEnv: []string{"MCP_TOOL_TIMEOUT=660000"},
+		Style: "Reply in Spanish, one short line."})
+	defer b.Close()
+	srv.Serve(b, nil)
+
+	waitLong := func(what string, cond func() bool) {
+		t.Helper()
+		for !cond() {
+			select {
+			case <-ctx.Done():
+				t.Fatalf("timeout waiting for %s; messages:\n%s", what, msg.all())
+			case <-time.After(200 * time.Millisecond):
+			}
+		}
+	}
+	b.HandleIncoming(ownerText("Usa mcp__mark__ask_user para preguntarme mi color favorito (sin opciones) y luego repite exactamente lo que conteste."))
+	waitLong("question", func() bool { return strings.Contains(msg.all(), "❓") })
+	time.Sleep(5*time.Minute + 30*time.Second)
+	b.HandleIncoming(ownerText("turquesa"))
+	waitLong("answer echoed", func() bool {
+		return strings.Contains(strings.ToLower(msg.all()), "turquesa") && func() bool { b.mu.Lock(); defer b.mu.Unlock(); return !b.busy }()
+	})
+	if strings.Contains(msg.all(), "transport dropped") {
+		t.Fatalf("stream dropped:\n%s", msg.all())
+	}
+	t.Logf("messages:\n%s", msg.all())
+}

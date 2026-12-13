@@ -532,3 +532,46 @@ func TestNoWhatsAppMessageOnStartup(t *testing.T) {
 		t.Fatalf("startup sent a WhatsApp message: %q", got)
 	}
 }
+
+// A question whose turn already ended must not swallow the next message as its answer.
+func TestFinishedTurnDropsOpenQuestion(t *testing.T) {
+	h := newHarness(t)
+	h.b.HandleIncoming(ownerText("block"))
+	deadline := time.Now().Add(2 * time.Second)
+	for len(h.run.procs) == 0 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	h.run.mu.Lock()
+	p := h.run.procs[0]
+	h.run.mu.Unlock()
+
+	errc := make(chan error, 1)
+	go func() {
+		_, err := h.b.Ask(context.Background(), "¿Qué canción?", nil)
+		errc <- err
+	}()
+	h.waitMsg(t, "❓ ¿Qué canción?")
+	p.on(claude.Event{Kind: claude.EventResult, Result: claude.Result{SessionID: p.sid, Text: "listo"}})
+	select {
+	case err := <-errc:
+		if err == nil {
+			t.Fatal("question still answered after its turn ended")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("question stayed open after its turn ended")
+	}
+
+	h.b.HandleIncoming(wa.Incoming{Owner: true, Kind: wa.KindAudio, Path: "x.ogg"})
+	h.waitMsg(t, "🎙️ _Hola Mark, haz el deploy._")
+	end := time.Now().Add(2 * time.Second)
+	for time.Now().Before(end) {
+		p.mu.Lock()
+		got := strings.Join(p.inbox, "\n")
+		p.mu.Unlock()
+		if strings.Contains(got, "[Nota de voz transcrita") {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatal("the voice note never reached Claude")
+}

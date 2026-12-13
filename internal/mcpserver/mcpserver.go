@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -228,7 +229,8 @@ func (s *Server) Serve(host Host, mail Mail) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "approve",
 		Description: "Permission prompt handler used by Mark. Not for direct use.",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in approveIn) (*mcp.CallToolResult, any, error) {
+	}, func(ctx context.Context, req *mcp.CallToolRequest, in approveIn) (*mcp.CallToolResult, any, error) {
+		defer keepAlive(ctx, req)()
 		if in.Input == nil {
 			in.Input = map[string]any{}
 		}
@@ -248,7 +250,8 @@ func (s *Server) Serve(host Host, mail Mail) {
 		Description: "Ask the user a question on WhatsApp and wait for the answer. Use it whenever you need a " +
 			"decision or information you can't find (a choice between options, a missing value, a 2FA code). " +
 			"Pass options for multiple choice. Returns the user's answer.",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in askIn) (*mcp.CallToolResult, any, error) {
+	}, func(ctx context.Context, req *mcp.CallToolRequest, in askIn) (*mcp.CallToolResult, any, error) {
+		defer keepAlive(ctx, req)()
 		answer, err := host.Ask(ctx, in.Question, in.Options)
 		if err != nil {
 			return text("No answer: " + err.Error()), nil, nil
@@ -335,4 +338,43 @@ func (s *Server) Close() {
 	} else {
 		_ = s.ln.Close()
 	}
+}
+
+// KeepAliveEvery is how often a call that waits on the user sends traffic to Claude Code.
+var KeepAliveEvery = 30 * time.Second
+
+// keepAlive keeps a long call's stream busy while it waits on the user: Claude Code
+// drops an MCP call whose stream stays silent for a few minutes, and the answer is lost.
+// It sends progress when the call carries a token and a ping otherwise. Call the
+// returned func when the call ends.
+func keepAlive(ctx context.Context, req *mcp.CallToolRequest) func() {
+	if req == nil || req.Session == nil {
+		return func() {}
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	go func() {
+		t := time.NewTicker(KeepAliveEvery)
+		defer t.Stop()
+		for n := 1; ; n++ {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+			}
+			var tok any
+			if req.Params != nil {
+				tok = req.Params.GetProgressToken()
+			}
+			if tok != nil {
+				_ = req.Session.NotifyProgress(ctx, &mcp.ProgressNotificationParams{
+					ProgressToken: tok, Progress: float64(n), Message: "waiting for the user",
+				})
+				continue
+			}
+			pctx, done := context.WithTimeout(ctx, 10*time.Second)
+			_ = req.Session.Ping(pctx, nil)
+			done()
+		}
+	}()
+	return cancel
 }

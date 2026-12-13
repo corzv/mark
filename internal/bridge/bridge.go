@@ -358,6 +358,11 @@ func (b *Bridge) onEvent(gen int, key string, ev claude.Event) {
 		t := b.endTurnLocked()
 		b.armIdleLocked(gen)
 		b.mu.Unlock()
+		// Nothing can answer a question once its turn is over (Claude dropped the call),
+		// and a stale one would swallow the next message as its answer.
+		if n := b.pending.RejectAll("el turno terminó"); n > 0 {
+			b.Log.Warn("dropped questions left open by a finished turn", "count", n)
+		}
 
 		res := ev.Result
 		if res.SessionID != "" {
