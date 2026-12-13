@@ -20,8 +20,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/mdp/qrterminal/v3"
-
 	"mark/internal/alert"
 	"mark/internal/bridge"
 	"mark/internal/claude"
@@ -248,9 +246,9 @@ func totpSetup(configPath string) error {
 		return err
 	}
 	_ = desktop.Open(page.HTMLPath())
-	fmt.Println("Scan the QR shown in the browser (or enter the secret manually):", key.Secret())
-	qrterminal.GenerateHalfBlock(key.URL(), qrterminal.L, os.Stdout)
-	fmt.Println("Then send Mark on WhatsApp: /totp <6-digit code>  — it activates without restarting.")
+	// The secret is only shown on the local page, never on stdout (logs, transcripts).
+	fmt.Println("Opened the authenticator QR in your browser:", page.HTMLPath())
+	fmt.Println("Scan it, then send Mark on WhatsApp: /totp <6-digit code>. It activates without restarting.")
 	return nil
 }
 

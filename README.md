@@ -43,20 +43,23 @@ Architecture diagram: https://app.euml.dev/?d=51e457c4-c88d-4454-a829-eb9de173bf
 
 ## Setup
 
-1. Install Go 1.27+, Claude Code, ffmpeg; log in to each Claude account once:
+1. Install Go 1.27+, Claude Code and ffmpeg; log in to each Claude account once:
    ```powershell
    $env:CLAUDE_CONFIG_DIR = "$HOME\.claude-personal"; claude
    ```
-2. Build: `go build -o mark.exe ./cmd/mark`
-3. Configure: `mkdir $HOME\.mark; copy config.example.yaml $HOME\.mark\config.yaml`, then edit.
-4. Authenticator: `.\mark.exe totp-setup` (scan the QR, confirm a code).
-5. Voice (optional): `.\scripts\setup-voice.ps1` and fill the `voice:` section.
-6. Gmail (optional): `.\mark.exe gmail-auth personal` per account.
-7. Tokens for connections: `.\mark.exe secret set github_personal` (or `/secret` on WhatsApp).
-8. Run `.\mark.exe` and scan the QR with WhatsApp **on Mark's phone** (Linked devices).
+2. Configure: `mkdir $HOME\.mark; copy config.example.yaml $HOME\.mark\config.yaml`, then edit.
+3. Voice (optional): `.\scripts\setup-voice.ps1` and fill the `voice:` section.
+4. Install and start: `.\scripts\install.ps1`. It builds to `~/.mark/bin`, registers the
+   "Mark" scheduled task (at logon, hidden) and starts Mark. Logs: `~/.mark/mark.log`.
+5. Link WhatsApp: a page opens with a QR; scan it from **Mark's phone**
+   (WhatsApp → Linked devices). The page refreshes itself.
+6. Authenticator: `~/.mark/bin/mark.exe totp-setup` opens a QR page; scan it with your app and
+   send Mark `/totp <code>` on WhatsApp.
+7. Gmail (optional): `mark gmail-auth <alias>` per account. Tokens for connections:
+   `mark secret set NAME` (or `/secret NAME VALUE` on WhatsApp).
 
-Run Mark at logon (Task Scheduler → "At log on"), not as a Windows service: services have no
-desktop, which breaks the hotkey, the speakers and browser automation.
+Mark runs at logon, not as a Windows service: services have no desktop, which breaks the
+hotkey, the speakers and browser automation.
 
 ## Chat commands
 
@@ -69,6 +72,7 @@ desktop, which breaks the hotkey, the speakers and browser automation.
 | `/new` | Fresh Claude session for the current account + project |
 | `/account [name]` · `/project [name]` | List or switch |
 | `/secret NAME VALUE` · `/secrets` | Store a secret (then delete your message) · list names |
+| `/totp CODE` | Activate the authenticator created by `mark totp-setup` |
 | `/help` | Command list |
 
 Approvals: reply `si` / `no`, or the 6-digit code for critical ones; `si 3` targets #3.
