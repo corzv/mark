@@ -85,6 +85,7 @@ func (b *Bridge) Approve(ctx context.Context, tool string, input map[string]any)
 		}
 	}
 
+	defer b.holdTyping()()
 	timer := time.NewTimer(b.cfg.Permissions.Timeout)
 	defer timer.Stop()
 	select {
@@ -144,6 +145,7 @@ func (b *Bridge) Ask(ctx context.Context, question string, options []string) (st
 		b.reply(sb.String())
 	}
 
+	defer b.holdTyping()()
 	timer := time.NewTimer(b.cfg.Permissions.Timeout)
 	defer timer.Stop()
 	select {

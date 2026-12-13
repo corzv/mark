@@ -138,7 +138,7 @@ type Bridge struct {
 	gen        int // bumps whenever proc is replaced; stale events are ignored
 	busy       bool
 	turn       *turn
-	stopTyping func()
+	typing     *typing
 	idle       *time.Timer
 	rate       claude.RateLimit
 	tainted    bool
@@ -169,7 +169,9 @@ func New(ctx context.Context, d Deps) *Bridge {
 		startedAt: time.Now(),
 		account:   cfg.Claude.DefaultAccount,
 		project:   cfg.DefaultProject,
+		typing:    newTyping(),
 	}
+	go b.typingLoop()
 	b.totpActive = d.TOTP
 	if v, _ := d.Store.Get(keyPaused); v == "1" {
 		b.paused = true
@@ -298,7 +300,7 @@ func (b *Bridge) beginTurnLocked(origin string) {
 		b.Desk.Busy(true)
 		return
 	}
-	b.stopTyping = b.keepTyping()
+	b.typing.set(true)
 }
 
 // endTurnLocked clears the turn and returns it.
@@ -309,10 +311,7 @@ func (b *Bridge) endTurnLocked() *turn {
 	if t != nil && b.local(t.origin) {
 		b.Desk.Busy(false)
 	}
-	if b.stopTyping != nil {
-		b.stopTyping()
-		b.stopTyping = nil
-	}
+	b.typing.set(false)
 	return t
 }
 
@@ -492,32 +491,6 @@ func (b *Bridge) dropProc(kill bool, status string) bool {
 	return t != nil
 }
 
-// keepTyping refreshes the typing indicator until the returned func is called.
-func (b *Bridge) keepTyping() func() {
-	done := make(chan struct{})
-	go func() {
-		t := time.NewTicker(10 * time.Second)
-		defer t.Stop()
-		for {
-			_ = b.Messenger.SetTyping(b.root, true)
-			select {
-			case <-done:
-				return
-			case <-b.root.Done():
-				return
-			case <-t.C:
-			}
-		}
-	}()
-	var once sync.Once
-	return func() {
-		once.Do(func() {
-			close(done)
-			_ = b.Messenger.SetTyping(b.root, false)
-		})
-	}
-}
-
 // deliver sends Claude's text where the turn started: spoken at the PC, or WhatsApp.
 func (b *Bridge) deliver(origin, text string) {
 	if b.local(origin) {
@@ -589,6 +562,7 @@ func (b *Bridge) reply(text string) {
 		}
 		_ = b.Store.LogMessage("out", part)
 	}
+	b.typing.sent()
 }
 
 func orDefault(s, def string) string {

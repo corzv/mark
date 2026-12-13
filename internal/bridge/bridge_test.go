@@ -23,8 +23,9 @@ import (
 )
 
 type fakeMessenger struct {
-	mu   sync.Mutex
-	sent []string
+	mu     sync.Mutex
+	sent   []string
+	typing []bool
 }
 
 func (f *fakeMessenger) Send(_ context.Context, text string) error {
@@ -33,7 +34,21 @@ func (f *fakeMessenger) Send(_ context.Context, text string) error {
 	f.sent = append(f.sent, text)
 	return nil
 }
-func (f *fakeMessenger) SetTyping(context.Context, bool) error { return nil }
+func (f *fakeMessenger) SetTyping(_ context.Context, on bool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.typing = append(f.typing, on)
+	return nil
+}
+
+func (f *fakeMessenger) typingState() (last bool, n int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.typing) == 0 {
+		return false, 0
+	}
+	return f.typing[len(f.typing)-1], len(f.typing)
+}
 func (f *fakeMessenger) SendTo(_ context.Context, phone, text string) error {
 	return f.Send(context.Background(), "[to "+phone+"] "+text)
 }
@@ -648,4 +663,34 @@ func TestWhatsAppStillRepliesOnWhatsApp(t *testing.T) {
 	if got := desk.all(); got != "" {
 		t.Fatalf("a WhatsApp task wrote to the bar: %q", got)
 	}
+}
+
+// The typing bubble is up while Mark works, down while it waits on the owner, and
+// always down once the turn ends.
+func TestTypingBubble(t *testing.T) {
+	h := newHarness(t)
+	waitTyping := func(want bool) {
+		t.Helper()
+		for end := time.Now().Add(2 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+			if last, n := h.msg.typingState(); n > 0 && last == want {
+				return
+			}
+		}
+		last, n := h.msg.typingState()
+		t.Fatalf("typing: want %v, last %v after %d updates", want, last, n)
+	}
+	h.b.HandleIncoming(ownerText("block"))
+	waitTyping(true)
+	res := make(chan string, 1)
+	go func() { a, _ := h.b.Ask(context.Background(), "¿Cuál?", nil); res <- a }()
+	h.waitMsg(t, "❓ ¿Cuál?")
+	waitTyping(false)
+	h.b.HandleIncoming(ownerText("esta"))
+	<-res
+	waitTyping(true)
+	h.run.mu.Lock()
+	p := h.run.procs[0]
+	h.run.mu.Unlock()
+	p.on(claude.Event{Kind: claude.EventResult, Result: claude.Result{SessionID: p.sid}})
+	waitTyping(false)
 }

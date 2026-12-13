@@ -71,6 +71,8 @@ type Client struct {
 	inbox   string
 	maxAge  time.Duration
 	log     *slog.Logger
+	availMu sync.Mutex
+	availAt time.Time // last "available" presence sent
 	handler func(Incoming)
 	// OnState reports connection changes: waiting_qr, connected, disconnected, logged_out.
 	OnState func(string)
@@ -237,6 +239,20 @@ func (c *Client) SetTyping(ctx context.Context, typing bool) error {
 	state := types.ChatPresencePaused
 	if typing {
 		state = types.ChatPresenceComposing
+		// WhatsApp only shows the bubble while Mark is "available", and it drops that
+		// on its own (Mark's phone going idle, a reconnect). Renew it now and then.
+		c.availMu.Lock()
+		stale := time.Since(c.availAt) > time.Minute
+		c.availMu.Unlock()
+		if stale {
+			if err := c.cli.SendPresence(ctx, types.PresenceAvailable); err != nil {
+				c.log.Warn("set presence available", "err", err)
+			} else {
+				c.availMu.Lock()
+				c.availAt = time.Now()
+				c.availMu.Unlock()
+			}
+		}
 	}
 	return c.cli.SendChatPresence(ctx, c.ownerChat(), state, "")
 }
@@ -332,7 +348,13 @@ func (c *Client) onEvent(evt any) {
 		c.log.Info("whatsapp connected")
 		c.state("connected")
 		// Presence "available" is required for typing indicators to show.
-		_ = c.cli.SendPresence(context.Background(), types.PresenceAvailable)
+		if err := c.cli.SendPresence(context.Background(), types.PresenceAvailable); err != nil {
+			c.log.Warn("set presence available", "err", err)
+		} else {
+			c.availMu.Lock()
+			c.availAt = time.Now()
+			c.availMu.Unlock()
+		}
 		c.onlineOnce.Do(func() {
 			go func() {
 				c.resolveOwner(context.Background())
