@@ -50,10 +50,20 @@ type Speech interface {
 	StopSpeaking()
 }
 
+// Desk is Mark's bar on the PC screen: tasks started there get their replies,
+// progress, questions and approvals there instead of on WhatsApp.
+type Desk interface {
+	// Post shows a line. kind is mark, tool, ask, note or error; options are clickable
+	// answers for an ask.
+	Post(kind, text string, options []string)
+	Busy(on bool)
+}
+
 // Turn origins: where the owner started the current task, and so where replies go.
 const (
 	originWhatsApp = "whatsapp"
-	originDesktop  = "desktop"
+	originDesktop  = "desktop" // spoken at the PC: replies are spoken and shown on the bar
+	originBar      = "bar"     // typed in the bar: replies are shown on the bar
 )
 
 // Runner starts Claude Code session processes.
@@ -82,6 +92,7 @@ type Deps struct {
 	Transcriber     Transcriber               // nil: voice notes are not understood
 	Speaker         Speaker                   // nil: no voice replies
 	Speech          Speech                    // nil: no desktop voice
+	Desk            Desk                      // nil: no bar; PC tasks reply on WhatsApp
 	Show            func(target string) error // opens files/URLs on screen; nil: unavailable
 	// Sticker converts a WhatsApp sticker for Claude (PNG; animated -> frame strip).
 	Sticker func(ctx context.Context, path string) (out string, animated bool, err error)
@@ -198,7 +209,7 @@ func (b *Bridge) submitFrom(text, origin string) {
 	b.mu.Lock()
 	if b.paused {
 		b.mu.Unlock()
-		b.reply("🔴 Estoy detenido. Envía /start para reanudar.")
+		b.out(origin, "error", "🔴 Estoy detenido. Envía /start para reanudar.")
 		return
 	}
 	var warnings []string
@@ -207,7 +218,7 @@ func (b *Bridge) submitFrom(text, origin string) {
 		if warnings, err = b.startProcLocked(); err != nil {
 			b.mu.Unlock()
 			b.Log.Error("start claude", "err", err)
-			b.reply("⚠️ No pude iniciar Claude: " + claude.Truncate(err.Error(), 300))
+			b.out(origin, "error", "⚠️ No pude iniciar Claude: "+claude.Truncate(err.Error(), 300))
 			return
 		}
 	}
@@ -223,11 +234,11 @@ func (b *Bridge) submitFrom(text, origin string) {
 	b.mu.Unlock()
 
 	if len(warnings) > 0 {
-		b.reply("⚠️ Conexiones omitidas en esta sesión:\n" + strings.Join(warnings, "\n"))
+		b.out(origin, "note", "⚠️ Conexiones omitidas en esta sesión:\n"+strings.Join(warnings, "\n"))
 	}
 	if err := proc.Send(text); err != nil {
 		b.Log.Error("send to claude", "err", err)
-		b.reply("⚠️ No pude pasarle el mensaje a Claude: " + err.Error())
+		b.out(origin, "error", "⚠️ No pude pasarle el mensaje a Claude: "+err.Error())
 	}
 }
 
@@ -283,6 +294,10 @@ func (b *Bridge) beginTurnLocked(origin string) {
 	}
 	b.busy = true
 	b.turn = &turn{origin: origin, started: time.Now(), runID: runID, lastProgress: time.Now()}
+	if b.local(origin) {
+		b.Desk.Busy(true)
+		return
+	}
 	b.stopTyping = b.keepTyping()
 }
 
@@ -291,6 +306,9 @@ func (b *Bridge) endTurnLocked() *turn {
 	t := b.turn
 	b.busy = false
 	b.turn = nil
+	if t != nil && b.local(t.origin) {
+		b.Desk.Busy(false)
+	}
 	if b.stopTyping != nil {
 		b.stopTyping()
 		b.stopTyping = nil
@@ -330,9 +348,11 @@ func (b *Bridge) onEvent(gen int, key string, ev claude.Event) {
 		}
 		var runID int64
 		progress := false
+		origin := originWhatsApp
 		if t := b.turn; t != nil {
 			runID = t.runID
-			if time.Since(t.lastProgress) >= b.cfg.Chat.ProgressInterval {
+			origin = t.origin
+			if b.local(origin) || time.Since(t.lastProgress) >= b.cfg.Chat.ProgressInterval {
 				t.lastProgress = time.Now()
 				progress = true
 			}
@@ -342,7 +362,7 @@ func (b *Bridge) onEvent(gen int, key string, ev claude.Event) {
 			_ = b.Store.LogTool(runID, ev.ToolName, ev.ToolInput)
 		}
 		if progress {
-			b.reply("⚙️ " + ev.ToolSummary)
+			b.out(origin, "tool", "⚙️ "+ev.ToolSummary)
 		}
 
 	case claude.EventText:
@@ -357,11 +377,13 @@ func (b *Bridge) onEvent(gen int, key string, ev claude.Event) {
 	case claude.EventResult:
 		t := b.endTurnLocked()
 		b.armIdleLocked(gen)
-		b.mu.Unlock()
 		// Nothing can answer a question once its turn is over (Claude dropped the call),
-		// and a stale one would swallow the next message as its answer.
-		if n := b.pending.RejectAll("el turno terminó"); n > 0 {
-			b.Log.Warn("dropped questions left open by a finished turn", "count", n)
+		// and a stale one would swallow the next message as its answer. Done under the
+		// lock so it can't reach a question from the next turn.
+		dropped := b.pending.RejectAll("el turno terminó")
+		b.mu.Unlock()
+		if dropped > 0 {
+			b.Log.Warn("dropped questions left open by a finished turn", "count", dropped)
 		}
 
 		res := ev.Result
@@ -372,7 +394,7 @@ func (b *Bridge) onEvent(gen int, key string, ev claude.Event) {
 		switch {
 		case res.IsError:
 			status, errText = "error", res.Text
-			b.reply("⚠️ " + orDefault(res.Text, "Claude terminó con error."))
+			b.out(originOf(t), "error", "⚠️ "+orDefault(res.Text, "Claude terminó con error."))
 		case t != nil && !t.sentText && strings.TrimSpace(res.Text) != "":
 			b.deliver(t.origin, res.Text)
 		case t != nil && !t.sentText:
@@ -438,7 +460,7 @@ func (b *Bridge) watch(gen int, key string, proc claude.Process, resumed bool) {
 		}
 	case t != nil:
 		b.finishRun(t, "error", "", 0, errString(err))
-		b.reply("⚠️ Claude se cerró a mitad de la tarea: " + claude.Truncate(errString(err), 300))
+		b.out(t.origin, "error", "⚠️ Claude se cerró a mitad de la tarea: "+claude.Truncate(errString(err), 300))
 	case err != nil:
 		b.Log.Warn("claude exited", "err", err)
 	}
@@ -498,12 +520,45 @@ func (b *Bridge) keepTyping() func() {
 
 // deliver sends Claude's text where the turn started: spoken at the PC, or WhatsApp.
 func (b *Bridge) deliver(origin, text string) {
+	if b.local(origin) {
+		_ = b.Store.LogMessage("out", "[PC] "+text)
+		b.Desk.Post("mark", text, nil)
+		if origin == originDesktop && b.Speech != nil {
+			b.Speech.Say(text)
+		}
+		return
+	}
 	if origin == originDesktop && b.Speech != nil {
 		_ = b.Store.LogMessage("spoken", text)
 		b.Speech.Say(text)
 		return
 	}
 	b.reply(text)
+}
+
+// local reports whether replies for origin belong on the PC bar.
+func (b *Bridge) local(origin string) bool {
+	return b.Desk != nil && (origin == originDesktop || origin == originBar)
+}
+
+// out sends a status line where the task with that origin replies: the bar or WhatsApp.
+func (b *Bridge) out(origin, kind, text string) {
+	if b.local(origin) {
+		_ = b.Store.LogMessage("out", "[PC] "+text)
+		b.Desk.Post(kind, text, nil)
+		return
+	}
+	b.reply(text)
+}
+
+// notify is out for the running turn.
+func (b *Bridge) notify(kind, text string) { b.out(b.currentOrigin(), kind, text) }
+
+func originOf(t *turn) string {
+	if t == nil {
+		return originWhatsApp
+	}
+	return t.origin
 }
 
 // currentOrigin is where the running turn started ("" when idle).

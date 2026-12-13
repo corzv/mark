@@ -37,7 +37,7 @@ Mark keeps one Claude Code process alive per account and project. Your messages 
 | **Questions** | When Claude needs a decision, you get a WhatsApp poll. Tap an option, or answer with text. |
 | **Media** | Voice notes are transcribed on your GPU with whisper.cpp (about 4 s). Claude opens the images, documents and stickers you send (animated ones as a strip of frames, so it gets the joke), and sends files back. Replies are text unless you ask for audio. |
 | **Your team** | Mark writes to your contacts from its own number ("Hi Alex, I'm Mark, Sam's assistant…"), after your OK. Their answers are forwarded to you and reach Claude only as untrusted data. |
-| **Voice at the PC** | Hold `Ctrl+Alt+M`, speak, release. Mark answers out loud and opens on screen whatever is easier to see than to hear. Talk over it to interrupt. |
+| **Mark at the PC** | Tap `Ctrl+Alt+M` for a floating bar: type, or press 🎙. Hold `Ctrl+Alt+M` to talk, release to send. What you ask at the PC is answered on the bar (spoken too if you talked), never on WhatsApp. Talk over it to interrupt. |
 | **Accounts** | Several Claude accounts (`/account`), one session per account and project (`/project`), resumed across restarts. |
 | **Connections** | GitHub, Supabase, Linear, Railway or any MCP server, configured per service *and* per account, plus built-in multi-account Gmail. |
 | **Secrets** | Encrypted with Windows DPAPI. Claude writes them into env files by name without seeing them in the conversation. |
@@ -116,7 +116,7 @@ Every setting is documented in [config.example.yaml](config.example.yaml).
 | [`internal/mcpserver`](internal/mcpserver) | Mark's own MCP tools for Claude, over localhost HTTP with a bearer token |
 | [`internal/policy`](internal/policy) | Approval rules |
 | [`internal/gitguard`](internal/gitguard) | Attribution scrubbing and git hooks |
-| [`internal/voice`](internal/voice) · [`internal/desktop`](internal/desktop) | whisper.cpp, edge-tts, push-to-talk |
+| [`internal/voice`](internal/voice) · [`internal/desktop`](internal/desktop) | whisper.cpp, edge-tts, the floating bar (WebView2) and push-to-talk |
 | [`internal/gmail`](internal/gmail) · [`internal/connections`](internal/connections) | Multi-account Gmail and per-account MCP config |
 | [`internal/secret`](internal/secret) · [`internal/totp`](internal/totp) | DPAPI vault and authenticator codes |
 

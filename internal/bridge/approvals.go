@@ -43,12 +43,12 @@ func (b *Bridge) Approve(ctx context.Context, tool string, input map[string]any)
 	case policy.Allow:
 		return true, input, ""
 	case policy.Deny:
-		b.reply(fmt.Sprintf("⛔ Bloqueé %s (%s).", toolDetail(tool, input), dec.Reason))
+		b.notify("error", fmt.Sprintf("⛔ Bloqueé %s (%s).", toolDetail(tool, input), dec.Reason))
 		return false, nil, "Blocked by the owner's policy: " + dec.Reason + ". Do not retry it another way."
 	}
 	needTOTP := dec.Level == policy.TOTP
 	if needTOTP && b.verifier() == nil {
-		b.reply("🔐 Bloqueé una acción crítica (" + dec.Reason + ") porque no hay app autenticadora configurada. En la PC ejecuta `mark totp-setup`.")
+		b.notify("error", "🔐 Bloqueé una acción crítica ("+dec.Reason+") porque no hay app autenticadora configurada. En la PC ejecuta `mark totp-setup`.")
 		return false, nil, "Blocked: this action needs the owner's authenticator code, which is not set up yet. Tell the owner and stop."
 	}
 
@@ -66,9 +66,23 @@ func (b *Bridge) Approve(ctx context.Context, tool string, input map[string]any)
 	} else {
 		sb.WriteString("\nResponde *si* o *no*.")
 	}
-	b.reply(sb.String())
-	if b.currentOrigin() == originDesktop && b.Speech != nil {
-		b.Speech.Say("Necesito tu aprobación; te la mandé por WhatsApp.")
+	origin := b.currentOrigin()
+	if b.local(origin) {
+		_ = b.Store.LogMessage("out", "[PC] "+sb.String())
+		var opts []string
+		if !needTOTP {
+			opts = []string{"si", "no"}
+		}
+		b.Desk.Post("ask", sb.String(), opts)
+	} else {
+		b.reply(sb.String())
+	}
+	if origin == originDesktop && b.Speech != nil {
+		if b.local(origin) {
+			b.Speech.Say("Necesito tu aprobación; está en la barra.")
+		} else {
+			b.Speech.Say("Necesito tu aprobación; te la mandé por WhatsApp.")
+		}
 	}
 
 	timer := time.NewTimer(b.cfg.Permissions.Timeout)
@@ -91,7 +105,7 @@ func (b *Bridge) Approve(ctx context.Context, tool string, input map[string]any)
 		return false, nil, "Approval cancelled."
 	case <-timer.C:
 		b.pending.Remove(item.ID)
-		b.reply(fmt.Sprintf("⌛ La aprobación #%d expiró y la rechacé.", item.ID))
+		b.notify("note", fmt.Sprintf("⌛ La aprobación #%d expiró y la rechacé.", item.ID))
 		return false, nil, "The owner did not answer in time; the action was denied."
 	}
 }
@@ -107,14 +121,18 @@ func (b *Bridge) Ask(ctx context.Context, question string, options []string) (st
 	if len(options) > 0 {
 		sb.WriteString("\nResponde con el número o con tu respuesta.")
 	}
-	if b.currentOrigin() == originDesktop && b.Speech != nil {
+	origin := b.currentOrigin()
+	if origin == originDesktop && b.Speech != nil {
 		spoken := question
 		if len(options) > 0 {
 			spoken += " Opciones: " + strings.Join(options, ", ") + "."
 		}
 		b.Speech.Say(spoken)
 	}
-	if n := len(options); n >= 2 && n <= 12 {
+	if b.local(origin) {
+		_ = b.Store.LogMessage("out", "[PC] "+sb.String())
+		b.Desk.Post("ask", strings.TrimSpace(question), options)
+	} else if n := len(options); n >= 2 && n <= 12 {
 		if pollID, err := b.Messenger.SendPoll(b.root, claude.Truncate(question, 250), options); err == nil {
 			b.pending.SetPoll(item.ID, pollID)
 			b.reply("(Vota en la encuesta, o responde con el número o con tu respuesta.)")
@@ -172,7 +190,7 @@ func (b *Bridge) tryResolve(text string) bool {
 		case isCode(word):
 			it := pick(func(i *pending.Item) bool { return i.NeedTOTP })
 			if b.verifier() == nil {
-				b.reply("No hay app autenticadora configurada.")
+				b.notify("error", "No hay app autenticadora configurada.")
 				return true
 			}
 			if !b.verifier().Verify(word) {
@@ -181,21 +199,21 @@ func (b *Bridge) tryResolve(text string) bool {
 			}
 			b.resetBadCodes()
 			b.pending.Resolve(it.ID, pending.Response{Approved: true})
-			b.reply(fmt.Sprintf("✅ #%d aprobada.", it.ID))
+			b.notify("note", fmt.Sprintf("✅ #%d aprobada.", it.ID))
 			return true
 		case isYes(word):
 			it := pick(func(i *pending.Item) bool { return !i.NeedTOTP })
 			if it.NeedTOTP {
-				b.reply(fmt.Sprintf("La #%d es crítica: necesito el código de tu app autenticadora.", it.ID))
+				b.notify("note", fmt.Sprintf("La #%d es crítica: necesito el código de tu app autenticadora.", it.ID))
 				return true
 			}
 			b.pending.Resolve(it.ID, pending.Response{Approved: true})
-			b.reply(fmt.Sprintf("✅ #%d aprobada.", it.ID))
+			b.notify("note", fmt.Sprintf("✅ #%d aprobada.", it.ID))
 			return true
 		case isNo(word):
 			it := pick(func(*pending.Item) bool { return true })
 			b.pending.Resolve(it.ID, pending.Response{Approved: false})
-			b.reply(fmt.Sprintf("🚫 #%d rechazada.", it.ID))
+			b.notify("note", fmt.Sprintf("🚫 #%d rechazada.", it.ID))
 			return true
 		}
 	}
@@ -222,7 +240,7 @@ func (b *Bridge) badCode() {
 		b.kill(fmt.Sprintf("%d códigos inválidos seguidos", n))
 		return
 	}
-	b.reply(fmt.Sprintf("❌ Código inválido (%d/%d).", n, maxBadCodes))
+	b.notify("error", fmt.Sprintf("❌ Código inválido (%d/%d).", n, maxBadCodes))
 }
 
 func (b *Bridge) resetBadCodes() {

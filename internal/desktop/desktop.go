@@ -1,6 +1,6 @@
-// Package desktop lets the owner talk to Mark at the PC: hold a hotkey to speak
-// (recorded with ffmpeg, transcribed with whisper), hear short spoken replies
-// (edge-tts + ffplay), and have things opened on screen.
+// Package desktop lets the owner talk to Mark at the PC: a floating bar opened with a
+// hotkey to type or speak (recorded with ffmpeg, transcribed with whisper), short
+// spoken replies (edge-tts + ffplay), and things opened on screen.
 package desktop
 
 import (
@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"mark/internal/voice"
@@ -29,13 +30,56 @@ type Desktop struct {
 	FFplay      string
 	Transcriber *voice.Transcriber
 	Speaker     *voice.Speaker
-	OnSpeech    func(text string) // receives each transcribed utterance
+	DataDir     string // WebView2 profile for the bar
 	Log         *slog.Logger
 
 	mu       sync.Mutex
 	queue    chan string
 	playing  *exec.Cmd
-	stopping bool
+	handlers Handlers
+
+	keys     []int
+	bar      *bar
+	pressing atomic.Bool
+	recMu    sync.Mutex
+	rec      *recording
+}
+
+// Handlers receive what the owner says or types at the PC.
+type Handlers struct {
+	Speech func(text string) // a transcribed utterance
+	Text   func(text string) // text typed in the bar
+	Stop   func()            // the bar's stop button
+}
+
+// SetHandlers wires the bar and the hotkey to Mark.
+func (d *Desktop) SetHandlers(h Handlers) {
+	d.mu.Lock()
+	d.handlers = h
+	d.mu.Unlock()
+}
+
+func (d *Desktop) handler() Handlers {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.handlers
+}
+
+// HasBar reports whether the floating bar is up, so replies can go there.
+func (d *Desktop) HasBar() bool { return d.bar != nil }
+
+// Post shows a line on the bar.
+func (d *Desktop) Post(kind, text string, options []string) {
+	if d.bar != nil {
+		d.bar.Post(kind, text, options)
+	}
+}
+
+// Busy shows or clears the bar's working indicator.
+func (d *Desktop) Busy(on bool) {
+	if d.bar != nil {
+		d.bar.Busy(on)
+	}
 }
 
 // Start validates the setup and begins listening for the hotkey and speaking queued text.
@@ -58,11 +102,129 @@ func (d *Desktop) Start(ctx context.Context) error {
 			return err
 		}
 	}
+	d.keys = keys
 	d.queue = make(chan string, 32)
 	go d.speakLoop(ctx)
-	go d.listen(ctx, keys)
-	d.Log.Info("desktop voice ready", "hotkey", d.Hotkey, "mic", d.Mic)
+	if b, err := startBar(d.DataDir, keys, d.Log, func(ev barEvent) { d.onBar(ctx, ev) }); err != nil {
+		d.Log.Warn("bar unavailable; hotkey is push-to-talk only", "err", err)
+		go d.listen(ctx, keys)
+	} else {
+		d.bar = b
+		if !b.HasHotkey() {
+			go d.pollHotkey(ctx)
+		}
+	}
+	d.Log.Info("desktop ready", "hotkey", d.Hotkey, "mic", d.Mic, "bar", d.bar != nil)
 	return nil
+}
+
+// holdDelay separates a tap (open the bar) from a hold (talk).
+const holdDelay = 350 * time.Millisecond
+
+func (d *Desktop) onBar(ctx context.Context, ev barEvent) {
+	h := d.handler()
+	switch ev.T {
+	case "hotkey":
+		d.pressed(ctx)
+	case "send":
+		d.StopSpeaking()
+		if h.Text != nil {
+			h.Text(ev.Text)
+		}
+	case "mic":
+		d.recMu.Lock()
+		on := d.rec != nil
+		d.recMu.Unlock()
+		if on {
+			d.stopListening(ctx)
+		} else {
+			d.startListening(ctx)
+		}
+	case "stop":
+		d.StopSpeaking()
+		if h.Stop != nil {
+			h.Stop()
+		}
+	case "open":
+		if err := Open(ev.URL); err != nil {
+			d.Log.Warn("open link", "err", err)
+		}
+	}
+}
+
+// pressed handles one hotkey press: a tap toggles the bar, a hold records until release.
+func (d *Desktop) pressed(ctx context.Context) {
+	if !d.pressing.CompareAndSwap(false, true) {
+		return
+	}
+	defer d.pressing.Store(false)
+	for end := time.Now().Add(holdDelay); time.Now().Before(end); time.Sleep(15 * time.Millisecond) {
+		if !allDown(d.keys) {
+			d.bar.Toggle()
+			return
+		}
+	}
+	d.bar.Show()
+	d.startListening(ctx)
+	for allDown(d.keys) && ctx.Err() == nil {
+		time.Sleep(30 * time.Millisecond)
+	}
+	d.stopListening(ctx)
+}
+
+// pollHotkey stands in for RegisterHotKey when another app owns the combination.
+func (d *Desktop) pollHotkey(ctx context.Context) {
+	was := false
+	for ctx.Err() == nil {
+		down := allDown(d.keys)
+		if down && !was {
+			go d.pressed(ctx)
+		}
+		was = down
+		time.Sleep(30 * time.Millisecond)
+	}
+}
+
+func (d *Desktop) startListening(ctx context.Context) {
+	d.recMu.Lock()
+	defer d.recMu.Unlock()
+	if d.rec != nil {
+		return
+	}
+	d.StopSpeaking() // barge-in
+	r, err := d.startRecording(ctx)
+	if err != nil {
+		d.Log.Error("start recording", "err", err)
+		d.bar.Post("error", "No pude abrir el micrófono: "+err.Error(), nil)
+		return
+	}
+	d.rec = r
+	d.bar.Listening(true)
+}
+
+func (d *Desktop) stopListening(ctx context.Context) {
+	d.recMu.Lock()
+	r := d.rec
+	d.rec = nil
+	d.recMu.Unlock()
+	if r == nil {
+		return
+	}
+	d.bar.Listening(false)
+	if time.Since(r.start) >= 500*time.Millisecond {
+		d.bar.Transcribing()
+	}
+	go func() {
+		text := d.finish(ctx, r)
+		d.bar.Listening(false) // restore the placeholder
+		if text == "" {
+			return
+		}
+		d.bar.Heard(text)
+		if h := d.handler(); h.Speech != nil {
+			h.Speech(text)
+		}
+	}()
 }
 
 // Say queues text to be spoken. Code blocks and markdown are stripped.
@@ -149,7 +311,13 @@ func (d *Desktop) listen(ctx context.Context, keys []int) {
 		case !down && rec != nil:
 			r := rec
 			rec = nil
-			go d.finish(ctx, r)
+			go func() {
+				if text := d.finish(ctx, r); text != "" {
+					if h := d.handler(); h.Speech != nil {
+						h.Speech(text)
+					}
+				}
+			}()
 		}
 	}
 }
@@ -184,7 +352,8 @@ func (d *Desktop) startRecording(ctx context.Context) (*recording, error) {
 	return &recording{cmd: cmd, stdin: stdin, path: f.Name(), start: time.Now(), cancel: cancel}, nil
 }
 
-func (d *Desktop) finish(ctx context.Context, r *recording) {
+// finish stops a recording and returns its transcript ("" for taps and silence).
+func (d *Desktop) finish(ctx context.Context, r *recording) string {
 	defer os.Remove(r.path)
 	defer r.cancel()
 	_, _ = r.stdin.Write([]byte("q")) // ask ffmpeg to finalize the wav
@@ -197,21 +366,18 @@ func (d *Desktop) finish(ctx context.Context, r *recording) {
 		<-done
 	}
 	if time.Since(r.start) < 500*time.Millisecond {
-		return // accidental tap
+		return "" // accidental tap
 	}
 	text, err := d.Transcriber.Transcribe(ctx, r.path)
 	if err != nil {
 		d.Log.Error("transcribe mic", "err", err)
-		return
+		return ""
 	}
 	text = strings.TrimSpace(text)
-	if text == "" {
-		return
+	if text != "" {
+		d.Log.Info("heard", "text", text)
 	}
-	d.Log.Info("heard", "text", text)
-	if d.OnSpeech != nil {
-		d.OnSpeech(text)
-	}
+	return text
 }
 
 var micRe = regexp.MustCompile(`"([^"]+)" \(audio\)`)

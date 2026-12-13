@@ -218,15 +218,28 @@ func run(configPath string, log *slog.Logger) error {
 	var desk *desktop.Desktop
 	if cfg.Desktop.Enabled {
 		desk = &desktop.Desktop{Hotkey: cfg.Desktop.Hotkey, Mic: cfg.Desktop.Mic, FFmpeg: v.FFmpeg,
-			Transcriber: tr, Speaker: sp, Log: log}
-		deps.Speech = desk
-	}
-	br := bridge.New(ctx, deps)
-	if desk != nil {
-		desk.OnSpeech = br.HandleDesktop
+			Transcriber: tr, Speaker: sp, Log: log, DataDir: filepath.Join(cfg.DataDir, "webview")}
 		if err := desk.Start(ctx); err != nil {
 			return fmt.Errorf("desktop voice: %w", err)
 		}
+		deps.Speech = desk
+		if desk.HasBar() {
+			deps.Desk = desk
+		}
+	}
+	br := bridge.New(ctx, deps)
+	if desk != nil {
+		desk.SetHandlers(desktop.Handlers{
+			Speech: br.HandleDesktop,
+			Text:   br.HandleBar,
+			Stop: func() {
+				if br.StopTask() {
+					desk.Post("note", "⏹️ Cancelado. La sesión sigue.", nil)
+				} else {
+					desk.Post("note", "No hay nada en curso.", nil)
+				}
+			},
+		})
 	}
 	defer br.Close()
 	mcpSrv.Serve(br, mail)

@@ -37,7 +37,7 @@ Mark mantiene un proceso de Claude Code vivo por cuenta y proyecto. Tus mensajes
 | **Preguntas** | Cuando Claude necesita que decidas, te llega una encuesta de WhatsApp. Tocas una opción o contestas con texto. |
 | **Multimedia** | Los audios se transcriben en tu GPU con whisper.cpp (unos 4 s). Claude abre las imágenes, documentos y stickers que mandas (los animados como una tira de cuadros, para que entienda el chiste) y te regresa archivos. Contesta en texto salvo que pidas audio. |
 | **Tu equipo** | Mark le escribe a tus contactos desde su número ("Hola Alex, soy Mark, asistente de Sam…") después de tu OK. Sus respuestas te llegan reenviadas y a Claude solo como datos no confiables. |
-| **Voz en la PC** | Mantén `Ctrl+Alt+M`, habla y suelta. Mark contesta en voz alta y te abre en pantalla lo que es más fácil ver que escuchar. Si le hablas encima, se calla. |
+| **Mark en la PC** | Toca `Ctrl+Alt+M` y aparece una barra flotante: escribe o pulsa 🎙. Mantén `Ctrl+Alt+M` para hablar y suelta para enviar. Lo que pides en la PC se responde en la barra (y en voz alta si hablaste), nunca en WhatsApp. Si le hablas encima, se calla. |
 | **Cuentas** | Varias cuentas de Claude (`/account`) y una sesión por cuenta y proyecto (`/project`), que se retoma al reiniciar. |
 | **Conexiones** | GitHub, Supabase, Linear, Railway o cualquier servidor MCP, configurados por servicio *y* por cuenta, más un Gmail multicuenta integrado. |
 | **Secretos** | Cifrados con DPAPI de Windows. Claude los escribe en archivos `.env` por nombre, sin verlos en la conversación. |
@@ -116,7 +116,7 @@ Todas las opciones están explicadas en [config.example.yaml](../config.example.
 | [`internal/mcpserver`](../internal/mcpserver) | Las herramientas MCP propias de Mark, por HTTP local con token |
 | [`internal/policy`](../internal/policy) | Reglas de aprobación |
 | [`internal/gitguard`](../internal/gitguard) | Limpieza de atribución y hooks de git |
-| [`internal/voice`](../internal/voice) · [`internal/desktop`](../internal/desktop) | whisper.cpp, edge-tts, voz con tecla |
+| [`internal/voice`](../internal/voice) · [`internal/desktop`](../internal/desktop) | whisper.cpp, edge-tts, la barra flotante (WebView2) y voz con tecla |
 | [`internal/gmail`](../internal/gmail) · [`internal/connections`](../internal/connections) | Gmail multicuenta y config MCP por cuenta |
 | [`internal/secret`](../internal/secret) · [`internal/totp`](../internal/totp) | Bóveda DPAPI y códigos de la app autenticadora |
 

@@ -285,7 +285,29 @@ func (b *Bridge) HandleDesktop(text string) {
 	if b.tryResolve(text) {
 		return
 	}
-	b.submitFrom("[Dicho por voz en la PC; tu respuesta se leerá en voz alta: sé muy breve y usa show_on_screen para lo visual] "+text, originDesktop)
+	prefix := "[Dicho por voz en la PC; tu respuesta se leerá en voz alta: sé muy breve y usa show_on_screen para lo visual] "
+	if b.Desk != nil {
+		prefix = "[Dicho por voz en la barra de Mark en la PC; tu respuesta se lee en voz alta y se muestra en la barra, no en WhatsApp: sé muy breve y usa show_on_screen para lo visual] "
+	}
+	b.submitFrom(prefix+text, originDesktop)
+}
+
+// HandleBar takes text typed in Mark's bar on the PC. Its replies stay on the bar.
+func (b *Bridge) HandleBar(text string) {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return
+	}
+	_ = b.Store.LogMessage("in", "[barra PC] "+text)
+	if b.tryResolve(text) {
+		return
+	}
+	b.submitFrom("[Escrito en la barra de Mark en la PC; tu respuesta se muestra en esa barra, no en WhatsApp: sé breve y usa show_on_screen para lo visual] "+text, originBar)
+}
+
+// StopTask cancels the task in progress (the bar's stop button). The session stays.
+func (b *Bridge) StopTask() bool {
+	return b.dropProc(true, "killed")
 }
 
 // spokenCode turns "uno dos tres, 4 5 6" style transcripts into "123456" when they

@@ -73,7 +73,7 @@ type fakeProc struct {
 func (p *fakeProc) Send(text string) error {
 	p.mu.Lock()
 	p.inbox = append(p.inbox, text)
-	blocked := p.blocked || text == "block"
+	blocked := p.blocked || text == "block" || strings.HasSuffix(text, "] block")
 	p.blocked = blocked
 	p.mu.Unlock()
 	if blocked {
@@ -574,4 +574,78 @@ func TestFinishedTurnDropsOpenQuestion(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	t.Fatal("the voice note never reached Claude")
+}
+
+type fakeDesk struct {
+	mu    sync.Mutex
+	lines []string
+	busy  []bool
+}
+
+func (d *fakeDesk) Post(kind, text string, options []string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.lines = append(d.lines, kind+": "+text+" "+strings.Join(options, "|"))
+}
+func (d *fakeDesk) Busy(on bool) { d.mu.Lock(); d.busy = append(d.busy, on); d.mu.Unlock() }
+func (d *fakeDesk) all() string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return strings.Join(d.lines, "\n")
+}
+
+func (d *fakeDesk) wait(t *testing.T, want string) {
+	t.Helper()
+	for end := time.Now().Add(2 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+		if strings.Contains(d.all(), want) {
+			return
+		}
+	}
+	t.Fatalf("bar never showed %q; got:\n%s", want, d.all())
+}
+
+// Tasks typed in the bar answer on the bar, never on WhatsApp.
+func TestBarRepliesStayOnThePC(t *testing.T) {
+	h := newHarness(t)
+	desk := &fakeDesk{}
+	h.b.Desk = desk
+	h.b.HandleBar("abre el repo")
+	desk.wait(t, "mark: echo: [Escrito en la barra")
+	h.idle(t)
+
+	res := make(chan string, 1)
+	h.b.HandleBar("block")
+	go func() {
+		a, err := h.b.Ask(context.Background(), "¿Cuál?", []string{"uno", "dos"})
+		if err != nil {
+			a = err.Error()
+		}
+		res <- a
+	}()
+	desk.wait(t, "ask: ¿Cuál? uno|dos")
+	h.b.HandleBar("2")
+	if a := <-res; a != "dos" {
+		t.Fatalf("bar answer: got %q", a)
+	}
+	if got := h.msg.all(); got != "" {
+		t.Fatalf("a PC task wrote to WhatsApp: %q", got)
+	}
+	desk.mu.Lock()
+	busy := append([]bool(nil), desk.busy...)
+	desk.mu.Unlock()
+	if len(busy) < 2 || !busy[0] || busy[1] {
+		t.Fatalf("busy indicator: %v", busy)
+	}
+}
+
+// WhatsApp tasks keep replying on WhatsApp when the bar exists.
+func TestWhatsAppStillRepliesOnWhatsApp(t *testing.T) {
+	h := newHarness(t)
+	desk := &fakeDesk{}
+	h.b.Desk = desk
+	h.b.HandleIncoming(ownerText("hola"))
+	h.waitMsg(t, "echo: hola")
+	if got := desk.all(); got != "" {
+		t.Fatalf("a WhatsApp task wrote to the bar: %q", got)
+	}
 }

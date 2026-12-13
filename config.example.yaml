@@ -66,7 +66,8 @@ voice:
   # python: python
   # ffmpeg: ffmpeg
 
-# Talk to Mark at the PC: hold the hotkey, speak, release. Replies are spoken.
+# Mark at the PC: tap the hotkey for the floating bar (type or speak), hold it to talk.
+# Tasks started at the PC reply on the bar, spoken too when you talked.
 desktop:
   enabled: false
   hotkey: ctrl+alt+m

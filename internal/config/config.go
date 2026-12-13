@@ -66,7 +66,7 @@ type Voice struct {
 // Desktop configures talking to Mark at the PC.
 type Desktop struct {
 	Enabled bool   `yaml:"enabled"`
-	Hotkey  string `yaml:"hotkey"` // hold to talk, default ctrl+alt+m
+	Hotkey  string `yaml:"hotkey"` // tap: bar, hold: talk; default ctrl+alt+m
 	Mic     string `yaml:"mic"`    // dshow microphone name; empty = first one
 }
 
