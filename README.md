@@ -1,111 +1,149 @@
-# Mark
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/mark-logo-dark.png">
+    <img src="brand/mark-logo.png" alt="Mark" width="400">
+  </picture>
+</p>
 
-Personal assistant you talk to over WhatsApp (or by voice at the PC). Mark runs on your PC,
-links to a dedicated WhatsApp number as a device (no Meta API), and drives a live Claude Code
-session on your machine, so Claude can work for you while you're away: code, deploy, email,
-message your team, with your approval for anything risky.
+**Mark** is a personal assistant you talk to on WhatsApp, or out loud at your desk. It runs on your own PC, links to a dedicated WhatsApp number as a device, and drives a live [Claude Code](https://claude.com/claude-code) session on your machine. You send a message from your phone; Mark codes, deploys, reads your email, writes to your team and sends you the result, and it asks you first before doing anything that can't be undone.
 
+- **No server, no Meta API.** Everything runs on the PC. Nothing listens on the internet.
+- **Short replies, like a teammate.** Several short messages instead of a wall of text, with progress as it works.
+- **You stay in control.** Risky actions wait for your "yes". Critical ones need your authenticator code, and `/kill` stops everything.
+
+*Leer en español: [README.es.md](docs/README.es.md)*
+
+---
+
+## How it works
+
+```mermaid
+flowchart LR
+    you(["You"]) -- WhatsApp --> wa["Mark's number<br/>(linked device)"]
+    you -. hold Ctrl+Alt+M .-> mic["Voice at the PC"]
+    subgraph pc ["Your PC"]
+        wa --> mark["mark (Go)"]
+        mic --> mark
+        mark <-- "stream-json" --> claude["Claude Code<br/>live session"]
+        claude -- tools --> mcp["MCP · mark<br/>approve · ask · files · email"]
+        mcp --> mark
+        claude --> tools["Shell · git · CLIs<br/>your MCP connections"]
+        mark --- db[("SQLite<br/>audit log")]
+    end
+    mark -. alerts .-> ntfy["ntfy on your phone"]
 ```
-You ── WhatsApp ──▶ mark (Go) ──▶ Claude Code (headless, stream-json, your account)
- └─ voice at PC ──┘    │  ▲            │
-                       │  └── MCP "mark": approve · ask_user · send_file · send_voice ·
-                       │       send_message · show_on_screen · gmail_* · secrets
-                       ├─ policy + TOTP approvals, git hooks, kill switch, ntfy alerts
-                       └─ SQLite: state, sessions, audit log      + your MCP connections
-```
 
-Architecture diagram: https://app.euml.dev/?d=51e457c4-c88d-4454-a829-eb9de173bfd5
+Mark keeps one Claude Code process alive per account and project. Your messages are written straight into it, so you can correct a task while it runs ("no, use the other table"). Every tool call goes through Mark's approval tool, where a policy decides what happens before anything touches your machine.
 
-## Features
+## What it does
 
-- **WhatsApp link** by QR; only the owner's number gives orders (phone or LID addressing).
-- **Live Claude session** per account + project, resumed across restarts. Messages sent while
-  Claude works are injected into the running task, so you can steer it.
-- **Chat-style replies**: short paragraphs as separate messages, WhatsApp formatting,
-  throttled `⚙️` progress, typing indicator.
-- **Approvals** via `--permission-prompt-tool`: a policy decides `allow | ask | totp | deny`.
-  Built-ins guard `rm -r`, force pushes, `reset --hard`, prod deploys, destructive SQL, deletes,
-  emails and messages to others. Critical ones need your authenticator code; 3 bad codes trigger
-  the kill switch. Approvals warn when Claude has read external content (prompt injection).
-- **Questions** from Claude arrive as WhatsApp polls (or numbered text).
-- **No AI attribution** in commits/PRs: commands are scrubbed at approval time and a commit-msg
-  hook (scoped to Claude's processes, chaining to your repo hooks) strips trailers anyway.
-- **Media**: voice notes transcribed locally (whisper.cpp on the GPU), images and documents read
-  by Claude, files sent back with `send_file`. Replies are text unless you ask for audio.
-- **Team messages**: Mark writes to contacts from its number after your "si"; their replies are
-  forwarded to you and only reach Claude as untrusted data.
-- **Desktop voice**: hold `Ctrl+Alt+M`, speak, release; Mark answers out loud (edge-tts) and can
-  open files/URLs on screen. Talking interrupts it.
-- **Secrets** encrypted with DPAPI; Claude writes them into env files by name.
-- **Connections** per service and account (GitHub, Supabase, Linear, Railway…), plus built-in
-  multi-account Gmail.
-- **Kill switch** `/kill`, persisted across restarts; resume needs your code. Alerts via ntfy.
+| Area | What you get |
+|---|---|
+| **Chat** | Replies split into short WhatsApp messages, typing indicator, `⚙️` progress, markdown turned into WhatsApp formatting. |
+| **Approvals** | A policy sorts every action into `allow`, `ask` (reply *si*), `totp` (authenticator code) or `deny`. Built-in rules cover `rm -r`, force pushes, `reset --hard`, production deploys, destructive SQL, deletes, emails and messages to other people. |
+| **Questions** | When Claude needs a decision, you get a WhatsApp poll. Tap an option, or answer with text. |
+| **Media** | Voice notes are transcribed on your GPU with whisper.cpp (about 4 s). Claude opens the images and documents you send, and sends files back. Replies are text unless you ask for audio. |
+| **Your team** | Mark writes to your contacts from its own number ("Hi Alex, I'm Mark, Sam's assistant…"), after your OK. Their answers are forwarded to you and reach Claude only as untrusted data. |
+| **Voice at the PC** | Hold `Ctrl+Alt+M`, speak, release. Mark answers out loud and opens on screen whatever is easier to see than to hear. Talk over it to interrupt. |
+| **Accounts** | Several Claude accounts (`/account`), one session per account and project (`/project`), resumed across restarts. |
+| **Connections** | GitHub, Supabase, Linear, Railway or any MCP server, configured per service *and* per account, plus built-in multi-account Gmail. |
+| **Secrets** | Encrypted with Windows DPAPI. Claude writes them into env files by name without seeing them in the conversation. |
+| **Commits** | No AI attribution, ever: commands are scrubbed when approved, and a commit-msg hook strips any `Co-Authored-By` that slips through. Your repo's own hooks keep running. |
 
-## Setup
+## Safety
 
-1. Install Go 1.27+, Claude Code and ffmpeg; log in to each Claude account once:
-   ```powershell
-   $env:CLAUDE_CONFIG_DIR = "$HOME\.claude-personal"; claude
-   ```
-2. Configure: `mkdir $HOME\.mark; copy config.example.yaml $HOME\.mark\config.yaml`, then edit.
-3. Voice (optional): `.\scripts\setup-voice.ps1` and fill the `voice:` section.
-4. Install and start: `.\scripts\install.ps1`. It builds to `~/.mark/bin`, registers the
-   "Mark" scheduled task (at logon, hidden) and starts it. The task runs a supervisor that
-   restarts Mark if it exits (backoff up to 5 min). Logs: `~/.mark/mark.log`,
-   `~/.mark/supervisor.log`. Stop on purpose: `~/.mark/bin/stop-mark.ps1`; start again:
-   `Start-ScheduledTask -TaskName Mark`.
-5. Link WhatsApp: a page opens with a QR; scan it from **Mark's phone**
-   (WhatsApp → Linked devices). The page refreshes itself.
-6. Authenticator: `~/.mark/bin/mark.exe totp-setup` opens a QR page; scan it with your app and
-   send Mark `/totp <code>` on WhatsApp.
-7. Gmail (optional): `mark gmail-auth <alias>` per account. Tokens for connections:
-   `mark secret set NAME` (or `/secret NAME VALUE` on WhatsApp).
+Mark gives an AI hands on your computer, so the defaults are strict.
 
-Mark runs at logon, not as a Windows service: services have no desktop, which breaks the
-hotkey, the speakers and browser automation.
+- **One owner.** Only your number gives orders. Anyone else who writes to Mark is forwarded to you, never obeyed.
+- **Prompt injection.** Emails, web pages and issues are treated as data. When Claude has read outside content in a session, every approval request warns you about it.
+- **Authenticator.** Critical actions and resuming after `/kill` need a code from your authenticator app. Three wrong codes trigger the kill switch.
+- **Kill switch.** `/kill` stops the running task and every process it started, rejects whatever is pending and keeps Mark paused across restarts.
+- **Alerts outside WhatsApp.** Kills, critical approvals and bad codes go to [ntfy](https://ntfy.sh), so a stolen WhatsApp can't hide what happened.
+- **Audit log.** Every message, turn and tool call is stored in SQLite.
 
-## Chat commands
+## Commands
 
 | Command | What it does |
 |---|---|
-| `/status` | State, task, account, project, session, usage (5h/7d), pending approvals |
-| `/stop` | Cancel the current task (the session stays) |
-| `/kill` | Kill everything and pause Mark; alerts you |
-| `/start <code>` | Resume after `/kill` (authenticator code) |
-| `/new` | Fresh Claude session for the current account + project |
+| `/status` | State, current task, account, project, session, usage (5h/7d) and pending approvals |
+| `/stop` | Cancel the current task; the session stays |
+| `/kill` | Stop everything and pause Mark |
+| `/start <code>` | Resume after `/kill` |
+| `/new` | Start a fresh session |
 | `/account [name]` · `/project [name]` | List or switch |
-| `/secret NAME VALUE` · `/secrets` | Store a secret (then delete your message) · list names |
-| `/totp CODE` | Activate the authenticator created by `mark totp-setup` |
-| `/help` | Command list |
+| `/secret NAME VALUE` · `/secrets` | Store a secret, then delete your message · list names |
+| `/totp <code>` | Activate the authenticator created by `mark totp-setup` |
 
-Approvals: reply `si` / `no`, or the 6-digit code for critical ones; `si 3` targets #3.
+To answer an approval, reply *si* or *no*, or send the 6-digit code for critical ones. Use *si 3* when several are open.
+
+## Set it up
+
+Windows 11, [Go](https://go.dev) 1.27+, [Claude Code](https://claude.com/claude-code), ffmpeg, and a second WhatsApp number for Mark (an eSIM works).
+
+```powershell
+# 1. Log in once per Claude account
+$env:CLAUDE_CONFIG_DIR = "$HOME\.claude-personal"; claude
+
+# 2. Configure
+mkdir $HOME\.mark; copy config.example.yaml $HOME\.mark\config.yaml   # then edit it
+
+# 3. Voice (optional): whisper.cpp with CUDA, the model and edge-tts
+.\scripts\setup-voice.ps1
+
+# 4. Build, install and start (runs at every logon, supervised)
+.\scripts\install.ps1
+```
+
+A page opens with a QR code: scan it from **Mark's phone** (WhatsApp → Linked devices). Then run `~/.mark/bin/mark.exe totp-setup`, scan the second QR with your authenticator app, and send Mark `/totp <code>`.
+
+Optional extras:
+
+```powershell
+mark gmail-auth personal          # connect a Gmail account (one per alias)
+mark secret set github_personal   # store a token for a connection
+```
+
+Mark runs when you log in to Windows, under a supervisor that restarts it if it ever exits. It is not a Windows service on purpose: services have no desktop, so the hotkey, the speakers and browser automation wouldn't work. Logs live in `~/.mark/mark.log` and `~/.mark/supervisor.log`. To stop it, run `~/.mark/bin/stop-mark.ps1`; to start it again, `Start-ScheduledTask -TaskName Mark`.
+
+Every setting is documented in [config.example.yaml](config.example.yaml).
+
+## Under the hood
+
+| Package | What it does |
+|---|---|
+| [`internal/wa`](internal/wa) | WhatsApp as a linked device ([whatsmeow](https://github.com/tulir/whatsmeow)): owner vs. contacts, media, polls, files |
+| [`internal/bridge`](internal/bridge) | The core: live session, replies, approvals, questions, commands, media, contacts |
+| [`internal/claude`](internal/claude) | Claude Code as a long-lived process, stream-json in and out |
+| [`internal/mcpserver`](internal/mcpserver) | Mark's own MCP tools for Claude, over localhost HTTP with a bearer token |
+| [`internal/policy`](internal/policy) | Approval rules |
+| [`internal/gitguard`](internal/gitguard) | Attribution scrubbing and git hooks |
+| [`internal/voice`](internal/voice) · [`internal/desktop`](internal/desktop) | whisper.cpp, edge-tts, push-to-talk |
+| [`internal/gmail`](internal/gmail) · [`internal/connections`](internal/connections) | Multi-account Gmail and per-account MCP config |
+| [`internal/secret`](internal/secret) · [`internal/totp`](internal/totp) | DPAPI vault and authenticator codes |
+
+Pure Go, no cgo: SQLite is [modernc.org/sqlite](https://modernc.org/sqlite) and audio goes through ffmpeg.
 
 ## Development
 
 ```powershell
 go test ./...
-# Real Claude Code end to end (costs a little):
+
+# End to end against the real Claude Code (costs a little)
 $env:MARK_SMOKE = "1"; $env:MARK_SMOKE_CONFIG_DIR = "$HOME\.claude-personal"
 go test ./internal/... -run Smoke -v
-# Voice round trip (edge-tts → whisper):
+
+# Voice round trip: edge-tts → WhatsApp voice note → whisper
 $env:MARK_VOICE = "1"; $env:MARK_WHISPER_CLI = "..."; $env:MARK_WHISPER_MODEL = "..."
 go test ./internal/voice -v
 ```
 
-```
-cmd/mark              entry point and CLI subcommands
-internal/wa           WhatsApp link (whatsmeow): owner vs contacts, media, polls, files
-internal/bridge       live session, replies, approvals, questions, commands, media, contacts
-internal/claude       Claude Code process (stream-json in/out)
-internal/mcpserver    Mark's MCP tools for Claude
-internal/policy       approval rules        internal/gitguard   attribution scrubbing + hooks
-internal/totp         authenticator codes   internal/secret     DPAPI files + vault
-internal/voice        whisper.cpp + edge-tts internal/desktop   push-to-talk, speech, open
-internal/gmail        multi-account Gmail   internal/connections per-account MCP config
-internal/chat         markdown → WhatsApp   internal/store      SQLite state + audit
-internal/alert        ntfy                  internal/config     YAML config
-```
+## Good to know
 
-Known limits: Claude Code auto-approves commands it considers read-only (e.g. `echo`, `ls`), so
-those never reach the policy. Secrets written to env files can still be read by Claude if it opens
-the file. WhatsApp via a linked device is unofficial: keep volume low and the number warm.
+- Claude Code approves commands it considers read-only (`ls`, `echo`…) on its own, so those never reach the policy.
+- A secret written into an env file can still be read by Claude if it opens that file.
+- WhatsApp through a linked device is unofficial. Keep the volume low, keep the number warm, and connect Mark's phone to the internet at least every two weeks.
+- Services that only support OAuth (Vercel, Sentry) are added once per Claude account with `claude mcp add` and `/mcp`.
+
+---
+
+Private project by [@corzv](https://github.com/corzv). All rights reserved.
