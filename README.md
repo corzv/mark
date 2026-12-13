@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="brand/mark-logo-dark.png">
-    <img src="brand/mark-logo.png" alt="Mark" width="400">
+    <img src="brand/mark-logo.png" alt="Mark — personal assistant // system online" width="460">
   </picture>
 </p>
 

@@ -34,51 +34,45 @@ const (
 	amber = "\x1b[33m"
 )
 
-var mascot = []string{
-	"      ·)) ● ((·",
-	"           │",
-	"   ╭───────┴───────╮",
-	"   │  ▐██▌   ▐██▌  │╭───────╮",
-	"   │               ││ • • • │",
-	"   ╰───────────────╯╰┬──────╯",
+// Logo is "Mark" in the figlet slant font, the style of the original M.A.R.K.
+var Logo = []string{
+	"    __  ___           __  ",
+	"   /  |/  /___ ______/ /__",
+	"  / /|_/ / __ `/ ___/ //_/",
+	" / /  / / /_/ / /  / ,<   ",
+	"/_/  /_/\\__,_/_/  /_/|_|  ",
 }
 
-var word = []string{
-	"███╗   ███╗ █████╗ ██████╗ ██╗  ██╗",
-	"████╗ ████║██╔══██╗██╔══██╗██║ ██╔╝",
-	"██╔████╔██║███████║██████╔╝█████╔╝",
-	"██║╚██╔╝██║██╔══██║██╔══██╗██╔═██╗",
-	"██║ ╚═╝ ██║██║  ██║██║  ██║██║  ██╗",
-	"╚═╝     ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝",
-}
+const indent = "   "
 
-const mWidth = 11 // runes of the "M" in each word line
-
-// Banner returns the logo; with color, the mascot and the M are gray like the brand.
+// Banner returns the ASCII logo and tagline.
 func Banner(color bool) string {
-	pad := 0
-	for _, m := range mascot {
-		pad = max(pad, len([]rune(m)))
-	}
-	pad += 3
 	var sb strings.Builder
 	sb.WriteString("\n")
-	for i := range word {
-		m := []rune(mascot[i])
-		line := string(m) + strings.Repeat(" ", pad-len(m))
-		w := []rune(word[i])
+	for _, l := range Logo {
 		if color {
-			sb.WriteString(gray + line + string(w[:mWidth]) + bold + white + string(w[mWidth:]) + reset + "\n")
+			sb.WriteString(indent + bold + white + l + reset + "\n")
 		} else {
-			sb.WriteString(line + string(w) + "\n")
+			sb.WriteString(indent + l + "\n")
 		}
 	}
-	tag := strings.Repeat(" ", pad) + "SYSTEM ONLINE... AT YOUR SERVICE."
+	tag := indent + "personal assistant // system online"
 	if color {
-		tag = bold + tag + reset
+		tag = gray + tag + reset
 	}
 	sb.WriteString("\n" + tag + "\n")
 	return sb.String()
+}
+
+// boot draws a short "Starting [####....]" bar, like the original M.A.R.K.
+func boot(out io.Writer) {
+	const width = 46
+	for i := 0; i <= width; i++ {
+		bar := strings.Repeat("#", i) + strings.Repeat(".", width-i)
+		fmt.Fprintf(out, "\r%s%sStarting%s [%s] %3d%%", indent, gray, reset, bar, i*100/width)
+		time.Sleep(18 * time.Millisecond)
+	}
+	fmt.Fprint(out, "\n")
 }
 
 // Status is written by the running Mark to run/status.json.
@@ -121,6 +115,8 @@ func Run(ctx context.Context, cfg *config.Config, out io.Writer) error {
 	enableANSI()
 	setTitle("Mark")
 	fmt.Fprint(out, Banner(true))
+	fmt.Fprintln(out)
+	boot(out)
 
 	db, err := sql.Open("sqlite", "file:"+filepath.ToSlash(filepath.Join(cfg.DataDir, "mark.db"))+"?mode=ro&_pragma=busy_timeout(3000)")
 	if err != nil {
@@ -135,34 +131,38 @@ func Run(ctx context.Context, cfg *config.Config, out io.Writer) error {
 		}
 		return v
 	}
-	_, totpErr := os.Stat(filepath.Join(cfg.DataDir, "totp.key"))
-	approvals := green + "●" + reset + " authenticator on"
-	if totpErr != nil {
-		approvals = amber + "●" + reset + " authenticator not set"
+	approvals := "authenticator on"
+	if _, err := os.Stat(filepath.Join(cfg.DataDir, "totp.key")); err != nil {
+		approvals = "authenticator NOT set"
 	}
-	alerts := "alerts in log only"
 	if cfg.Alerts.NtfyURL != "" {
-		alerts = "alerts via ntfy"
+		approvals += ", alerts via ntfy"
+	} else {
+		approvals += ", alerts in log only"
 	}
-	voice := gray + "○" + reset + " off"
+	voice := "off"
 	if cfg.Desktop.Enabled {
-		hk := cfg.Desktop.Hotkey
-		if hk == "" {
-			hk = "ctrl+alt+m"
-		}
-		voice = green + "●" + reset + " hold " + strings.ToUpper(hk)
+		voice = "hold " + orDefault(cfg.Desktop.Hotkey, "ctrl+alt+m")
 	}
-	rule := gray + "  " + strings.Repeat("─", 66) + reset
+
+	const boxW = 60
+	edge := indent + gray + "+" + strings.Repeat("-", boxW) + "+" + reset
+	row := func(k, v string) {
+		cell := fmt.Sprintf(" %-10s %s", k, v)
+		if r := []rune(cell); len(r) > boxW {
+			cell = string(r[:boxW-1]) + "~"
+		}
+		fmt.Fprintf(out, "%s%s|%s%s%s|%s\n", indent, gray, reset, cell+strings.Repeat(" ", boxW-len([]rune(cell))), gray, reset)
+	}
 	fmt.Fprintln(out)
-	fmt.Fprintln(out, rule)
-	row := func(k, v string) { fmt.Fprintf(out, "  %s%-11s%s %s\n", gray, k, reset, v) }
-	row("Claude", green+"●"+reset+" "+kv("account", cfg.Claude.DefaultAccount)+" · project "+kv("project", cfg.DefaultProject))
-	row("Voice", voice)
-	row("Approvals", approvals+" · "+alerts)
-	row("Data", cfg.DataDir)
-	fmt.Fprintln(out, rule)
-	fmt.Fprintln(out, dim+"  You can close this window at any time: Mark keeps running in the background."+reset)
-	fmt.Fprintln(out, dim+"  Reopen it from the Start menu (Mark) or with: mark console"+reset)
+	fmt.Fprintln(out, edge)
+	row("claude", kv("account", cfg.Claude.DefaultAccount)+" @ "+kv("project", cfg.DefaultProject))
+	row("voice", voice)
+	row("approvals", approvals)
+	row("data", cfg.DataDir)
+	fmt.Fprintln(out, edge)
+	fmt.Fprintln(out, indent+gray+"> close this window anytime. mark keeps running in the background."+reset)
+	fmt.Fprintln(out, indent+gray+"> reopen it: start menu \"Mark\" or `mark console`"+reset)
 	fmt.Fprintln(out)
 
 	f := &feed{db: db, out: out}
@@ -178,20 +178,20 @@ func Run(ctx context.Context, cfg *config.Config, out io.Writer) error {
 		if aliveState != lastAlive {
 			lastAlive = aliveState
 			if alive {
-				f.event(green+"●"+reset, fmt.Sprintf("Mark running (PID %d, since %s)", st.PID, st.StartedAt.Local().Format("15:04")))
+				f.event(okTag, fmt.Sprintf("mark running (pid %d, since %s)", st.PID, st.StartedAt.Local().Format("15:04")))
 			} else {
-				f.event(red+"○"+reset, "Mark is not running; the supervisor restarts it automatically")
+				f.event(failTag, "mark is not running; the supervisor restarts it automatically")
 			}
 		}
 		if alive && st.WhatsApp != lastWA {
 			lastWA = st.WhatsApp
-			f.event(waIcon(st.WhatsApp), "WhatsApp "+waText(st.WhatsApp))
+			f.event(waTag(st.WhatsApp), "whatsapp "+waText(st.WhatsApp))
 		}
 		if p := kv("paused", ""); p != paused {
 			if p == "1" {
-				f.event(red+"■"+reset, "Kill switch on: Mark is paused until /start")
+				f.event(failTag, "kill switch on: mark is paused until /start")
 			} else if paused == "1" {
-				f.event(green+"▶"+reset, "Resumed")
+				f.event(okTag, "resumed")
 			}
 			paused = p
 		}
@@ -204,14 +204,27 @@ func Run(ctx context.Context, cfg *config.Config, out io.Writer) error {
 	}
 }
 
-func waIcon(s string) string {
+var (
+	okTag   = "[" + green + " ok " + reset + "]"
+	warnTag = "[" + amber + "warn" + reset + "]"
+	failTag = "[" + red + "fail" + reset + "]"
+)
+
+func waTag(s string) string {
 	switch s {
 	case "connected":
-		return green + "●" + reset
+		return okTag
 	case "logged_out":
-		return red + "●" + reset
+		return failTag
 	}
-	return amber + "●" + reset
+	return warnTag
+}
+
+func orDefault(s, def string) string {
+	if s == "" {
+		return def
+	}
+	return s
 }
 
 func waText(s string) string {
@@ -219,7 +232,7 @@ func waText(s string) string {
 	case "connected":
 		return "connected"
 	case "waiting_qr":
-		return "waiting for the QR scan (see the page that opened)"
+		return "waiting for the qr scan (see the page that opened)"
 	case "disconnected":
 		return "disconnected, reconnecting…"
 	case "logged_out":
@@ -265,28 +278,28 @@ func (f *feed) poll() {
 			var tool, input string
 			if rows.Scan(&id, &ts, &tool, &input) == nil {
 				f.lastTl = id
-				items = append(items, item{ts, gray + "  ⚙ " + claude.SummarizeTool(tool, json.RawMessage(input)) + reset})
+				items = append(items, item{ts, gray + " *  " + claude.SummarizeTool(tool, json.RawMessage(input)) + reset})
 			}
 		}
 		rows.Close()
 	}
 	sort.SliceStable(items, func(i, j int) bool { return items[i].ts < items[j].ts })
 	for _, it := range items {
-		fmt.Fprintf(f.out, "%s%s%s %s\n", gray, time.Unix(it.ts, 0).Format("15:04"), reset, it.line)
+		fmt.Fprintf(f.out, "%s%s[%s]%s %s\n", indent, gray, time.Unix(it.ts, 0).Format("15:04"), reset, it.line)
 	}
 }
 
 func (f *feed) event(icon, text string) {
-	fmt.Fprintf(f.out, "%s%s%s %s %s\n", gray, time.Now().Format("15:04"), reset, icon, text)
+	fmt.Fprintf(f.out, "%s%s[%s]%s %s %s\n", indent, gray, time.Now().Format("15:04"), reset, icon, text)
 }
 
 func messageLine(dir, body string) string {
 	text := claude.Truncate(strings.Join(strings.Fields(body), " "), 110)
 	switch dir {
 	case "in":
-		return cyan + "←" + reset + " " + text
+		return cyan + "<< " + reset + " " + text
 	case "spoken":
-		return amber + "♪" + reset + " " + text
+		return amber + "~~ " + reset + " " + text
 	}
-	return white + "→" + reset + " " + text
+	return bold + white + ">> " + reset + " " + text
 }
