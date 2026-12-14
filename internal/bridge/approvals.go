@@ -243,7 +243,10 @@ func (b *Bridge) tryResolve(text string) bool {
 	return false
 }
 
-func (b *Bridge) badCode() {
+func (b *Bridge) badCode() { b.badCodeTo(func(s string) { b.notify("error", s) }) }
+
+// badCodeTo counts a wrong code and tells say; too many in a row trip the kill switch.
+func (b *Bridge) badCodeTo(say func(string)) {
 	b.mu.Lock()
 	b.badCodes++
 	n := b.badCodes
@@ -253,7 +256,7 @@ func (b *Bridge) badCode() {
 		b.kill(fmt.Sprintf("%d códigos inválidos seguidos", n))
 		return
 	}
-	b.notify("error", fmt.Sprintf("❌ Código inválido (%d/%d).", n, maxBadCodes))
+	say(fmt.Sprintf("❌ Código inválido (%d/%d).", n, maxBadCodes))
 }
 
 func (b *Bridge) resetBadCodes() {

@@ -71,7 +71,7 @@ var DefaultAsk = []string{"Documents", "Downloads", "Desktop", "Pictures", "Vide
 var commandFragments = []string{
 	"/.ssh/", "/.ssh ", "id_rsa", "id_ed25519", "id_ecdsa", ".git-credentials", ".credentials.json",
 	"/microsoft/protect", "/microsoft/credentials", "/microsoft/vault", "/user data/default/login data",
-	"cmdkey /list", "vaultcmd", "gh auth token", "gh auth status -t", "gh auth status --show-token",
+	"cmdkey /list", "vaultcmd", ".claude.json", "gh auth token", "gh auth status -t", "gh auth status --show-token",
 }
 
 // New builds a guard. dataDir is Mark's directory (refused, except inbox, which
@@ -132,6 +132,10 @@ func (g *Guard) CheckPath(path, cwd string) Result {
 		path = filepath.Join(cwd, path)
 	}
 	p := norm(path)
+	// Claude Code logins, wherever an account keeps them (an account added from the window included).
+	if base := filepath.Base(filepath.FromSlash(p)); base == ".credentials.json" || base == ".claude.json" {
+		return Result{Block, "sesión de una cuenta de Claude: " + path}
+	}
 	for _, a := range g.allow {
 		if under(p, a) {
 			// An allowed root never unlocks credentials kept inside it (.ssh in a project is odd, but still refused).

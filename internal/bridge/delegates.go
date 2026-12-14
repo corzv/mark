@@ -205,7 +205,7 @@ func (b *Bridge) startDelegateLocked(p store.Person, role *access.Role) (*dsessi
 	sid, _ := b.Store.Get(key)
 	req := claude.Request{
 		SessionID:            sid,
-		ConfigDir:            b.cfg.Claude.Accounts[b.cfg.Claude.DefaultAccount].ConfigDir,
+		ConfigDir:            b.defaultAccountDir(),
 		WorkDir:              workDir,
 		SystemPrompt:         prompts.Delegate(b.cfg.OwnerName, p.Name, p.Role, role.Description, conns),
 		Model:                b.cfg.Claude.Model,
@@ -566,4 +566,10 @@ func (b *Bridge) delegateSessions() []string {
 	}
 	slices.Sort(names)
 	return names
+}
+
+// defaultAccountDir is the Claude config directory team sessions run under.
+func (b *Bridge) defaultAccountDir() string {
+	acc, _ := b.cfg.Account(b.cfg.Claude.DefaultAccount)
+	return acc.ConfigDir
 }

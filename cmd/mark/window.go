@@ -43,17 +43,18 @@ func (w *waTracker) get() (string, time.Time) {
 }
 
 type windowDeps struct {
-	cfg     *config.Config
-	store   *store.Store
-	bridge  *bridge.Bridge
-	desk    *desktop.Desktop
-	tr      *voice.Transcriber
-	sp      *voice.Speaker
-	vault   *secret.Vault
-	wa      *waTracker
-	mcpURL  string
-	started time.Time
-	log     *slog.Logger
+	cfg      *config.Config
+	store    *store.Store
+	bridge   *bridge.Bridge
+	desk     *desktop.Desktop
+	tr       *voice.Transcriber
+	sp       *voice.Speaker
+	vault    *secret.Vault
+	wa       *waTracker
+	mcpURL   string
+	started  time.Time
+	log      *slog.Logger
+	shutdown func()
 }
 
 // startWindow serves Mark's window and keeps its health checks fresh.
@@ -143,7 +144,8 @@ func startWindow(ctx context.Context, d windowDeps) error {
 		}
 	}
 
-	srv := &ui.Server{Bridge: d.bridge, Store: d.store, System: system, Actions: actions, Log: d.log}
+	accts := &accountsHost{cfg: cfg, br: d.bridge, terminal: terminal}
+	srv := &ui.Server{Bridge: d.bridge, Store: d.store, System: system, Actions: actions, Accts: accts, Shutdown: d.shutdown, Log: d.log}
 	return srv.Start(ctx, cfg.DataDir)
 }
 

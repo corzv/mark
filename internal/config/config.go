@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -70,6 +71,9 @@ type Desktop struct {
 	Enabled bool   `yaml:"enabled"`
 	Hotkey  string `yaml:"hotkey"` // tap: bar, hold: talk; default ctrl+alt+m
 	Mic     string `yaml:"mic"`    // dshow microphone name; empty = first one
+	// KeepRunning keeps Mark on after its window closes. By default Mark lives with
+	// the window: opening it starts Mark, closing it stops Mark and every process it runs.
+	KeepRunning bool `yaml:"keep_running"`
 }
 
 // Gmail configures the built-in multi-account Gmail tools.
@@ -100,6 +104,9 @@ type Config struct {
 	Roles map[string]*access.Role `yaml:"roles"`
 	// Guard keeps Claude away from credentials and personal folders (package guard).
 	Guard guard.Config `yaml:"guard"`
+
+	path  string       // the file it was loaded from
+	accMu sync.RWMutex // Claude.Accounts changes from the window while Mark runs
 }
 
 // HomeDir returns Mark's default home directory (~/.mark).
@@ -136,6 +143,7 @@ func Load(path string) (*Config, error) {
 	if err := cfg.validate(); err != nil {
 		return nil, fmt.Errorf("invalid config %s: %w", path, err)
 	}
+	cfg.path = path
 	return &cfg, nil
 }
 
@@ -285,9 +293,6 @@ func (c *Config) RoleNames() []string { return sortedKeys(c.Roles) }
 func IsPhone(s string) bool {
 	return len(s) >= 8 && strings.Trim(s, "0123456789") == ""
 }
-
-// AccountNames returns account names sorted alphabetically.
-func (c *Config) AccountNames() []string { return sortedKeys(c.Claude.Accounts) }
 
 // ContactNames returns contact names sorted alphabetically.
 func (c *Config) ContactNames() []string { return sortedKeys(c.Contacts) }

@@ -101,6 +101,9 @@ voice:
 desktop:
   enabled: false
   hotkey: ctrl+alt+m
+  # Mark lives with its window: closing it stops Mark and everything it runs.
+  # true keeps Mark on in the background with the window closed.
+  keep_running: false
   # mic: "Micrófono (HyperX Cloud III)"   # default: first microphone
 
 # Built-in multi-account Gmail (search, read, draft, send-with-approval).

@@ -723,3 +723,33 @@ func (s slowTranscriber) Transcribe(context.Context, string) (string, error) {
 	time.Sleep(s.wait)
 	return s.text, nil
 }
+
+func TestClearFromTheWindowKeepsTheStyle(t *testing.T) {
+	h := newHarness(t)
+	h.b.HandleIncoming(ownerText("block"))
+	waitFor(t, "busy", func() bool { h.b.mu.Lock(); defer h.b.mu.Unlock(); return h.b.busy })
+	before := h.msg.all()
+	out := h.b.Command("/clear")
+	if len(out) != 1 || !strings.Contains(out[0], "Corté la tarea") {
+		t.Fatalf("clear: %v", out)
+	}
+	if h.msg.all() != before {
+		t.Fatal("a window command answered on WhatsApp")
+	}
+	if h.run.last().Err() != claude.ErrKilled {
+		t.Fatal("the running task was not stopped")
+	}
+	h.idle(t)
+	h.b.HandleIncoming(ownerText("de nuevo"))
+	h.waitMsg(t, "echo: de nuevo")
+	h.run.mu.Lock()
+	r := h.run.reqs[len(h.run.reqs)-1]
+	h.run.mu.Unlock()
+	if r.SessionID != "" || r.AppendSystemPrompt != "style" {
+		t.Fatalf("after /clear: session %q, prompt %q", r.SessionID, r.AppendSystemPrompt)
+	}
+	h.idle(t)
+	if out := h.b.Command("/account work"); len(out) != 1 || !strings.Contains(out[0], "*work*") {
+		t.Fatalf("account from the window: %v", out)
+	}
+}

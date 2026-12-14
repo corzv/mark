@@ -29,79 +29,79 @@ const agendaHelp = `*Agenda* (personas que pueden pedirle cosas a Mark)
 
 // requireCode checks the authenticator code at the end of args, when one is set
 // up. Giving access is as sensitive as using it. It returns args without the code.
-func (b *Bridge) requireCode(args []string, usage string) ([]string, bool) {
+func (b *Bridge) requireCode(say func(string), args []string, usage string) ([]string, bool) {
 	v := b.verifier()
 	if v == nil {
 		return args, true
 	}
 	if len(args) == 0 || !isCode(args[len(args)-1]) {
-		b.reply("Esto da acceso: agrega tu código de la app autenticadora al final.\n" + usage)
+		say("Esto da acceso: agrega tu código de la app autenticadora al final.\n" + usage)
 		return nil, false
 	}
 	if !v.Verify(args[len(args)-1]) {
-		b.badCode()
+		b.badCodeTo(say)
 		return nil, false
 	}
 	b.resetBadCodes()
 	return args[:len(args)-1], true
 }
 
-func (b *Bridge) agendaCommand(args []string) {
+func (b *Bridge) agendaCommand(say func(string), args []string) {
 	if b.Delegates == nil {
-		b.reply("La agenda no está disponible en esta instalación.")
+		say("La agenda no está disponible en esta instalación.")
 		return
 	}
 	if len(args) == 0 {
-		b.reply(b.agendaText())
+		say(b.agendaText())
 		return
 	}
 	sub, rest := strings.ToLower(args[0]), args[1:]
 	switch sub {
 	case "add", "agrega", "alta":
 		const usage = "Uso: /agenda add NOMBRE NÚMERO ROL [código]"
-		rest, ok := b.requireCode(rest, usage)
+		rest, ok := b.requireCode(say, rest, usage)
 		if !ok {
 			return
 		}
 		if len(rest) < 3 {
-			b.reply(usage)
+			say(usage)
 			return
 		}
 		// The number may come with spaces (+52 1 55 1234 5678): everything between name and role.
 		name, role := rest[0], strings.ToLower(rest[len(rest)-1])
 		phone := canonical(strings.Join(rest[1:len(rest)-1], ""))
 		if !config.IsPhone(phone) {
-			b.reply("Ese número no parece válido: usa lada de país, solo dígitos (ej. 5215512345678).")
+			say("Ese número no parece válido: usa lada de país, solo dígitos (ej. 5215512345678).")
 			return
 		}
 		if phone == canonical(b.cfg.OwnerPhone) {
-			b.reply("Ese es tu número: tú ya tienes acceso completo.")
+			say("Ese es tu número: tú ya tienes acceso completo.")
 			return
 		}
 		if b.cfg.Roles[role] == nil {
-			b.reply(fmt.Sprintf("No existe el rol %q. Roles en la config: %s", role, rolesOr(b.cfg.RoleNames())))
+			say(fmt.Sprintf("No existe el rol %q. Roles en la config: %s", role, rolesOr(b.cfg.RoleNames())))
 			return
 		}
 		p, err := b.Store.AddPerson(name, phone, role)
 		if err != nil {
-			b.reply("⚠️ " + err.Error())
+			say("⚠️ " + err.Error())
 			return
 		}
 		b.Alerts.Send("Agenda", fmt.Sprintf("%s agregado con rol %s.", p.Name, p.Role), true)
-		b.reply(fmt.Sprintf("✅ *%s* (%s) con rol *%s*. Ya puede escribirle a Mark.", p.Name, displayPhone(p.Phone), p.Role))
+		say(fmt.Sprintf("✅ *%s* (%s) con rol *%s*. Ya puede escribirle a Mark.", p.Name, displayPhone(p.Phone), p.Role))
 	case "rol", "role":
 		const usage = "Uso: /agenda rol NOMBRE ROL [código]"
-		rest, ok := b.requireCode(rest, usage)
+		rest, ok := b.requireCode(say, rest, usage)
 		if !ok {
 			return
 		}
 		if len(rest) != 2 {
-			b.reply(usage)
+			say(usage)
 			return
 		}
 		role := strings.ToLower(rest[1])
 		if b.cfg.Roles[role] == nil {
-			b.reply(fmt.Sprintf("No existe el rol %q. Roles en la config: %s", role, rolesOr(b.cfg.RoleNames())))
+			say(fmt.Sprintf("No existe el rol %q. Roles en la config: %s", role, rolesOr(b.cfg.RoleNames())))
 			return
 		}
 		p, err := b.Store.PersonByName(rest[0])
@@ -109,15 +109,15 @@ func (b *Bridge) agendaCommand(args []string) {
 			err = b.Store.SetRole(p.Name, role)
 		}
 		if err != nil {
-			b.reply(agendaErr(err, rest[0]))
+			say(agendaErr(err, rest[0]))
 			return
 		}
 		b.stopDelegate(p.ID, "killed") // the next message starts a session with the new role
 		b.Alerts.Send("Agenda", fmt.Sprintf("%s ahora tiene rol %s.", p.Name, role), true)
-		b.reply(fmt.Sprintf("✅ *%s* ahora tiene rol *%s*.", p.Name, role))
+		say(fmt.Sprintf("✅ *%s* ahora tiene rol *%s*.", p.Name, role))
 	case "rm", "remove", "quita", "baja":
 		if len(rest) != 1 {
-			b.reply("Uso: /agenda rm NOMBRE")
+			say("Uso: /agenda rm NOMBRE")
 			return
 		}
 		p, err := b.Store.PersonByName(rest[0])
@@ -125,14 +125,14 @@ func (b *Bridge) agendaCommand(args []string) {
 			err = b.Store.RemovePerson(p.Name)
 		}
 		if err != nil {
-			b.reply(agendaErr(err, rest[0]))
+			say(agendaErr(err, rest[0]))
 			return
 		}
 		b.stopDelegate(p.ID, "killed")
 		_ = b.Store.Delete(delegateKey(p.ID))
-		b.reply(fmt.Sprintf("🗑️ Quité a *%s* de la agenda. Sus mensajes vuelven a llegarte como de cualquier contacto.", p.Name))
+		say(fmt.Sprintf("🗑️ Quité a *%s* de la agenda. Sus mensajes vuelven a llegarte como de cualquier contacto.", p.Name))
 	default:
-		b.reply(agendaHelp)
+		say(agendaHelp)
 	}
 }
 
@@ -197,21 +197,21 @@ func ledFor(p store.Person) string {
 	return "🟢"
 }
 
-func (b *Bridge) suspendCommand(args []string) {
+func (b *Bridge) suspendCommand(say func(string), args []string) {
 	if b.Delegates == nil || len(args) != 1 {
-		b.reply("Uso: /suspend NOMBRE o /suspend todos")
+		say("Uso: /suspend NOMBRE o /suspend todos")
 		return
 	}
 	if strings.EqualFold(args[0], "todos") || strings.EqualFold(args[0], "all") {
 		n, err := b.Store.SuspendAll("suspendido por ti")
 		if err != nil {
-			b.reply("⚠️ " + err.Error())
+			say("⚠️ " + err.Error())
 			return
 		}
 		stopped := b.stopAllDelegates("killed")
 		b.pending.RejectWhere("acceso suspendido", func(it *pending.Item) bool { return it.Person != "" })
 		b.Alerts.Send("Agenda suspendida", fmt.Sprintf("%d personas suspendidas, %d sesiones detenidas.", n, stopped), true)
-		b.reply(fmt.Sprintf("🔴 Suspendí a todos (%d) y detuve %d sesiones. Solo tú le das órdenes a Mark.", n, stopped))
+		say(fmt.Sprintf("🔴 Suspendí a todos (%d) y detuve %d sesiones. Solo tú le das órdenes a Mark.", n, stopped))
 		return
 	}
 	p, err := b.Store.PersonByName(args[0])
@@ -219,22 +219,22 @@ func (b *Bridge) suspendCommand(args []string) {
 		err = b.Store.Suspend(p.Name, "suspendido por ti")
 	}
 	if err != nil {
-		b.reply(agendaErr(err, args[0]))
+		say(agendaErr(err, args[0]))
 		return
 	}
 	b.stopDelegate(p.ID, "killed")
 	b.Alerts.Send("Persona suspendida", p.Name+" (por ti).", true)
-	b.reply(fmt.Sprintf("🔴 *%s* suspendido. Sus mensajes te llegan como de cualquier contacto.", p.Name))
+	say(fmt.Sprintf("🔴 *%s* suspendido. Sus mensajes te llegan como de cualquier contacto.", p.Name))
 }
 
-func (b *Bridge) resumeCommand(args []string) {
+func (b *Bridge) resumeCommand(say func(string), args []string) {
 	const usage = "Uso: /resume NOMBRE [código]"
-	args, ok := b.requireCode(args, usage)
+	args, ok := b.requireCode(say, args, usage)
 	if !ok {
 		return
 	}
 	if b.Delegates == nil || len(args) != 1 {
-		b.reply(usage)
+		say(usage)
 		return
 	}
 	p, err := b.Store.PersonByName(args[0])
@@ -242,14 +242,14 @@ func (b *Bridge) resumeCommand(args []string) {
 		err = b.Store.Unsuspend(p.Name)
 	}
 	if err != nil {
-		b.reply(agendaErr(err, args[0]))
+		say(agendaErr(err, args[0]))
 		return
 	}
 	b.dmu.Lock()
 	delete(b.usage, p.ID)
 	b.dmu.Unlock()
 	b.Alerts.Send("Persona reactivada", p.Name, true)
-	b.reply(fmt.Sprintf("🟢 *%s* reactivado con rol *%s*.", p.Name, p.Role))
+	say(fmt.Sprintf("🟢 *%s* reactivado con rol *%s*.", p.Name, p.Role))
 }
 
 func (b *Bridge) knownConnection(name string) bool {
@@ -269,18 +269,18 @@ func (b *Bridge) connectionNames() []string {
 	return names
 }
 
-func (b *Bridge) cutCommand(args []string) {
+func (b *Bridge) cutCommand(say func(string), args []string) {
 	if len(args) != 1 {
-		b.reply("Uso: /cut CONEXIÓN. Conexiones: " + strings.Join(b.connectionNames(), ", "))
+		say("Uso: /cut CONEXIÓN. Conexiones: " + strings.Join(b.connectionNames(), ", "))
 		return
 	}
 	name := args[0]
 	if !b.knownConnection(name) {
-		b.reply(fmt.Sprintf("No conozco la conexión %q. Conexiones: %s", name, strings.Join(b.connectionNames(), ", ")))
+		say(fmt.Sprintf("No conozco la conexión %q. Conexiones: %s", name, strings.Join(b.connectionNames(), ", ")))
 		return
 	}
 	if err := b.Store.Set(CutPrefix+name, time.Now().Format(time.RFC3339)); err != nil {
-		b.reply("⚠️ " + err.Error())
+		say("⚠️ " + err.Error())
 		return
 	}
 	stopped := b.stopDelegatesUsing(name)
@@ -292,38 +292,38 @@ func (b *Bridge) cutCommand(args []string) {
 		msg += " y tu tarea en curso"
 	}
 	msg += ".\nOjo: esto apaga la conexión en Mark. Si sospechas que el token se filtró, revócalo también en el servicio."
-	b.reply(msg)
+	say(msg)
 }
 
-func (b *Bridge) uncutCommand(args []string) {
+func (b *Bridge) uncutCommand(say func(string), args []string) {
 	const usage = "Uso: /uncut CONEXIÓN [código]"
-	args, ok := b.requireCode(args, usage)
+	args, ok := b.requireCode(say, args, usage)
 	if !ok {
 		return
 	}
 	if len(args) != 1 {
-		b.reply(usage)
+		say(usage)
 		return
 	}
 	if !b.isCut(args[0]) {
-		b.reply(fmt.Sprintf("*%s* no estaba cortada.", args[0]))
+		say(fmt.Sprintf("*%s* no estaba cortada.", args[0]))
 		return
 	}
 	_ = b.Store.Delete(CutPrefix + args[0])
 	b.dropProc(false, "ok")
 	b.Alerts.Send("Conexión restaurada", args[0], true)
-	b.reply(fmt.Sprintf("🔌 *%s* vuelve a estar disponible.", args[0]))
+	say(fmt.Sprintf("🔌 *%s* vuelve a estar disponible.", args[0]))
 }
 
-func (b *Bridge) catalogCommand(args []string) {
+func (b *Bridge) catalogCommand(say func(string), args []string) {
 	if b.Catalog == nil {
-		b.reply("El catálogo no está disponible.")
+		say("El catálogo no está disponible.")
 		return
 	}
 	if len(args) == 1 {
 		name := args[0]
 		if !b.knownConnection(name) {
-			b.reply(fmt.Sprintf("No conozco la conexión %q.", name))
+			say(fmt.Sprintf("No conozco la conexión %q.", name))
 			return
 		}
 		if b.Delegates != nil {
@@ -334,7 +334,7 @@ func (b *Bridge) catalogCommand(args []string) {
 				b.Log.Warn("catalog refresh", "err", err)
 			}
 		}
-		b.reply(catalog.Summary(name, b.Catalog.Status(name), b.isCut(name)) + "\n\n" + catalogLegend)
+		say(catalog.Summary(name, b.Catalog.Status(name), b.isCut(name)) + "\n\n" + catalogLegend)
 		return
 	}
 	// Without a name: the connections some role uses.
@@ -347,7 +347,7 @@ func (b *Bridge) catalogCommand(args []string) {
 		}
 	}
 	if len(used) == 0 {
-		b.reply("Ningún rol usa conexiones todavía. Para ver una: /catalog CONEXIÓN.")
+		say("Ningún rol usa conexiones todavía. Para ver una: /catalog CONEXIÓN.")
 		return
 	}
 	slices.Sort(used)
@@ -356,7 +356,74 @@ func (b *Bridge) catalogCommand(args []string) {
 		parts = append(parts, catalog.Summary(c, b.Catalog.Status(c), b.isCut(c)))
 	}
 	parts = append(parts, catalogLegend)
-	b.reply(strings.Join(parts, "\n\n"))
+	say(strings.Join(parts, "\n\n"))
 }
 
 const catalogLegend = "[R] solo lectura · [D] destructiva · [I] idempotente · [W] mundo abierto. Sin marcas: el servidor no las declaró y clasifico por nombre."
+
+// PersonView is one agenda entry for the window.
+type PersonView struct {
+	Name      string    `json:"name"`
+	Phone     string    `json:"phone"`
+	Role      string    `json:"role"`
+	Suspended bool      `json:"suspended"`
+	Reason    string    `json:"reason,omitempty"`
+	Live      bool      `json:"live"`
+	NoRole    bool      `json:"noRole,omitempty"`
+	Added     time.Time `json:"added"`
+}
+
+// RoleView is one role from the config, for the window.
+type RoleView struct {
+	Name        string   `json:"name"`
+	Description string   `json:"description,omitempty"`
+	Connections []string `json:"connections"`
+	Read        string   `json:"read"`
+	Write       string   `json:"write"`
+	Critical    string   `json:"critical"`
+	PerHour     int      `json:"perHour"`
+	Overrides   int      `json:"overrides"`
+}
+
+// ConnView is an MCP connection and whether it is cut.
+type ConnView struct {
+	Name  string   `json:"name"`
+	Cut   bool     `json:"cut"`
+	Roles []string `json:"roles,omitempty"`
+}
+
+// TeamView is the agenda, roles and cuts, for the window.
+type TeamView struct {
+	Available   bool         `json:"available"`
+	TOTP        bool         `json:"totp"`
+	People      []PersonView `json:"people"`
+	Roles       []RoleView   `json:"roles"`
+	Connections []ConnView   `json:"connections"`
+}
+
+// Team reads the agenda, roles and cuts.
+func (b *Bridge) Team() (TeamView, error) {
+	v := TeamView{Available: b.Delegates != nil, TOTP: b.verifier() != nil, People: []PersonView{}, Roles: []RoleView{}, Connections: []ConnView{}}
+	people, err := b.Store.People()
+	if err != nil {
+		return v, err
+	}
+	live := b.delegateSessions()
+	for _, p := range people {
+		v.People = append(v.People, PersonView{Name: p.Name, Phone: displayPhone(p.Phone), Role: p.Role, Suspended: p.Suspended,
+			Reason: p.Reason, Live: slices.Contains(live, p.Name), NoRole: b.cfg.Roles[p.Role] == nil, Added: p.Added})
+	}
+	usedBy := map[string][]string{}
+	for _, n := range b.cfg.RoleNames() {
+		r := b.cfg.Roles[n]
+		v.Roles = append(v.Roles, RoleView{Name: n, Description: r.Description, Connections: r.Connections,
+			Read: string(r.Read), Write: string(r.Write), Critical: string(r.Critical), PerHour: r.MaxActionsPerHour, Overrides: len(r.Tools)})
+		for _, c := range r.Connections {
+			usedBy[c] = append(usedBy[c], n)
+		}
+	}
+	for _, c := range b.connectionNames() {
+		v.Connections = append(v.Connections, ConnView{Name: c, Cut: b.isCut(c), Roles: usedBy[c]})
+	}
+	return v, nil
+}

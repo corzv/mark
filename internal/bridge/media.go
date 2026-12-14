@@ -60,7 +60,7 @@ func (b *Bridge) handleText(text string) {
 		return
 	}
 	if strings.HasPrefix(text, "/") {
-		b.handleCommand(text)
+		b.runCommand(b.reply, text)
 		return
 	}
 	if b.tryNote(text, "whatsapp", b.reply) {
@@ -336,6 +336,12 @@ func (b *Bridge) HandleDesktop(text string) {
 func (b *Bridge) HandleBar(text string) {
 	text = strings.TrimSpace(text)
 	if text == "" {
+		return
+	}
+	if strings.HasPrefix(text, "/") && b.Desk != nil { // /clear, /status… from the bar answer in the bar
+		for _, r := range b.Command(text) {
+			b.Desk.Post("note", r, nil)
+		}
 		return
 	}
 	_ = b.Store.LogMessage("in", "[barra PC] "+text)

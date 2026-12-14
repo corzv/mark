@@ -17,7 +17,8 @@ const helpText = `*Comandos*
 /stop · cancela la tarea actual (la sesión se conserva)
 /kill · mata todo y detiene a Mark
 /start [código] · reanuda después de /kill
-/new · empieza una sesión nueva
+/clear · limpia la sesión de Claude (corta lo que esté haciendo; conserva quién es Mark y tu config)
+/new · empieza una sesión nueva (espera a que termine la tarea)
 /totp CÓDIGO · activa la app autenticadora (tras mark totp-setup)
 /secret NOMBRE VALOR · guarda un secreto cifrado (luego borra tu mensaje)
 /secrets · lista los secretos guardados
@@ -30,26 +31,37 @@ const helpText = `*Comandos*
 Aprobaciones: responde *si*/*no*, o tu código de 6 dígitos en las críticas. Con varias abiertas: *si 3*.
 Mientras Claude trabaja puedes escribirle para corregirlo; lo toma al vuelo.`
 
-func (b *Bridge) handleCommand(text string) {
+func (b *Bridge) runCommand(say func(string), text string) {
 	fields := strings.Fields(text)
 	cmd, args := strings.ToLower(fields[0]), fields[1:]
 	switch cmd {
 	case "/help":
-		b.reply(helpText)
+		say(helpText)
 	case "/status":
-		b.reply(b.statusText())
+		say(b.statusText())
 	case "/stop":
 		if b.dropProc(true, "killed") {
-			b.reply("⏹️ Cancelado. La sesión sigue; el próximo mensaje la retoma.")
+			say("⏹️ Cancelado. La sesión sigue; el próximo mensaje la retoma.")
 		} else {
-			b.reply("No hay nada en curso.")
+			say("No hay nada en curso.")
 		}
 	case "/kill":
 		b.kill("/kill")
 	case "/start":
-		b.start(args)
+		b.start(say, args)
+	case "/clear":
+		stopped := b.dropProc(true, "killed")
+		b.mu.Lock()
+		key := sessionKey(b.account, b.project)
+		b.mu.Unlock()
+		_ = b.Store.Delete(key)
+		msg := "🧹 Sesión limpia. El próximo mensaje empieza desde cero, con las mismas indicaciones y configuración."
+		if stopped {
+			msg = "🧹 Corté la tarea en curso y limpié la sesión. El próximo mensaje empieza desde cero, con las mismas indicaciones y configuración."
+		}
+		say(msg)
 	case "/new":
-		if b.isBusy() {
+		if b.isBusy(say) {
 			return
 		}
 		b.dropProc(false, "ok")
@@ -57,58 +69,58 @@ func (b *Bridge) handleCommand(text string) {
 		key := sessionKey(b.account, b.project)
 		b.mu.Unlock()
 		_ = b.Store.Delete(key)
-		b.reply("🆕 Sesión nueva. El próximo mensaje empieza desde cero.")
+		say("🆕 Sesión nueva. El próximo mensaje empieza desde cero.")
 	case "/totp":
-		b.confirmTOTP(args)
+		b.confirmTOTP(say, args)
 	case "/secret":
-		b.storeSecret(args)
+		b.storeSecret(say, args)
 	case "/secrets":
 		if b.Vault == nil {
-			b.reply("Los secretos no están disponibles.")
+			say("Los secretos no están disponibles.")
 			return
 		}
 		names, _ := b.Vault.Names()
 		if len(names) == 0 {
-			b.reply("No hay secretos guardados.")
+			say("No hay secretos guardados.")
 			return
 		}
-		b.reply("🔑 " + strings.Join(names, ", "))
+		say("🔑 " + strings.Join(names, ", "))
 	case "/account":
-		b.switchOption(args, "cuenta", b.cfg.AccountNames(), keyAccount, &b.account)
+		b.switchOption(say, args, "cuenta", b.cfg.AccountNames(), keyAccount, &b.account)
 	case "/project":
-		b.switchOption(args, "proyecto", b.cfg.ProjectNames(), keyProject, &b.project)
+		b.switchOption(say, args, "proyecto", b.cfg.ProjectNames(), keyProject, &b.project)
 	case "/agenda":
-		b.agendaCommand(args)
+		b.agendaCommand(say, args)
 	case "/suspend":
-		b.suspendCommand(args)
+		b.suspendCommand(say, args)
 	case "/resume":
-		b.resumeCommand(args)
+		b.resumeCommand(say, args)
 	case "/cut":
-		b.cutCommand(args)
+		b.cutCommand(say, args)
 	case "/uncut":
-		b.uncutCommand(args)
+		b.uncutCommand(say, args)
 	case "/catalog":
-		b.catalogCommand(args)
+		b.catalogCommand(say, args)
 	default:
-		b.reply("No conozco " + cmd + ". Envía /help.")
+		say("No conozco " + cmd + ". Envía /help.")
 	}
 }
 
-func (b *Bridge) start(args []string) {
+func (b *Bridge) start(say func(string), args []string) {
 	b.mu.Lock()
 	paused := b.paused
 	b.mu.Unlock()
 	if !paused {
-		b.reply("Ya estaba activo.")
+		say("Ya estaba activo.")
 		return
 	}
 	if b.verifier() != nil {
 		if len(args) == 0 {
-			b.reply("Para reanudar envía /start con tu código de la app autenticadora (ej. /start 123456).")
+			say("Para reanudar envía /start con tu código de la app autenticadora (ej. /start 123456).")
 			return
 		}
 		if !b.verifier().Verify(args[0]) {
-			b.badCode()
+			b.badCodeTo(say)
 			return
 		}
 		b.resetBadCodes()
@@ -118,22 +130,22 @@ func (b *Bridge) start(args []string) {
 	b.mu.Unlock()
 	_ = b.Store.Delete(keyPaused)
 	b.Alerts.Send("Mark reanudado", "Se reanudó desde WhatsApp.", true)
-	b.reply("🟢 Reanudado.")
+	say("🟢 Reanudado.")
 }
 
 // isBusy replies and returns true when a task is running.
-func (b *Bridge) isBusy() bool {
+func (b *Bridge) isBusy(say func(string)) bool {
 	b.mu.Lock()
 	busy := b.busy
 	b.mu.Unlock()
 	if busy {
-		b.reply("Hay una tarea en curso. Espera a que termine o envía /stop.")
+		say("Hay una tarea en curso. Espera a que termine o envía /stop.")
 	}
 	return busy
 }
 
 // switchOption lists the options or switches the selected one (account or project).
-func (b *Bridge) switchOption(args []string, label string, names []string, key string, current *string) {
+func (b *Bridge) switchOption(say func(string), args []string, label string, names []string, key string, current *string) {
 	b.mu.Lock()
 	cur := *current
 	b.mu.Unlock()
@@ -148,7 +160,7 @@ func (b *Bridge) switchOption(args []string, label string, names []string, key s
 			}
 			sb.WriteString(mark + " " + n + "\n")
 		}
-		b.reply(strings.TrimSpace(sb.String()))
+		say(strings.TrimSpace(sb.String()))
 		return
 	}
 	name := args[0]
@@ -157,14 +169,14 @@ func (b *Bridge) switchOption(args []string, label string, names []string, key s
 		found = found || n == name
 	}
 	if !found {
-		b.reply(fmt.Sprintf("No existe la %s %q. Opciones: %s", label, name, strings.Join(names, ", ")))
+		say(fmt.Sprintf("No existe la %s %q. Opciones: %s", label, name, strings.Join(names, ", ")))
 		return
 	}
 	if name == cur {
-		b.reply(fmt.Sprintf("Ya estás en la %s *%s*.", label, name))
+		say(fmt.Sprintf("Ya estás en la %s *%s*.", label, name))
 		return
 	}
-	if b.isBusy() {
+	if b.isBusy(say) {
 		return
 	}
 	b.dropProc(false, "ok")
@@ -178,7 +190,7 @@ func (b *Bridge) switchOption(args []string, label string, names []string, key s
 	if sid != "" {
 		note = "retomo la sesión anterior"
 	}
-	b.reply(fmt.Sprintf("✅ %s: *%s* (%s)", label, name, note))
+	say(fmt.Sprintf("✅ %s: *%s* (%s)", label, name, note))
 }
 
 func (b *Bridge) statusText() string {
@@ -273,22 +285,22 @@ func human(d time.Duration) string {
 	}
 }
 
-func (b *Bridge) storeSecret(args []string) {
+func (b *Bridge) storeSecret(say func(string), args []string) {
 	if b.Vault == nil {
-		b.reply("Los secretos no están disponibles.")
+		say("Los secretos no están disponibles.")
 		return
 	}
 	if len(args) < 2 {
-		b.reply("Uso: /secret NOMBRE VALOR")
+		say("Uso: /secret NOMBRE VALOR")
 		return
 	}
 	name, value := args[0], strings.Join(args[1:], " ")
 	if err := b.Vault.Set(name, value); err != nil {
-		b.reply("⚠️ " + err.Error())
+		say("⚠️ " + err.Error())
 		return
 	}
 	b.Alerts.Send("Secreto guardado", "Se guardó el secreto "+name+" desde WhatsApp.", false)
-	b.reply("🔑 Guardé *" + name + "* cifrado. Borra tu mensaje del chat (Eliminar para todos).")
+	say("🔑 Guardé *" + name + "* cifrado. Borra tu mensaje del chat (Eliminar para todos).")
 }
 
 func (b *Bridge) pendingTOTP() *totp.Verifier {
@@ -304,27 +316,52 @@ func (b *Bridge) pendingTOTP() *totp.Verifier {
 
 // confirmTOTP activates the key created by `mark totp-setup` once the owner proves
 // their app shows the right code.
-func (b *Bridge) confirmTOTP(args []string) {
+func (b *Bridge) confirmTOTP(say func(string), args []string) {
 	if b.verifier() != nil {
-		b.reply("La app autenticadora ya está activa.")
+		say("La app autenticadora ya está activa.")
 		return
 	}
 	pending := b.pendingTOTP()
 	if pending == nil {
-		b.reply("No hay una app autenticadora por activar. En la PC ejecuta `mark totp-setup`.")
+		say("No hay una app autenticadora por activar. En la PC ejecuta `mark totp-setup`.")
 		return
 	}
 	if len(args) != 1 || !pending.Verify(args[0]) {
-		b.reply("❌ Código inválido. Envía /totp seguido del código actual de tu app.")
+		say("❌ Código inválido. Envía /totp seguido del código actual de tu app.")
 		return
 	}
 	if err := os.Rename(b.TOTPPendingPath, b.TOTPKeyPath); err != nil {
-		b.reply("⚠️ No pude guardar la llave: " + err.Error())
+		say("⚠️ No pude guardar la llave: " + err.Error())
 		return
 	}
 	b.mu.Lock()
 	b.totpActive = pending
 	b.mu.Unlock()
 	b.Alerts.Send("App autenticadora activada", "Las acciones críticas ahora piden tu código.", true)
-	b.reply("✅ App autenticadora activada. Las acciones críticas y /start te pedirán el código.")
+	say("✅ App autenticadora activada. Las acciones críticas y /start te pedirán el código.")
+}
+
+// Command runs an owner command (from Mark's window) and returns what it would
+// have replied, instead of sending it to WhatsApp. Codes and checks are the same.
+func (b *Bridge) Command(text string) []string {
+	text = strings.TrimSpace(text)
+	if !strings.HasPrefix(text, "/") {
+		return []string{"Los comandos empiezan con /."}
+	}
+	_ = b.Store.LogMessage("in", "[ventana] "+redactCommand(text))
+	var out []string
+	b.runCommand(func(s string) { out = append(out, s) }, text)
+	return out
+}
+
+// redactCommand keeps secrets and codes out of the message log.
+func redactCommand(text string) string {
+	f := strings.Fields(text)
+	if strings.EqualFold(f[0], "/secret") && len(f) > 2 {
+		return strings.Join(f[:2], " ") + " ***"
+	}
+	if n := len(f); n > 1 && isCode(f[n-1]) {
+		f[n-1] = "******"
+	}
+	return strings.Join(f, " ")
 }

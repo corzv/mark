@@ -124,9 +124,7 @@ func (b *Bridge) Snapshot() Snapshot {
 	b.mu.Unlock()
 	s.ProjectDir = b.cfg.Projects[s.Project]
 	s.Projects = b.cfg.Projects
-	for name := range b.cfg.Claude.Accounts {
-		s.Accounts = append(s.Accounts, name)
-	}
+	s.Accounts = b.cfg.AccountNames()
 	if sid, _ := b.Store.Get(sessionKey(s.Account, s.Project)); sid != "" {
 		s.Session = sid
 	}

@@ -40,6 +40,16 @@ type Bridge interface {
 	StopTask() bool
 	AddNote(raw string) (store.Note, error)
 	Kill(reason string)
+	Command(text string) []string
+	Team() (bridge.TeamView, error)
+}
+
+// Accounts manages the Claude accounts from the window.
+type Accounts interface {
+	List() any
+	Add(name, dir string) error
+	Remove(name string) error
+	Login(name string) error
 }
 
 // Server is the window's backend.
@@ -48,7 +58,10 @@ type Server struct {
 	Store   *store.Store
 	System  func() any              // services, connections, resources
 	Actions map[string]func() error // fixes the window can trigger, by id
-	Log     *slog.Logger
+	Accts   Accounts
+	// Shutdown stops Mark and everything it runs (the window closing, when Mark lives with it).
+	Shutdown func()
+	Log      *slog.Logger
 
 	token string
 	addr  string
@@ -101,6 +114,13 @@ func (s *Server) Start(ctx context.Context, dataDir string) error {
 	mux.HandleFunc("POST /api/stop", s.stop)
 	mux.HandleFunc("POST /api/action/{id}", s.action)
 	mux.HandleFunc("POST /api/kill", s.kill)
+	mux.HandleFunc("POST /api/command", s.command)
+	mux.HandleFunc("GET /api/team", s.team)
+	mux.HandleFunc("GET /api/accounts", s.accounts)
+	mux.HandleFunc("POST /api/accounts", s.addAccount)
+	mux.HandleFunc("DELETE /api/accounts/{name}", s.removeAccount)
+	mux.HandleFunc("POST /api/accounts/{name}/login", s.loginAccount)
+	mux.HandleFunc("POST /api/shutdown", s.shutdown)
 	mux.HandleFunc("GET /fonts/{file}", s.font)
 	s.srv = &http.Server{Handler: s.guard(mux), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
@@ -140,6 +160,10 @@ func (s *Server) guard(next http.Handler) http.Handler {
 			}
 		}
 		if c, err := r.Cookie(cookieName); err == nil && subtle.ConstantTimeCompare([]byte(c.Value), []byte(s.token)) == 1 {
+			ok = true
+		}
+		// The window process (mark console) asks Mark to stop with the token from run/ui.json.
+		if t, found := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); found && subtle.ConstantTimeCompare([]byte(t), []byte(s.token)) == 1 {
 			ok = true
 		}
 		if !ok {
@@ -309,4 +333,96 @@ func (s *Server) action(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]bool{"ok": true}, f())
+}
+
+// command runs an owner command (/clear, /agenda…) and returns its replies.
+func (s *Server) command(w http.ResponseWriter, r *http.Request) {
+	text, err := readText(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	out := s.Bridge.Command(text)
+	if out == nil {
+		out = []string{}
+	}
+	writeJSON(w, map[string]any{"replies": out}, nil)
+}
+
+func (s *Server) team(w http.ResponseWriter, _ *http.Request) {
+	v, err := s.Bridge.Team()
+	writeJSON(w, v, err)
+}
+
+func (s *Server) accounts(w http.ResponseWriter, _ *http.Request) {
+	if s.Accts == nil {
+		writeJSON(w, map[string]any{}, nil)
+		return
+	}
+	writeJSON(w, s.Accts.List(), nil)
+}
+
+// fail answers a user-facing error as JSON, so the window can show it.
+func fail(w http.ResponseWriter, err error) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusUnprocessableEntity)
+	_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+}
+
+func (s *Server) addAccount(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Name string `json:"name"`
+		Dir  string `json:"dir"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 4<<10)).Decode(&in); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if s.Accts == nil {
+		fail(w, errors.New("no disponible"))
+		return
+	}
+	if err := s.Accts.Add(strings.TrimSpace(in.Name), strings.TrimSpace(in.Dir)); err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true}, nil)
+}
+
+func (s *Server) removeAccount(w http.ResponseWriter, r *http.Request) {
+	if s.Accts == nil {
+		fail(w, errors.New("no disponible"))
+		return
+	}
+	if err := s.Accts.Remove(r.PathValue("name")); err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true}, nil)
+}
+
+func (s *Server) loginAccount(w http.ResponseWriter, r *http.Request) {
+	if s.Accts == nil {
+		fail(w, errors.New("no disponible"))
+		return
+	}
+	if err := s.Accts.Login(r.PathValue("name")); err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true}, nil)
+}
+
+// shutdown stops Mark after answering.
+func (s *Server) shutdown(w http.ResponseWriter, _ *http.Request) {
+	if s.Shutdown == nil {
+		http.Error(w, "not available", http.StatusNotImplemented)
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true}, nil)
+	if f, ok := w.(http.Flusher); ok {
+		f.Flush()
+	}
+	s.Log.Info("shutdown requested by the window")
+	go s.Shutdown()
 }

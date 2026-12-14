@@ -38,7 +38,7 @@ Mark keeps one Claude Code process alive per account and project. Your messages 
 | **Questions** | When Claude needs a decision, you get a WhatsApp poll. Tap an option, or answer with text. |
 | **Media** | Voice notes are transcribed on your GPU with whisper.cpp (about 4 s). Claude opens the images, documents and stickers you send (animated ones as a strip of frames, so it gets the joke), and sends files back. Replies are text unless you ask for audio. |
 | **Your team** | People you add to the agenda talk to Mark directly, each in an isolated session limited by their role ([Team access](#team-access)). Everyone else is forwarded to you. Mark also writes to your contacts from its own number ("Hi Alex, I'm Mark, Sam's assistant…") after your OK. |
-| **Mark's window** | A desktop window (WebView2) instead of a terminal: the thread of every task with its tools and replies, approvals you can answer with your code, your to-dos and ideas, and the state of every service and connection with a button to fix what is missing. Closing it doesn't stop Mark. |
+| **Mark's window** | A desktop window (WebView2) instead of a terminal: the thread of every task with its tools and replies, approvals you can answer with your code, your to-dos and ideas, the state of every service and connection with a button to fix what is missing, your team, and your Claude accounts. Mark lives with it: opening it starts Mark, closing it stops Mark and everything it runs. |
 | **To-dos and ideas** | Start a WhatsApp message or voice note with *anota*: Mark saves it without bothering Claude. `#idea` makes it an idea, `!urgente` flags it. Claude can list and close them too. |
 | **Mark at the PC** | Tap `Ctrl+Alt+M` for a floating bar: type, or press 🎙. Hold `Ctrl+Alt+M` to talk, release to send. What you ask at the PC is answered on the bar (spoken too if you talked), never on WhatsApp. Talk over it to interrupt. |
 | **Accounts** | Several Claude accounts (`/account`), one session per account and project (`/project`), resumed across restarts. |
@@ -66,7 +66,8 @@ Mark gives an AI hands on your computer, so the defaults are strict.
 | `/stop` | Cancel the current task; the session stays |
 | `/kill` | Stop everything and pause Mark |
 | `/start <code>` | Resume after `/kill` |
-| `/new` | Start a fresh session |
+| `/clear` | Wipe Claude's session and stop what it is doing; who Mark is and your settings stay |
+| `/new` | Start a fresh session (waits for the task to finish) |
 | `/account [name]` · `/project [name]` | List or switch |
 | `/secret NAME VALUE` · `/secrets` | Store a secret, then delete your message · list names |
 | `/totp <code>` | Activate the authenticator created by `mark totp-setup` |
@@ -131,15 +132,16 @@ mark gmail-auth personal          # connect a Gmail account (one per alias)
 mark secret set github_personal   # store a token for a connection
 ```
 
-When Mark starts it opens its own window. Close it whenever you like; Mark keeps running in the background. Reopen it from the Start menu (**Mark**) or with `mark console`.
+When Mark starts it opens its own window, and Mark lives with it: closing the window stops Mark, Claude, the team's sessions and their MCP servers, so the memory is freed. Opening it again from the Start menu (**Mark**) or with `mark console` starts Mark. To keep Mark running with the window closed (to reach it from your phone while away), set `desktop.keep_running: true`.
 
 ## Mark's window
 
-A native window (WebView2) with four views. Switch with the status line at the bottom or `Alt+1` to `Alt+4`, and press `Ctrl+K` to ask Mark something from any view.
+A native window (WebView2) with five views. Switch with the status line at the bottom or `Alt+1` to `Alt+5`, and press `Ctrl+K` to ask Mark something from any view. Commands work there too: `/clear`, `/status` and the rest answer in the window, not on WhatsApp.
 
 - **Thread.** Every task with where it came from (WhatsApp, voice, the bar), the tools it ran and what Mark answered. Approvals and questions show up in place: type your code or pick an option.
 - **To-dos.** What you saved with *anota*, urgent first, plus your ideas.
-- **Connections.** A circuit board of everything Mark can use. Each trace is a real check, redone every 5 minutes; what is missing comes with its steps and the command to fix it.
+- **Connections.** A circuit board of everything Mark can use. Each trace is a real check, redone every 5 minutes, and packets flow along the live ones (faster while Claude works); what is missing comes with its steps and the command to fix it.
+- **Team.** The agenda: add people with their number and role, change roles, suspend or remove them, cut a connection for everyone and see what each role may do. Giving access asks for your authenticator code, as on WhatsApp.
 - **System.** Each service with its last hour of activity, Claude's limits, today's turns and cost, memory, and the kill switch.
 
 <p align="center">
@@ -151,6 +153,8 @@ A native window (WebView2) with four views. Switch with the status line at the b
   <img src="docs/screenshots/sistema.png" alt="System: Claude limits, today's usage, memory and every service with its last hour of activity" width="100%">
   <br><sub>System</sub>
 </p>
+
+The account and project at the top left are selectors. The account menu shows each Claude account with its login, switches between them, adds one (it opens a terminal with `claude auth login` for its own folder, `~/.claude-NAME`), picks up `~/.claude-*` folders already signed in on the PC, and removes one from Mark without touching its folder. Accounts are written to `claude.accounts` in your config; only those lines change, comments stay.
 
 The window keeps to its layout when resized: wide screens center the content, and it won't shrink below what fits. Screenshots use made-up data.
 

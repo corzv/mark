@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"mark/internal/bridge"
 	"mark/internal/store"
@@ -26,6 +27,11 @@ func (f *fakeBridge) Snapshot() bridge.Snapshot { return bridge.Snapshot{Account
 func (f *fakeBridge) Resolve(string) bool       { return false }
 func (f *fakeBridge) HandleBar(t string)        { f.sent = append(f.sent, t) }
 func (f *fakeBridge) StopTask() bool            { return false }
+func (f *fakeBridge) Command(t string) []string {
+	f.sent = append(f.sent, t)
+	return []string{"ok " + t}
+}
+func (f *fakeBridge) Team() (bridge.TeamView, error) { return bridge.TeamView{}, nil }
 func (f *fakeBridge) AddNote(raw string) (store.Note, error) {
 	return store.Note{Text: raw}, nil
 }
@@ -134,5 +140,51 @@ func TestKillFontsAndHours(t *testing.T) {
 	}
 	if len(state.Today.Hours) != 24 {
 		t.Fatalf("hours: %v", state.Today.Hours)
+	}
+}
+
+func TestCommandAndShutdown(t *testing.T) {
+	dir := t.TempDir()
+	st, err := store.Open(filepath.Join(dir, "m.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	fb := &fakeBridge{}
+	stopped := make(chan struct{})
+	s := &Server{Bridge: fb, Store: st, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Shutdown: func() { close(stopped) }}
+	if err := s.Start(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	info, _ := ReadInfo(dir)
+	post := func(path, auth, body string) *http.Response {
+		req, _ := http.NewRequest("POST", info.URL+path, strings.NewReader(body))
+		req.Header.Set("X-Mark", "1")
+		if auth != "" {
+			req.Header.Set("Authorization", "Bearer "+auth)
+		}
+		r, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	if r := post("/api/shutdown", "wrong", ""); r.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("shutdown with a wrong token: %d", r.StatusCode)
+	}
+	r := post("/api/command", info.Token, `{"text":"/clear"}`)
+	var out struct{ Replies []string }
+	if err := json.NewDecoder(r.Body).Decode(&out); err != nil || len(out.Replies) != 1 || out.Replies[0] != "ok /clear" {
+		t.Fatalf("command: %v %v", out, err)
+	}
+	if r := post("/api/shutdown", info.Token, ""); r.StatusCode != http.StatusOK {
+		t.Fatalf("shutdown: %d", r.StatusCode)
+	}
+	select {
+	case <-stopped:
+	case <-time.After(2 * time.Second):
+		t.Fatal("shutdown not called")
 	}
 }

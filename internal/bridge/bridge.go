@@ -194,7 +194,7 @@ func New(ctx context.Context, d Deps) *Bridge {
 		b.paused = true
 	}
 	if v, _ := d.Store.Get(keyAccount); v != "" {
-		if _, ok := cfg.Claude.Accounts[v]; ok {
+		if _, ok := cfg.Account(v); ok {
 			b.account = v
 		}
 	}
@@ -269,9 +269,10 @@ func sessionKey(account, project string) string { return "session:" + account + 
 func (b *Bridge) startProcLocked() ([]string, error) {
 	key := sessionKey(b.account, b.project)
 	sessionID, _ := b.Store.Get(key)
+	acc, _ := b.cfg.Account(b.account)
 	req := claude.Request{
 		SessionID:          sessionID,
-		ConfigDir:          b.cfg.Claude.Accounts[b.account].ConfigDir,
+		ConfigDir:          acc.ConfigDir,
 		WorkDir:            b.cfg.Projects[b.project],
 		AppendSystemPrompt: b.Style,
 		AllowedTools:       b.cfg.Claude.AllowedTools,

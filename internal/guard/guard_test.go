@@ -138,3 +138,16 @@ func TestDisabled(t *testing.T) {
 		t.Fatal("a disabled guard must pass everything")
 	}
 }
+
+func TestAnyClaudeLoginIsBlocked(t *testing.T) {
+	home := t.TempDir()
+	g := New(Config{}, home, "", "", []string{filepath.Join(home, "dev")})
+	for _, p := range []string{filepath.Join(home, ".claude-new", ".credentials.json"), filepath.Join(home, "dev", "x", ".claude.json")} {
+		if r := g.CheckPath(p, ""); r.Verdict != Block {
+			t.Errorf("%s: %+v", p, r)
+		}
+	}
+	if r := g.CheckCommand("type ~/.claude-new/.claude.json"); r.Verdict != Block {
+		t.Errorf("command: %+v", r)
+	}
+}

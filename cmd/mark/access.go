@@ -41,9 +41,9 @@ func newGuard(cfg *config.Config, inbox string) (*guard.Guard, error) {
 	}
 	gc := cfg.Guard
 	gc.Deny = append([]string{}, gc.Deny...)
-	for _, acc := range cfg.Claude.Accounts {
-		if acc.ConfigDir != "" {
-			gc.Deny = append(gc.Deny, filepath.Join(acc.ConfigDir, ".credentials.json"))
+	for _, dir := range cfg.AccountDirs() {
+		if dir != "" {
+			gc.Deny = append(gc.Deny, filepath.Join(dir, ".credentials.json"))
 		}
 	}
 	projects := make([]string, 0, len(cfg.Projects))

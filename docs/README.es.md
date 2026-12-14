@@ -38,7 +38,7 @@ Mark mantiene un proceso de Claude Code vivo por cuenta y proyecto. Tus mensajes
 | **Preguntas** | Cuando Claude necesita que decidas, te llega una encuesta de WhatsApp. Tocas una opción o contestas con texto. |
 | **Multimedia** | Los audios se transcriben en tu GPU con whisper.cpp (unos 4 s). Claude abre las imágenes, documentos y stickers que mandas (los animados como una tira de cuadros, para que entienda el chiste) y te regresa archivos. Contesta en texto salvo que pidas audio. |
 | **Tu equipo** | Las personas que agregas a la agenda le escriben directo a Mark, cada una en una sesión aislada limitada por su rol ([Acceso del equipo](#acceso-del-equipo)). Los demás te llegan reenviados. Mark también le escribe a tus contactos desde su número ("Hola Alex, soy Mark, asistente de Sam…") después de tu OK. |
-| **Ventana de Mark** | Una ventana de escritorio (WebView2) en vez de una terminal: el hilo de cada tarea con sus herramientas y respuestas, aprobaciones que respondes con tu código, tus pendientes e ideas, y el estado de cada servicio y conexión con un botón para resolver lo que falta. Cerrarla no detiene a Mark. |
+| **Ventana de Mark** | Una ventana de escritorio (WebView2) en vez de una terminal: el hilo de cada tarea con sus herramientas y respuestas, aprobaciones que respondes con tu código, tus pendientes e ideas, el estado de cada servicio y conexión con un botón para resolver lo que falta, tu equipo y tus cuentas de Claude. Mark vive con ella: abrirla enciende a Mark y cerrarla lo apaga junto con todo lo que corre. |
 | **Pendientes e ideas** | Empieza un mensaje o nota de voz de WhatsApp con *anota* y Mark lo guarda sin molestar a Claude. `#idea` lo vuelve idea y `!urgente` lo marca. Claude también puede listarlos y cerrarlos. |
 | **Mark en la PC** | Toca `Ctrl+Alt+M` y aparece una barra flotante: escribe o pulsa 🎙. Mantén `Ctrl+Alt+M` para hablar y suelta para enviar. Lo que pides en la PC se responde en la barra (y en voz alta si hablaste), nunca en WhatsApp. Si le hablas encima, se calla. |
 | **Cuentas** | Varias cuentas de Claude (`/account`) y una sesión por cuenta y proyecto (`/project`), que se retoma al reiniciar. |
@@ -66,7 +66,8 @@ Mark le da manos a una IA sobre tu computadora, por eso los valores por defecto 
 | `/stop` | Cancela la tarea actual; la sesión se conserva |
 | `/kill` | Detiene todo y pausa a Mark |
 | `/start <código>` | Reanuda después de `/kill` |
-| `/new` | Empieza una sesión nueva |
+| `/clear` | Limpia la sesión de Claude y corta lo que esté haciendo; quién es Mark y tu configuración se quedan |
+| `/new` | Empieza una sesión nueva (espera a que termine la tarea) |
 | `/account [nombre]` · `/project [nombre]` | Ver o cambiar |
 | `/secret NOMBRE VALOR` · `/secrets` | Guarda un secreto (luego borra tu mensaje) · lista los nombres |
 | `/totp <código>` | Activa la app autenticadora creada con `mark totp-setup` |
@@ -131,15 +132,16 @@ mark gmail-auth personal          # conecta una cuenta de Gmail (una por alias)
 mark secret set github_personal   # guarda el token de una conexión
 ```
 
-Al arrancar, Mark abre su propia ventana. Ciérrala cuando quieras; Mark sigue corriendo en segundo plano. Para volver a abrirla, búscala como **Mark** en el menú Inicio o ejecuta `mark console`.
+Al arrancar, Mark abre su propia ventana y vive con ella: al cerrarla se apagan Mark, Claude, las sesiones del equipo y sus servidores MCP, y se libera la memoria. Al abrirla otra vez desde el menú Inicio (**Mark**) o con `mark console`, Mark arranca. Si prefieres que siga corriendo con la ventana cerrada (para escribirle desde el teléfono fuera de casa), pon `desktop.keep_running: true`.
 
 ## La ventana de Mark
 
-Una ventana nativa (WebView2) con cuatro vistas. Cambias entre ellas con la línea de estado de abajo o con `Alt+1` a `Alt+4`, y `Ctrl+K` le pide algo a Mark desde cualquier vista.
+Una ventana nativa (WebView2) con cinco vistas. Cambias entre ellas con la línea de estado de abajo o con `Alt+1` a `Alt+5`, y `Ctrl+K` le pide algo a Mark desde cualquier vista. Los comandos también funcionan ahí: `/clear`, `/status` y los demás responden en la ventana, no en WhatsApp.
 
 - **Hilo.** Cada tarea con su origen (WhatsApp, voz, la barra), las herramientas que usó y lo que Mark respondió. Las aprobaciones y preguntas aparecen ahí mismo: escribes tu código o eliges una opción.
 - **Pendientes.** Lo que guardaste con *anota*, lo urgente primero, y tus ideas.
-- **Conexiones.** Una placa de circuito con todo lo que Mark puede usar. Cada pista es una revisión real que se repite cada 5 minutos; lo que falta trae sus pasos y el comando para resolverlo.
+- **Conexiones.** Una placa de circuito con todo lo que Mark puede usar. Cada pista es una revisión real que se repite cada 5 minutos, y por las vivas corren paquetes (más rápido mientras Claude trabaja); lo que falta trae sus pasos y el comando para resolverlo.
+- **Equipo.** La agenda: agregas personas con su número y rol, cambias roles, las suspendes o quitas, cortas una conexión para todos y ves qué permite cada rol. Dar acceso pide tu código del autenticador, igual que en WhatsApp.
 - **Sistema.** Cada servicio con su última hora de actividad, los límites de Claude, los turnos y el costo de hoy, la memoria y el botón para detener todo.
 
 <p align="center">
@@ -151,6 +153,8 @@ Una ventana nativa (WebView2) con cuatro vistas. Cambias entre ellas con la lín
   <img src="screenshots/sistema.png" alt="Sistema: límites de Claude, uso de hoy, memoria y cada servicio con su última hora de actividad" width="100%">
   <br><sub>Sistema</sub>
 </p>
+
+La cuenta y el proyecto de arriba a la izquierda son selectores. El de cuentas muestra cada cuenta de Claude con su sesión, cambia entre ellas, agrega una (abre una terminal con `claude auth login` en su propia carpeta, `~/.claude-NOMBRE`), detecta carpetas `~/.claude-*` que ya tienen sesión en la PC y quita una de Mark sin tocar su carpeta. Las cuentas se escriben en `claude.accounts` de tu config; solo cambian esas líneas y los comentarios se quedan.
 
 La ventana conserva su diseño al cambiar de tamaño: en pantallas anchas centra el contenido y no se achica más de lo que cabe. Las capturas usan datos inventados.
 

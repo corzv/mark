@@ -75,6 +75,13 @@ func boot(out io.Writer) {
 	fmt.Fprint(out, "\n")
 }
 
+// StopFlag is the file that tells Mark's supervisor (scripts/start-mark.ps1) not
+// to restart Mark; the supervisor removes it when it starts again.
+func StopFlag() string {
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".mark", "stop")
+}
+
 // Status is written by the running Mark to run/status.json.
 type Status struct {
 	PID       int       `json:"pid"`

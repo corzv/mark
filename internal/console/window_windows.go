@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 	"unsafe"
 
@@ -100,7 +101,7 @@ var theWindow *window
 const waitingHTML = `<!doctype html><html><body style="margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0b0b0c;color:#8b8b94;font:13px 'Cascadia Mono',Consolas,monospace">
 <pre style="color:#ededef;font-size:14px;line-height:1">╔╦╗╔═╗╦═╗╦╔═
 ║║║╠═╣╠╦╝╠╩╗
-╩ ╩╩ ╩╩╚═╩ ╩</pre><div>Esperando a que Mark arranque…</div><div style="color:#6b6b74">Esta ventana se conecta sola en cuanto esté listo.</div></body></html>`
+╩ ╩╩ ╩╩╚═╩ ╩</pre><div>Encendiendo a Mark…</div><div style="color:#6b6b74">Esta ventana se conecta sola en cuanto esté listo. Al cerrarla, Mark se apaga.</div></body></html>`
 
 // RunWindow opens Mark's window and blocks until it is closed. A second call
 // brings the open window to the front instead.
@@ -122,6 +123,9 @@ func RunWindow(cfg *config.Config) error {
 
 	w := &window{cfg: cfg}
 	theWindow = w
+	if !cfg.Desktop.KeepRunning {
+		go startMark(cfg)
+	}
 	if err := w.create(); err != nil {
 		return err
 	}
@@ -129,6 +133,9 @@ func RunWindow(cfg *config.Config) error {
 	for {
 		r, _, _ := procGetMessage.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
 		if int32(r) <= 0 {
+			if !cfg.Desktop.KeepRunning {
+				stopMark(cfg) // the window is gone already; this frees the memory
+			}
 			return nil
 		}
 		procTranslateMessage.Call(uintptr(unsafe.Pointer(&m)))
@@ -212,7 +219,11 @@ func (w *window) connect() {
 	}
 	w.started, w.current = true, url
 	if url == "" {
-		w.web.NavigateToString(waitingHTML)
+		page := waitingHTML
+		if w.cfg.Desktop.KeepRunning {
+			page = strings.Replace(page, " Al cerrarla, Mark se apaga.", "", 1)
+		}
+		w.web.NavigateToString(page)
 		return
 	}
 	w.web.Navigate(url)

@@ -154,6 +154,10 @@ func run(configPath string, log *slog.Logger) error {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	// The window closing stops Mark for good: the flag keeps the supervisor from restarting it.
+	shutdown := func() { _ = os.WriteFile(console.StopFlag(), nil, 0o600); cancel() }
 
 	mcpSrv, err := mcpserver.Listen(log)
 	if err != nil {
@@ -274,7 +278,7 @@ func run(configPath string, log *slog.Logger) error {
 	defer br.Close()
 	mcpSrv.Serve(br, mail)
 	if err := startWindow(ctx, windowDeps{cfg: cfg, store: st, bridge: br, desk: desk, tr: tr, sp: sp, vault: vault,
-		wa: waState, mcpURL: mcpSrv.URL(), started: time.Now(), log: log}); err != nil {
+		wa: waState, mcpURL: mcpSrv.URL(), started: time.Now(), log: log, shutdown: shutdown}); err != nil {
 		log.Warn("window server not started", "err", err)
 	}
 
