@@ -1,8 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="brand/mark-logo-dark.png">
-    <img src="brand/mark-logo.png" alt="MARK, in pixel letters with an amber shadow: personal assistant" width="460">
-  </picture>
+  <img src="brand/mark-banner.png" alt="Mark's start screen: BIENVENIDO A, the MARK pixel wordmark with an amber shadow, ACCESO CONCEDIDO" width="100%">
 </p>
 
 **Mark** is a personal assistant you talk to on WhatsApp, or out loud at your desk. It runs on your own PC, links to a dedicated WhatsApp number as a device, and drives a live [Claude Code](https://claude.com/claude-code) session on your machine. You send a message from your phone; Mark codes, deploys, reads your email, writes to your team and sends you the result, and it asks you first before doing anything that can't be undone.
@@ -12,7 +9,7 @@
 - **You stay in control.** Risky actions wait for your "yes". Critical ones need your authenticator code, and `/kill` stops everything.
 
 <p align="center">
-  <img src="docs/screenshots/hilo.png" alt="Mark's window, the thread: tasks with their tools and replies, and a critical approval waiting for the authenticator code" width="100%">
+  <img src="docs/screenshots/conexiones.png" alt="Connections: a circuit board linking WhatsApp, Claude, GitHub, Vercel, Gmail and more to Mark, with the steps to fix what is missing" width="100%">
 </p>
 
 *Leer en español: [README.es.md](docs/README.es.md)*
@@ -113,22 +110,15 @@ A native window (WebView2) with four views. Switch with the status line at the b
 - **Connections.** A circuit board of everything Mark can use. Each trace is a real check, redone every 5 minutes; what is missing comes with its steps and the command to fix it.
 - **System.** Each service with its last hour of activity, Claude's limits, today's turns and cost, memory, and the kill switch.
 
-<table>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/splash.png" alt="Start screen: the MARK wordmark and every service coming up"></td>
-    <td width="50%"><img src="docs/screenshots/conexiones.png" alt="Connections: a circuit board linking GitHub, Vercel, Gmail and more to Mark, with the steps to fix what is missing"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub>Start</sub></td>
-    <td align="center"><sub>Connections</sub></td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="docs/screenshots/sistema.png" alt="System: Claude limits, today's usage, memory and every service with its last hour of activity"></td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center"><sub>System</sub></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/screenshots/hilo.png" alt="Mark's window, the thread: tasks with their tools and replies, and a critical approval waiting for the authenticator code" width="100%">
+  <br><sub>Thread</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/sistema.png" alt="System: Claude limits, today's usage, memory and every service with its last hour of activity" width="100%">
+  <br><sub>System</sub>
+</p>
 
 The window keeps to its layout when resized: wide screens center the content, and it won't shrink below what fits. Screenshots use made-up data.
 

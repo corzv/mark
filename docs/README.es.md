@@ -1,8 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="../brand/mark-logo-dark.png">
-    <img src="../brand/mark-logo.png" alt="MARK en letras de pixel con sombra ámbar: asistente personal" width="460">
-  </picture>
+  <img src="../brand/mark-banner.png" alt="La pantalla de inicio de Mark: BIENVENIDO A, el wordmark MARK de pixel con sombra ámbar, ACCESO CONCEDIDO" width="100%">
 </p>
 
 **Mark** es un asistente personal al que le hablas por WhatsApp, o en voz alta frente a tu escritorio. Corre en tu propia PC, se vincula a un número de WhatsApp dedicado como un dispositivo más y maneja una sesión viva de [Claude Code](https://claude.com/claude-code) en tu máquina. Le escribes desde el teléfono y Mark programa, hace deploy, lee tu correo, le escribe a tu equipo y te manda el resultado, y antes de hacer algo que no se puede deshacer, te pregunta.
@@ -12,7 +9,7 @@
 - **Tú mandas.** Lo riesgoso espera tu "si", lo crítico pide el código de tu app autenticadora y `/kill` detiene todo.
 
 <p align="center">
-  <img src="screenshots/hilo.png" alt="La ventana de Mark, el hilo: tareas con sus herramientas y respuestas, y una aprobación crítica esperando el código del autenticador" width="100%">
+  <img src="screenshots/conexiones.png" alt="Conexiones: una placa de circuito que une WhatsApp, Claude, GitHub, Vercel, Gmail y más con Mark, con los pasos para resolver lo que falta" width="100%">
 </p>
 
 *Read in English: [README.md](../README.md)*
@@ -113,22 +110,15 @@ Una ventana nativa (WebView2) con cuatro vistas. Cambias entre ellas con la lín
 - **Conexiones.** Una placa de circuito con todo lo que Mark puede usar. Cada pista es una revisión real que se repite cada 5 minutos; lo que falta trae sus pasos y el comando para resolverlo.
 - **Sistema.** Cada servicio con su última hora de actividad, los límites de Claude, los turnos y el costo de hoy, la memoria y el botón para detener todo.
 
-<table>
-  <tr>
-    <td width="50%"><img src="screenshots/splash.png" alt="Pantalla de inicio: el wordmark MARK y cada servicio arrancando"></td>
-    <td width="50%"><img src="screenshots/conexiones.png" alt="Conexiones: una placa de circuito que une GitHub, Vercel, Gmail y más con Mark, con los pasos para resolver lo que falta"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub>Inicio</sub></td>
-    <td align="center"><sub>Conexiones</sub></td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="screenshots/sistema.png" alt="Sistema: límites de Claude, uso de hoy, memoria y cada servicio con su última hora de actividad"></td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center"><sub>Sistema</sub></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="screenshots/hilo.png" alt="La ventana de Mark, el hilo: tareas con sus herramientas y respuestas, y una aprobación crítica esperando el código del autenticador" width="100%">
+  <br><sub>Hilo</sub>
+</p>
+
+<p align="center">
+  <img src="screenshots/sistema.png" alt="Sistema: límites de Claude, uso de hoy, memoria y cada servicio con su última hora de actividad" width="100%">
+  <br><sub>Sistema</sub>
+</p>
 
 La ventana conserva su diseño al cambiar de tamaño: en pantallas anchas centra el contenido y no se achica más de lo que cabe. Las capturas usan datos inventados.
 
