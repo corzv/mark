@@ -40,6 +40,12 @@ var (
 	procCoInitializeEx   = windows.NewLazySystemDLL("ole32.dll").NewProc("CoInitializeEx")
 	procDwmSetAttribute  = windows.NewLazySystemDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
 	procCreateMutex      = windows.NewLazySystemDLL("kernel32.dll").NewProc("CreateMutexW")
+	procLoadImage        = user32.NewProc("LoadImageW")
+	procGetSysMetricsDpi = user32.NewProc("GetSystemMetricsForDpi")
+	procGetDpiForWindow  = user32.NewProc("GetDpiForWindow")
+	procSendMessage      = user32.NewProc("SendMessageW")
+	procSetWindowPos     = user32.NewProc("SetWindowPos")
+	procExtractIconEx    = windows.NewLazySystemDLL("shell32.dll").NewProc("ExtractIconExW")
 )
 
 const (
@@ -47,7 +53,13 @@ const (
 	wmSize    = 0x0005
 	wmMove    = 0x0003
 	wmTimer   = 0x0113
-	className = "MarkConsole"
+	wmMinMax  = 0x0024
+	wmDPI     = 0x02E0
+	wmSetIcon = 0x0080
+
+	// Smallest window the layout is built for, in 96-dpi pixels.
+	minWidth, minHeight = 1024, 660
+	className           = "MarkConsole"
 )
 
 type rect struct{ Left, Top, Right, Bottom int32 }
@@ -130,7 +142,8 @@ func (w *window) create() error {
 	cls, _ := windows.UTF16PtrFromString(className)
 	cursor, _, _ := procLoadCursor.Call(0, 32512)
 	bg, _, _ := windows.NewLazySystemDLL("gdi32.dll").NewProc("CreateSolidBrush").Call(0x000c0b0b)
-	wc := wndClassEx{WndProc: windows.NewCallback(wndProc), Instance: inst, ClassName: cls, Cursor: windows.Handle(cursor), Background: windows.Handle(bg)}
+	wc := wndClassEx{WndProc: windows.NewCallback(wndProc), Instance: inst, ClassName: cls, Cursor: windows.Handle(cursor), Background: windows.Handle(bg),
+		Icon: appIcon(inst, 11, 96), IconSm: appIcon(inst, 49, 96)}
 	wc.Size = uint32(unsafe.Sizeof(wc))
 	if r, _, err := procRegisterClassEx.Call(uintptr(unsafe.Pointer(&wc))); r == 0 {
 		return fmt.Errorf("register window class: %w", err)
@@ -152,6 +165,7 @@ func (w *window) create() error {
 		return fmt.Errorf("create window: %w", err)
 	}
 	w.hwnd = hwnd
+	w.setIcons()
 	dark := uint32(1)
 	caption := uint32(0x00100e0e) // #0e0e10, the page's title bar
 	procDwmSetAttribute.Call(hwnd, 20, uintptr(unsafe.Pointer(&dark)), 4)
@@ -226,6 +240,18 @@ func wndProc(hwnd, msg, wp, lp uintptr) uintptr {
 			if w.web != nil {
 				_ = w.web.NotifyParentWindowPositionChanged()
 			}
+		case wmMinMax:
+			dpi := windowDPI(hwnd)
+			// MINMAXINFO: ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize, ptMaxTrackSize.
+			mm := (*[10]int32)(ptr(lp))
+			mm[6], mm[7] = int32(minWidth*dpi/96), int32(minHeight*dpi/96)
+			return 0
+		case wmDPI:
+			// Moving to a monitor with another scale: take the size Windows suggests.
+			r := (*rect)(ptr(lp))
+			procSetWindowPos.Call(hwnd, 0, uintptr(r.Left), uintptr(r.Top), uintptr(r.Right-r.Left), uintptr(r.Bottom-r.Top), 0x0014) // NOZORDER|NOACTIVATE
+			w.setIcons()
+			return 0
 		case wmTimer:
 			if w.web != nil {
 				w.connect()
@@ -239,3 +265,49 @@ func wndProc(hwnd, msg, wp, lp uintptr) uintptr {
 	r, _, _ := procDefWindowProc.Call(hwnd, msg, wp, lp)
 	return r
 }
+
+func windowDPI(hwnd uintptr) int {
+	if d, _, _ := procGetDpiForWindow.Call(hwnd); d != 0 {
+		return int(d)
+	}
+	return 96
+}
+
+// appIcon loads the icon embedded in mark.exe (cmd/mark/rsrc_windows_amd64.syso)
+// at the system size for metric (SM_CXICON 11, SM_CXSMICON 49) and dpi. It falls
+// back to the first icon in the executable, and to none.
+func appIcon(inst windows.Handle, metric, dpi int) windows.Handle {
+	size, _, _ := procGetSysMetricsDpi.Call(uintptr(metric), uintptr(dpi))
+	name, _ := windows.UTF16PtrFromString("APP")
+	if h, _, _ := procLoadImage.Call(uintptr(inst), uintptr(unsafe.Pointer(name)), 1, size, size, 0); h != 0 {
+		return windows.Handle(h)
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return 0
+	}
+	p, _ := windows.UTF16PtrFromString(exe)
+	var large, small windows.Handle
+	procExtractIconEx.Call(uintptr(unsafe.Pointer(p)), 0, uintptr(unsafe.Pointer(&large)), uintptr(unsafe.Pointer(&small)), 1)
+	if metric == 49 {
+		return small
+	}
+	return large
+}
+
+// setIcons gives the window icons sized for its monitor, for the title bar,
+// the taskbar and Alt+Tab.
+func (w *window) setIcons() {
+	var inst windows.Handle
+	_ = windows.GetModuleHandleEx(0, nil, &inst)
+	dpi := windowDPI(w.hwnd)
+	if h := appIcon(inst, 11, dpi); h != 0 {
+		procSendMessage.Call(w.hwnd, wmSetIcon, 1, uintptr(h))
+	}
+	if h := appIcon(inst, 49, dpi); h != 0 {
+		procSendMessage.Call(w.hwnd, wmSetIcon, 0, uintptr(h))
+	}
+}
+
+// ptr turns a message's LPARAM back into the pointer Windows passed in it.
+func ptr(lp uintptr) unsafe.Pointer { return *(*unsafe.Pointer)(unsafe.Pointer(&lp)) }

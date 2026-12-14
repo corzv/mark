@@ -7,6 +7,9 @@
 //	mark console                          Mark's window: banner, status and live activity
 package main
 
+// The icon in rsrc_windows_amd64.syso comes from assets/mark.ico; regenerate it with go generate.
+//go:generate go run github.com/tc-hib/go-winres@v0.3.3 simply --arch amd64 --manifest none --icon ../../assets/mark.ico --product-name Mark --file-description Mark
+
 import (
 	"bufio"
 	"context"

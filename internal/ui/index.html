@@ -43,12 +43,13 @@ input::placeholder{color:var(--dim)}
 
 /* frame */
 #app{height:100%;display:grid;grid-template-rows:46px minmax(0,1fr) 40px}
-#top{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;gap:18px;padding:0 20px;border-bottom:1px solid var(--line);background:var(--bar)}
-#crumb{display:flex;align-items:center;gap:6px;font:12.5px var(--mono);color:var(--mut);white-space:nowrap}
-#cmd{justify-self:center;width:100%;max-width:470px;height:30px;display:flex;align-items:center;gap:10px;padding:0 8px 0 12px;border-radius:8px;border:1px solid #262320;background:#11100e}
+#top{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,470px) minmax(0,1fr);align-items:center;gap:18px;padding:0 20px;border-bottom:1px solid var(--line);background:var(--bar)}
+#top-left{display:flex;align-items:center;gap:18px;min-width:0}
+#crumb{display:flex;align-items:center;gap:6px;font:12.5px var(--mono);color:var(--mut);white-space:nowrap;min-width:0;overflow:hidden}
+#cmd{width:100%;height:30px;display:flex;align-items:center;gap:10px;padding:0 8px 0 12px;border-radius:8px;border:1px solid #262320;background:#11100e}
 #cmd:focus-within{border-color:#4a4236;box-shadow:0 0 0 3px rgba(232,184,106,.08)}
 #cmd input{flex:1;min-width:0;height:28px;border:0;background:transparent;outline:none;font:13px var(--sans)}
-#top-right{display:flex;align-items:center;gap:18px;font:500 12px var(--mono);color:var(--mut);white-space:nowrap}
+#top-right{justify-self:end;min-width:0;overflow:hidden;display:flex;align-items:center;gap:18px;font:500 12px var(--mono);color:var(--mut);white-space:nowrap}
 #top-right span{display:inline-flex;align-items:center;gap:8px}
 main{position:relative;min-height:0}
 .view{position:absolute;inset:0;display:none}.view.on{display:flex}
@@ -68,8 +69,9 @@ main{position:relative;min-height:0}
 /* hilo */
 #v-hilo .col{flex:1;min-width:0;display:flex;flex-direction:column}
 #thread{flex:1;min-height:0;overflow-y:auto}
-.day{height:40px;display:flex;align-items:center;gap:10px;padding:0 36px 0 32px;font:11.5px var(--mono);color:var(--dim);border-bottom:1px solid var(--line)}
-.blk{display:grid;grid-template-columns:120px minmax(0,1fr);padding:20px 36px 20px 32px;border-bottom:1px solid var(--line)}
+#v-hilo{--gl:max(32px,calc((100% - 1160px) / 2));--gr:max(36px,calc((100% - 1160px) / 2))}
+.day{height:40px;display:flex;align-items:center;gap:10px;padding:0 var(--gr) 0 var(--gl);font:11.5px var(--mono);color:var(--dim);border-bottom:1px solid var(--line)}
+.blk{display:grid;grid-template-columns:120px minmax(0,1fr);padding:20px var(--gr) 20px var(--gl);border-bottom:1px solid var(--line)}
 .blk.run{background:radial-gradient(520px 200px at 150px 20px,rgba(232,184,106,.06),rgba(232,184,106,0) 70%)}
 .gut{padding-top:2px;font:12.5px var(--mono);color:var(--mut)}
 .gut .src{display:flex;align-items:center;gap:7px;margin-top:10px;font-size:11.5px;color:var(--dim)}
@@ -88,7 +90,7 @@ main{position:relative;min-height:0}
 .reply code,.md code{font:12.5px var(--mono);background:#161412;border:1px solid #24211d;border-radius:4px;padding:0 4px}
 .reply .via{margin-top:4px;font:11.5px var(--mono);color:var(--dim);display:flex;align-items:center;gap:6px}
 .err{margin-top:10px;color:var(--red);font-size:13px}
-.pend{position:relative;display:grid;grid-template-columns:120px minmax(0,1fr);padding:22px 36px 22px 32px;border-top:1px solid #3a1f1c;border-bottom:1px solid #3a1f1c;margin-top:-1px;background:radial-gradient(520px 220px at 150px 20px,rgba(240,128,128,.10),rgba(240,128,128,0) 70%),#100b0a}
+.pend{position:relative;display:grid;grid-template-columns:120px minmax(0,1fr);padding:22px var(--gr) 22px var(--gl);border-top:1px solid #3a1f1c;border-bottom:1px solid #3a1f1c;margin-top:-1px;background:radial-gradient(520px 220px at 150px 20px,rgba(240,128,128,.10),rgba(240,128,128,0) 70%),#100b0a}
 .pend.conf{border-color:#3d3020;background:radial-gradient(520px 220px at 150px 20px,rgba(232,184,106,.08),rgba(232,184,106,0) 70%),#0f0d0a}
 .pend.q{border-color:#1f2a3d;background:radial-gradient(520px 220px at 150px 20px,rgba(143,181,255,.08),rgba(143,181,255,0) 70%),#0b0c0f}
 .ptag{display:inline-flex;align-items:center;gap:9px;font:11.5px var(--mono);letter-spacing:.14em;text-transform:uppercase}
@@ -97,7 +99,7 @@ main{position:relative;min-height:0}
 .otp{display:flex;gap:6px}
 .otp input{width:40px;height:46px;border-radius:7px;border:1px solid #3a2a27;background:#0c0908;font:20px var(--mono);text-align:center;outline:none}
 .otp input:focus{border-color:var(--amb);box-shadow:0 0 0 3px rgba(232,184,106,.18)}
-.composer{padding:14px 36px 16px 32px;flex:none}
+.composer{padding:14px var(--gr) 16px var(--gl);flex:none}
 #composer{height:54px;display:flex;align-items:center;gap:12px;padding:0 8px 0 16px;border-radius:10px;border:1px solid #2f2b26;background:#100f0d;box-shadow:0 -12px 30px -12px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.03)}
 #composer:focus-within{border-color:#4a4236}
 #composer input{flex:1;min-width:0;height:40px;border:0;background:transparent;outline:none;font:13.5px var(--mono)}
@@ -110,7 +112,7 @@ main{position:relative;min-height:0}
 .live b{font-weight:500;color:var(--txt)}
 
 /* pages */
-.page{width:100%;padding:30px 40px 40px}
+.page{width:100%;max-width:1480px;margin:0 auto;padding:30px 40px 40px}
 .phead{display:flex;align-items:flex-end;gap:24px;margin-bottom:22px;flex-wrap:wrap}
 .phead .sub{margin-top:12px;font:12.5px var(--mono);color:var(--mut)}
 .counts{margin-left:auto;display:flex;align-items:baseline;gap:26px;font:12px var(--mono);color:var(--dim)}
@@ -141,7 +143,8 @@ main{position:relative;min-height:0}
 /* conexiones */
 #v-conexiones{flex-direction:column}
 #conn-body{flex:1;min-height:0;display:flex;border-top:1px solid var(--line)}
-#board-wrap{flex:1;min-width:0;overflow-y:auto;padding:22px 28px 22px 26px;background-image:radial-gradient(#1e1c18 1px,transparent 1.2px);background-size:16px 16px;background-position:8px 8px}
+#board-wrap{flex:1;min-width:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;padding:22px 28px 22px 26px;background-image:radial-gradient(#1e1c18 1px,transparent 1.2px);background-size:16px 16px;background-position:8px 8px}
+#board-box{flex:none}
 #board{position:relative;transform-origin:0 0}
 .node{position:absolute;display:flex;align-items:center;gap:13px;padding:0 14px;border-radius:6px;border:1px solid #34302a;background:#12110f;text-align:left;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 10px 24px -12px rgba(0,0,0,.8)}
 .node:hover{border-color:#4d463c}
@@ -153,7 +156,7 @@ main{position:relative;min-height:0}
 .nlab{position:absolute;font:11px var(--mono)}
 .silk{position:absolute;font:10.5px var(--mono);letter-spacing:.16em;color:var(--dim)}
 .cpu{position:absolute;border-radius:8px;background:linear-gradient(#171512,#11100e);border:1px solid #4a4236;box-shadow:0 0 0 1px #000,0 0 70px -10px rgba(232,184,106,.28),inset 0 1px 0 rgba(255,255,255,.06);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
-.legend{display:flex;align-items:center;gap:26px;font:11.5px var(--mono);color:var(--mut);margin-top:10px;flex-wrap:wrap}
+.legend{flex:none;display:flex;align-items:center;gap:26px;font:11.5px var(--mono);color:var(--mut);margin-top:10px;flex-wrap:wrap}
 .legend span{display:inline-flex;align-items:center;gap:10px}
 #conn-side{width:440px;flex:none;border-left:1px solid var(--line);padding:22px 32px 30px;overflow-y:auto;background:var(--side)}
 .act{padding:20px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:34px minmax(0,1fr);gap:0 14px;scroll-margin-top:10px}
@@ -277,8 +280,8 @@ main{position:relative;min-height:0}
 </svg>
 <div id="app">
   <header id="top">
-    <a data-goto="hilo" id="wm" aria-label="Mark, ir al hilo" style="display:inline-flex"></a>
-    <div id="crumb"></div>
+    <div id="top-left"><a data-goto="hilo" id="wm" aria-label="Mark, ir al hilo" style="display:inline-flex;flex:none"></a>
+    <div id="crumb"></div></div>
     <form id="cmd" autocomplete="off"><svg class="i" style="color:var(--dim)"><use href="#i-search"/></svg><input id="cmd-in" aria-label="Pídele algo a Mark" placeholder="Pídele algo a Mark o empieza con anota"><span class="k">Ctrl</span><span class="k">K</span></form>
     <div id="top-right"></div>
   </header>
@@ -331,7 +334,7 @@ main{position:relative;min-height:0}
     </section>
 
     <section class="view scroll" id="v-sistema">
-      <div style="min-height:100%;display:flex;flex-direction:column">
+      <div style="min-height:100%;width:100%;max-width:1760px;margin:0 auto;display:flex;flex-direction:column">
         <div class="phead" style="padding:30px 40px 22px;margin:0"><div><h1>Sistema</h1><p class="sub" id="sys-sub"></p></div>
           <div style="margin-left:auto;display:flex;gap:8px"><button class="btn" data-action="open-log"><svg class="i"><use href="#i-term"/></svg>Ver log</button></div></div>
         <div class="band" id="band"></div>
@@ -407,7 +410,8 @@ function cells(pct, n = 20, w = 4, h = 12, gap = 2, on = AMB, off = "#24211d") {
   const k = Math.round(Math.max(0, Math.min(100, pct)) / 100 * n);
   let r = "";
   for (let i = 0; i < n; i++) r += `<rect x="${i * (w + gap)}" width="${w}" height="${h}" fill="${i < k ? on : off}"/>`;
-  return `<svg aria-hidden="true" width="${n * (w + gap) - gap}" height="${h}" shape-rendering="crispEdges" style="display:block">${r}</svg>`;
+  const vw = n * (w + gap) - gap; // shrinks with its column instead of spilling into the next
+  return `<svg aria-hidden="true" width="${vw}" height="${h}" viewBox="0 0 ${vw} ${h}" preserveAspectRatio="none" shape-rendering="crispEdges" style="display:block;max-width:100%">${r}</svg>`;
 }
 function heat(vals, color, w = 5, h = 18, gap = 2, fluid = false) {
   const max = Math.max(1, ...vals);
@@ -792,9 +796,11 @@ function renderBoard() {
 function fitBoard() {
   const board = $("board"), wrap = $("board-wrap");
   if (!board._bh || !wrap.clientWidth) return;
-  const k = Math.max(0.6, Math.min(1.08, (wrap.clientWidth - 54) / BW, (wrap.clientHeight - 44 - 40) / board._bh));
+  const k = Math.max(0.6, Math.min(1.35, (wrap.clientWidth - 54) / BW, (wrap.clientHeight - 44 - 40) / board._bh));
   board.style.transform = `scale(${k})`;
-  $("board-box").style.height = Math.ceil(board._bh * k) + "px";
+  const box = $("board-box"), w = Math.ceil(BW * k) + "px";
+  box.style.height = Math.ceil(board._bh * k) + "px";
+  box.style.width = w; $("legend").style.width = w;
 }
 function renderConn() {
   const conns = (S.system && S.system.connections) || [];
