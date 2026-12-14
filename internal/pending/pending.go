@@ -35,6 +35,9 @@ type Item struct {
 	Options  []string
 	PollID   string
 	Created  time.Time
+	// Person is who asked, when it isn't the owner (an approval for someone in the
+	// agenda). Those items outlive the owner's turns.
+	Person string
 
 	resp chan Response
 }
@@ -116,6 +119,34 @@ func (r *Registry) ByPoll(pollID string) *Item {
 		}
 	}
 	return nil
+}
+
+// RejectWhere answers the open items that match negatively.
+func (r *Registry) RejectWhere(reason string, match func(*Item) bool) int {
+	r.mu.Lock()
+	var items []*Item
+	for id, it := range r.items {
+		if match(it) {
+			items = append(items, it)
+			delete(r.items, id)
+		}
+	}
+	r.mu.Unlock()
+	for _, it := range items {
+		it.resp <- Response{Approved: false, Reason: reason}
+	}
+	return len(items)
+}
+
+// RejectOwner answers the owner's own open items negatively (not those asked for
+// people in the agenda, whose sessions run on their own).
+func (r *Registry) RejectOwner(reason string) int {
+	return r.RejectWhere(reason, func(it *Item) bool { return it.Person == "" })
+}
+
+// RejectPerson answers the open items asked for one person negatively.
+func (r *Registry) RejectPerson(name, reason string) int {
+	return r.RejectWhere(reason, func(it *Item) bool { return it.Person != "" && it.Person == name })
 }
 
 // RejectAll answers every open item negatively.

@@ -11,6 +11,7 @@ import (
 
 	"mark/internal/claude"
 	"mark/internal/gitguard"
+	"mark/internal/guard"
 	"mark/internal/pending"
 	"mark/internal/policy"
 )
@@ -38,6 +39,16 @@ func (b *Bridge) Approve(ctx context.Context, tool string, input map[string]any)
 	}
 
 	dec := b.Policy.Evaluate(tool, input, projectDir)
+	if b.Guard != nil {
+		switch g := b.Guard.Check(tool, input, projectDir); g.Verdict {
+		case guard.Block:
+			dec = policy.Decision{Level: policy.Deny, Reason: g.Reason}
+		case guard.Ask:
+			if dec.Level == policy.Allow {
+				dec = policy.Decision{Level: policy.Ask, Reason: g.Reason}
+			}
+		}
+	}
 	b.Log.Info("approval", "tool", tool, "level", dec.Level, "reason", dec.Reason)
 	switch dec.Level {
 	case policy.Allow:
@@ -261,6 +272,8 @@ func (b *Bridge) kill(reason string) {
 	b.mu.Unlock()
 	_ = b.Store.Set(keyPaused, "1")
 	b.dropProc(true, "killed")
+	b.stopAllDelegates("killed")
+	b.pending.RejectAll("Mark detenido")
 	b.Log.Warn("kill switch activated", "reason", reason)
 	b.Alerts.Send("Mark detenido", "Kill switch: "+reason, true)
 	resume := "Envía /start para reanudar."

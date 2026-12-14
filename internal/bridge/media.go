@@ -20,6 +20,10 @@ import (
 // HandleIncoming processes one direct message. It never blocks on Claude.
 func (b *Bridge) HandleIncoming(in wa.Incoming) {
 	if !in.Owner {
+		if p, ok := b.personFor(in.From); ok && !p.Suspended {
+			b.handleDelegateMessage(p, in)
+			return
+		}
 		b.handleContactMessage(in)
 		return
 	}
@@ -237,6 +241,9 @@ func (b *Bridge) resolveContact(to string) (phone, name string, err error) {
 	if p, ok := b.cfg.Contacts[key]; ok {
 		return p, to, nil
 	}
+	if p, err := b.Store.PersonByName(key); err == nil {
+		return p.Phone, p.Name, nil
+	}
 	if p := config.NormalizePhone(to); config.IsPhone(p) {
 		if n := b.contactName(p); n != "" {
 			return p, n, nil
@@ -257,6 +264,9 @@ func (b *Bridge) contactName(phone string) string {
 		if p == phone && phone != "" {
 			return n
 		}
+	}
+	if p, err := b.Store.PersonByPhone(canonical(phone)); err == nil && phone != "" {
+		return p.Name
 	}
 	return ""
 }

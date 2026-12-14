@@ -37,7 +37,7 @@ Mark mantiene un proceso de Claude Code vivo por cuenta y proyecto. Tus mensajes
 | **Aprobaciones** | Una política clasifica cada acción en `allow`, `ask` (respondes *si*), `totp` (código de la app) o `deny`. Las reglas incluidas cubren `rm -r`, force push, `reset --hard`, deploys a producción, SQL destructivo, borrados, correos y mensajes a otras personas. |
 | **Preguntas** | Cuando Claude necesita que decidas, te llega una encuesta de WhatsApp. Tocas una opción o contestas con texto. |
 | **Multimedia** | Los audios se transcriben en tu GPU con whisper.cpp (unos 4 s). Claude abre las imágenes, documentos y stickers que mandas (los animados como una tira de cuadros, para que entienda el chiste) y te regresa archivos. Contesta en texto salvo que pidas audio. |
-| **Tu equipo** | Mark le escribe a tus contactos desde su número ("Hola Alex, soy Mark, asistente de Sam…") después de tu OK. Sus respuestas te llegan reenviadas y a Claude solo como datos no confiables. |
+| **Tu equipo** | Las personas que agregas a la agenda le escriben directo a Mark, cada una en una sesión aislada limitada por su rol ([Acceso del equipo](#acceso-del-equipo)). Los demás te llegan reenviados. Mark también le escribe a tus contactos desde su número ("Hola Alex, soy Mark, asistente de Sam…") después de tu OK. |
 | **Ventana de Mark** | Una ventana de escritorio (WebView2) en vez de una terminal: el hilo de cada tarea con sus herramientas y respuestas, aprobaciones que respondes con tu código, tus pendientes e ideas, y el estado de cada servicio y conexión con un botón para resolver lo que falta. Cerrarla no detiene a Mark. |
 | **Pendientes e ideas** | Empieza un mensaje o nota de voz de WhatsApp con *anota* y Mark lo guarda sin molestar a Claude. `#idea` lo vuelve idea y `!urgente` lo marca. Claude también puede listarlos y cerrarlos. |
 | **Mark en la PC** | Toca `Ctrl+Alt+M` y aparece una barra flotante: escribe o pulsa 🎙. Mantén `Ctrl+Alt+M` para hablar y suelta para enviar. Lo que pides en la PC se responde en la barra (y en voz alta si hablaste), nunca en WhatsApp. Si le hablas encima, se calla. |
@@ -50,7 +50,8 @@ Mark mantiene un proceso de Claude Code vivo por cuenta y proyecto. Tus mensajes
 
 Mark le da manos a una IA sobre tu computadora, por eso los valores por defecto son estrictos.
 
-- **Un solo dueño.** Solo tu número da órdenes. Si alguien más le escribe a Mark, te lo reenvía y no lo obedece.
+- **Un dueño, un equipo con roles.** Solo tu número tiene acceso completo. Las personas de la agenda reciben una sesión aislada con las conexiones de su rol y nada más; cualquier otro te llega reenviado y Mark no lo obedece.
+- **Guardián.** Un hook de Claude Code mantiene a todas las sesiones lejos de llaves SSH, sesiones de CLIs de nube, perfiles del navegador, almacenes de credenciales de Windows y los datos de Mark, incluso en las herramientas de solo lectura que nunca preguntan. Tus carpetas personales (Documentos, Descargas, Escritorio…) piden tu OK; tus proyectos no.
 - **Inyección de instrucciones.** Correos, páginas web e issues se tratan como datos. Si en la sesión Claude leyó contenido externo, cada aprobación te lo advierte.
 - **App autenticadora.** Las acciones críticas y reanudar después de `/kill` piden un código de tu app. Tres códigos malos activan el kill switch.
 - **Kill switch.** `/kill` detiene la tarea y todos los procesos que abrió, rechaza lo pendiente y deja a Mark pausado aunque se reinicie.
@@ -69,8 +70,39 @@ Mark le da manos a una IA sobre tu computadora, por eso los valores por defecto 
 | `/account [nombre]` · `/project [nombre]` | Ver o cambiar |
 | `/secret NOMBRE VALOR` · `/secrets` | Guarda un secreto (luego borra tu mensaje) · lista los nombres |
 | `/totp <código>` | Activa la app autenticadora creada con `mark totp-setup` |
+| `/agenda` · `/agenda add NOMBRE NÚMERO ROL <código>` · `/agenda rol` · `/agenda rm` | Quién puede pedirle cosas a Mark y con qué rol |
+| `/suspend NOMBRE\|todos` · `/resume NOMBRE <código>` | Corta el acceso de alguien al instante · lo devuelve |
+| `/cut CONEXIÓN` · `/uncut CONEXIÓN <código>` | Apaga una conexión para todos, tú incluido |
+| `/catalog [CONEXIÓN]` | Qué hace cada herramienta: lectura, escritura o crítica, con sus marcas MCP |
 
 Para responder una aprobación, contesta *si* o *no*, o manda el código de 6 dígitos en las críticas. Usa *si 3* si hay varias abiertas.
+
+## Acceso del equipo
+
+Tu equipo puede escribirle al número de Mark y resolver cosas sin pasar por ti, dentro de límites que defines una vez por rol, no por persona ni por herramienta.
+
+```yaml
+roles:
+  ops:
+    description: operaciones
+    connections: [admin_panel]   # los únicos servidores MCP que reciben; nada más existe para ellos
+    read: allow
+    write: notify                # se ejecuta y te llega un aviso
+    critical: owner              # tú contestas si o no
+  dev:
+    connections: [github_work, vercel_work]
+    # write: owner y critical: totp son los valores por defecto
+    tools:
+      - tool: ^mcp__vercel_work__deploy
+        match: '"target":"(preview|staging)"'
+        level: allow
+```
+
+- **Cada herramienta se clasifica una vez** como lectura, escritura o crítica, con las anotaciones MCP que declara su servidor (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) y con su nombre (`delete`, `deploy`, `merge`… siempre son críticas). `/catalog` muestra el resultado.
+- **Niveles:** `allow`, `notify`, `owner` (contestas *si*), `totp` (tu código), `deny`. Tus propias reglas de aprobación siguen aplicando encima, así que nadie recibe menos control que tú.
+- **La sesión está aislada:** sin terminal, sin archivos, sin navegador, sin tus settings, CLAUDE.md, correo, notas ni secretos, y corre en su propia carpeta vacía. Su chat queda entre esa persona y Mark; tú solo ves lo que te necesita.
+- **Cortes:** `/suspend` a una persona o a todos, `/cut` a una conexión, o `/kill` a todo. Devolver el acceso pide tu código. Mark suspende a alguien solo tras 5 intentos bloqueados en 10 minutos o más cambios por hora de los que permite el rol (`max_actions_per_hour`, 30 por defecto).
+- **La agenda** (nombres, números, roles) vive en la base local de Mark, nunca en la config ni en el repo. Agrega personas desde WhatsApp: `/agenda add Sam +52 1 55 1234 5678 ops 123456`.
 
 ## Instalación
 
@@ -145,6 +177,8 @@ Todas las opciones están explicadas en [config.example.yaml](../config.example.
 | [`internal/claude`](../internal/claude) | Claude Code como proceso persistente, stream-json de entrada y salida |
 | [`internal/mcpserver`](../internal/mcpserver) | Las herramientas MCP propias de Mark, por HTTP local con token |
 | [`internal/policy`](../internal/policy) | Reglas de aprobación |
+| [`internal/access`](../internal/access) · [`internal/catalog`](../internal/catalog) | Roles del equipo y qué hacen las herramientas de cada conexión |
+| [`internal/guard`](../internal/guard) | El hook que mantiene a Claude lejos de credenciales y carpetas personales |
 | [`internal/gitguard`](../internal/gitguard) | Limpieza de atribución y hooks de git |
 | [`internal/voice`](../internal/voice) · [`internal/desktop`](../internal/desktop) | whisper.cpp, edge-tts, la barra flotante (WebView2) y voz con tecla |
 | [`internal/gmail`](../internal/gmail) · [`internal/connections`](../internal/connections) | Gmail multicuenta y config MCP por cuenta |
@@ -172,6 +206,9 @@ go test ./internal/voice -v
 - Un secreto escrito en un `.env` todavía lo puede leer Claude si abre ese archivo.
 - WhatsApp por dispositivo vinculado no es oficial. Mantén poco volumen, usa el número con normalidad y conecta el teléfono de Mark a internet al menos cada dos semanas.
 - Los servicios que solo aceptan OAuth (Vercel, Sentry) se agregan una vez por cuenta de Claude con `claude mcp add` y `/mcp`.
+- Las sesiones del equipo usan la cuenta de Claude por defecto. Las conexiones de los roles deberían usar tokens hechos para Mark con el alcance mínimo que funcione, así `/cut` más revocar ese token cierra cualquier fuga. Los servicios solo-OAuth agregados con `claude mcp add` no están disponibles para ellos.
+- Claude Code adjunta el correo de la cuenta con la que inició sesión a todas las sesiones, también a las del equipo.
+- El guardián lee los comandos de terminal como texto. Frena las rutas obvias, pero no es un sandbox.
 
 ---
 

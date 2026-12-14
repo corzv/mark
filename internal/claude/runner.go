@@ -86,6 +86,13 @@ type Request struct {
 	PermissionPromptTool string   // e.g. mcp__mark__approve
 	AddDirs              []string // extra directories Claude may read (e.g. the WhatsApp inbox)
 	ExtraEnv             []string
+	// Settings is extra settings JSON (--settings), e.g. Mark's PreToolUse guard hook.
+	Settings string
+	// Isolated runs a session for someone other than the owner: no built-in tools at
+	// all (--tools ""), none of the owner's settings, CLAUDE.md or MCP servers
+	// (--restricted --strict-mcp-config), and SystemPrompt replaces Claude Code's.
+	Isolated     bool
+	SystemPrompt string
 }
 
 // Process is a running Claude Code session.
@@ -271,8 +278,17 @@ func buildArgs(req Request) []string {
 	if req.SessionID != "" {
 		args = append(args, "--resume", req.SessionID)
 	}
+	if req.Isolated {
+		args = append(args, "--restricted", "--strict-mcp-config", "--tools", "")
+	}
+	if req.SystemPrompt != "" {
+		args = append(args, "--system-prompt", req.SystemPrompt)
+	}
 	if req.AppendSystemPrompt != "" {
 		args = append(args, "--append-system-prompt", req.AppendSystemPrompt)
+	}
+	if req.Settings != "" {
+		args = append(args, "--settings", req.Settings)
 	}
 	if len(req.AllowedTools) > 0 {
 		args = append(args, "--allowedTools", strings.Join(req.AllowedTools, ","))

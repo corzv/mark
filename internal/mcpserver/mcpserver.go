@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -92,6 +93,64 @@ type Server struct {
 	srv   *http.Server
 	token string
 	log   *slog.Logger
+
+	mu        sync.RWMutex
+	delegates map[string]http.Handler // token → server with only the approve tool
+}
+
+// ApproveFunc decides one tool call (see Host.Approve).
+type ApproveFunc func(ctx context.Context, tool string, input map[string]any) (bool, map[string]any, string)
+
+// Delegate opens a separate endpoint for a session run for someone in the agenda:
+// its own token, and only the approve tool, answered by approve. It returns the
+// mcpServers entry (named ServerName, so the permission tool keeps its name) and
+// a func that closes the endpoint.
+func (s *Server) Delegate(approve ApproveFunc) (entry map[string]any, remove func(), err error) {
+	buf := make([]byte, 32)
+	if _, err := rand.Read(buf); err != nil {
+		return nil, nil, err
+	}
+	token := hex.EncodeToString(buf)
+	server := mcp.NewServer(&mcp.Implementation{Name: ServerName, Version: "0.3.0"}, nil)
+	addApprove(server, approve)
+	h := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, nil)
+	s.mu.Lock()
+	if s.delegates == nil {
+		s.delegates = map[string]http.Handler{}
+	}
+	s.delegates[token] = h
+	s.mu.Unlock()
+	entry = map[string]any{
+		"type":    "http",
+		"url":     s.URL(),
+		"headers": map[string]string{"Authorization": "Bearer " + token},
+	}
+	return entry, func() {
+		s.mu.Lock()
+		delete(s.delegates, token)
+		s.mu.Unlock()
+	}, nil
+}
+
+func addApprove(server *mcp.Server, approve ApproveFunc) {
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "approve",
+		Description: "Permission prompt handler used by Mark. Not for direct use.",
+	}, func(ctx context.Context, req *mcp.CallToolRequest, in approveIn) (*mcp.CallToolResult, any, error) {
+		defer keepAlive(ctx, req)()
+		if in.Input == nil {
+			in.Input = map[string]any{}
+		}
+		allow, updated, msg := approve(ctx, in.ToolName, in.Input)
+		var out map[string]any
+		if allow {
+			out = map[string]any{"behavior": "allow", "updatedInput": updated}
+		} else {
+			out = map[string]any{"behavior": "deny", "message": msg}
+		}
+		raw, _ := json.Marshal(out)
+		return text(string(raw)), nil, nil
+	})
 }
 
 // Listen reserves a localhost port; call Serve once the host exists.
@@ -269,24 +328,7 @@ func (s *Server) Serve(host Host, mail Mail) {
 		})
 	}
 
-	mcp.AddTool(server, &mcp.Tool{
-		Name:        "approve",
-		Description: "Permission prompt handler used by Mark. Not for direct use.",
-	}, func(ctx context.Context, req *mcp.CallToolRequest, in approveIn) (*mcp.CallToolResult, any, error) {
-		defer keepAlive(ctx, req)()
-		if in.Input == nil {
-			in.Input = map[string]any{}
-		}
-		allow, updated, msg := host.Approve(ctx, in.ToolName, in.Input)
-		var out map[string]any
-		if allow {
-			out = map[string]any{"behavior": "allow", "updatedInput": updated}
-		} else {
-			out = map[string]any{"behavior": "deny", "message": msg}
-		}
-		raw, _ := json.Marshal(out)
-		return text(string(raw)), nil, nil
-	})
+	addApprove(server, host.Approve)
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "ask_user",
@@ -360,11 +402,21 @@ func (s *Server) Serve(host Host, mail Mail) {
 
 	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, nil)
 	s.srv = &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer "+s.token {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
+		auth := r.Header.Get("Authorization")
+		if auth == "Bearer "+s.token {
+			handler.ServeHTTP(w, r)
 			return
 		}
-		handler.ServeHTTP(w, r)
+		if tok, ok := strings.CutPrefix(auth, "Bearer "); ok && tok != "" {
+			s.mu.RLock()
+			h := s.delegates[tok]
+			s.mu.RUnlock()
+			if h != nil {
+				h.ServeHTTP(w, r)
+				return
+			}
+		}
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
 	})}
 	go func() {
 		if err := s.srv.Serve(s.ln); err != nil && !errors.Is(err, http.ErrServerClosed) {

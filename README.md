@@ -37,7 +37,7 @@ Mark keeps one Claude Code process alive per account and project. Your messages 
 | **Approvals** | A policy sorts every action into `allow`, `ask` (reply *si*), `totp` (authenticator code) or `deny`. Built-in rules cover `rm -r`, force pushes, `reset --hard`, production deploys, destructive SQL, deletes, emails and messages to other people. |
 | **Questions** | When Claude needs a decision, you get a WhatsApp poll. Tap an option, or answer with text. |
 | **Media** | Voice notes are transcribed on your GPU with whisper.cpp (about 4 s). Claude opens the images, documents and stickers you send (animated ones as a strip of frames, so it gets the joke), and sends files back. Replies are text unless you ask for audio. |
-| **Your team** | Mark writes to your contacts from its own number ("Hi Alex, I'm Mark, Sam's assistant…"), after your OK. Their answers are forwarded to you and reach Claude only as untrusted data. |
+| **Your team** | People you add to the agenda talk to Mark directly, each in an isolated session limited by their role ([Team access](#team-access)). Everyone else is forwarded to you. Mark also writes to your contacts from its own number ("Hi Alex, I'm Mark, Sam's assistant…") after your OK. |
 | **Mark's window** | A desktop window (WebView2) instead of a terminal: the thread of every task with its tools and replies, approvals you can answer with your code, your to-dos and ideas, and the state of every service and connection with a button to fix what is missing. Closing it doesn't stop Mark. |
 | **To-dos and ideas** | Start a WhatsApp message or voice note with *anota*: Mark saves it without bothering Claude. `#idea` makes it an idea, `!urgente` flags it. Claude can list and close them too. |
 | **Mark at the PC** | Tap `Ctrl+Alt+M` for a floating bar: type, or press 🎙. Hold `Ctrl+Alt+M` to talk, release to send. What you ask at the PC is answered on the bar (spoken too if you talked), never on WhatsApp. Talk over it to interrupt. |
@@ -50,7 +50,8 @@ Mark keeps one Claude Code process alive per account and project. Your messages 
 
 Mark gives an AI hands on your computer, so the defaults are strict.
 
-- **One owner.** Only your number gives orders. Anyone else who writes to Mark is forwarded to you, never obeyed.
+- **One owner, a team with roles.** Only your number has full access. People in the agenda get an isolated session with their role's connections only; anyone else is forwarded to you, never obeyed.
+- **Guard.** A Claude Code hook keeps every session off SSH keys, cloud CLI logins, browser profiles, Windows credential stores and Mark's own data, even for the read-only tools that never ask. Your personal folders (Documents, Downloads, Desktop…) need your OK; your projects don't.
 - **Prompt injection.** Emails, web pages and issues are treated as data. When Claude has read outside content in a session, every approval request warns you about it.
 - **Authenticator.** Critical actions and resuming after `/kill` need a code from your authenticator app. Three wrong codes trigger the kill switch.
 - **Kill switch.** `/kill` stops the running task and every process it started, rejects whatever is pending and keeps Mark paused across restarts.
@@ -69,8 +70,39 @@ Mark gives an AI hands on your computer, so the defaults are strict.
 | `/account [name]` · `/project [name]` | List or switch |
 | `/secret NAME VALUE` · `/secrets` | Store a secret, then delete your message · list names |
 | `/totp <code>` | Activate the authenticator created by `mark totp-setup` |
+| `/agenda` · `/agenda add NAME NUMBER ROLE <code>` · `/agenda rol` · `/agenda rm` | Who can ask Mark for things, and with which role |
+| `/suspend NAME\|todos` · `/resume NAME <code>` | Cut someone off at once · give access back |
+| `/cut CONNECTION` · `/uncut CONNECTION <code>` | Switch a connection off for everyone, you included |
+| `/catalog [CONNECTION]` | What each tool does: read, write or critical, with its MCP hints |
 
 To answer an approval, reply *si* or *no*, or send the 6-digit code for critical ones. Use *si 3* when several are open.
+
+## Team access
+
+Your team can message Mark's number and get things done without going through you, within limits you set once per role instead of per person and per tool.
+
+```yaml
+roles:
+  ops:
+    description: operations
+    connections: [admin_panel]   # the only MCP servers they get; nothing else exists for them
+    read: allow
+    write: notify                # runs, and you get a line about it
+    critical: owner              # you answer yes or no
+  dev:
+    connections: [github_work, vercel_work]
+    # write: owner, critical: totp are the defaults
+    tools:
+      - tool: ^mcp__vercel_work__deploy
+        match: '"target":"(preview|staging)"'
+        level: allow
+```
+
+- **Every tool is classified once** as read, write or critical, from the MCP annotations its server declares (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) and from its name (`delete`, `deploy`, `merge`… are always critical). `/catalog` shows the result.
+- **Levels:** `allow`, `notify`, `owner` (you reply *si*), `totp` (your code), `deny`. Your own approval rules still apply on top, so nobody gets less scrutiny than you do.
+- **The session is isolated:** no shell, no files, no browser, none of your settings, CLAUDE.md, mail, notes or secrets, and it runs in its own empty folder. Their chat stays between them and Mark; you only see what needs you.
+- **Cuts:** `/suspend` one person or everyone, `/cut` a connection, or `/kill` everything. Giving access back needs your code. Mark suspends someone on its own after 5 blocked attempts in 10 minutes or more changes per hour than the role allows (`max_actions_per_hour`, default 30).
+- **The agenda** (names, numbers, roles) lives in Mark's local database, never in the config or the repo. Add people from WhatsApp: `/agenda add Sam +52 1 55 1234 5678 ops 123456`.
 
 ## Set it up
 
@@ -145,6 +177,8 @@ Every setting is documented in [config.example.yaml](config.example.yaml).
 | [`internal/claude`](internal/claude) | Claude Code as a long-lived process, stream-json in and out |
 | [`internal/mcpserver`](internal/mcpserver) | Mark's own MCP tools for Claude, over localhost HTTP with a bearer token |
 | [`internal/policy`](internal/policy) | Approval rules |
+| [`internal/access`](internal/access) · [`internal/catalog`](internal/catalog) | Roles for the team, and what each connection's tools do |
+| [`internal/guard`](internal/guard) | The hook that keeps Claude off credentials and personal folders |
 | [`internal/gitguard`](internal/gitguard) | Attribution scrubbing and git hooks |
 | [`internal/voice`](internal/voice) · [`internal/desktop`](internal/desktop) | whisper.cpp, edge-tts, the floating bar (WebView2) and push-to-talk |
 | [`internal/gmail`](internal/gmail) · [`internal/connections`](internal/connections) | Multi-account Gmail and per-account MCP config |
@@ -172,6 +206,9 @@ go test ./internal/voice -v
 - A secret written into an env file can still be read by Claude if it opens that file.
 - WhatsApp through a linked device is unofficial. Keep the volume low, keep the number warm, and connect Mark's phone to the internet at least every two weeks.
 - Services that only support OAuth (Vercel, Sentry) are added once per Claude account with `claude mcp add` and `/mcp`.
+- Team sessions run on the default Claude account. Role connections should use tokens made for Mark with the least scope that works, so `/cut` plus revoking that one token ends any leak. OAuth-only services added with `claude mcp add` aren't available to them.
+- Claude Code attaches the signed-in account's email to every session, the team's included.
+- The guard reads shell commands as text. It stops the obvious paths, but it is not a sandbox.
 
 ---
 

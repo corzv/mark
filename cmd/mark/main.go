@@ -5,6 +5,7 @@
 //	mark secret set|get-names|delete NAME manage encrypted secrets
 //	mark gmail-auth ALIAS                 connect a Gmail account
 //	mark console                          Mark's window: banner, status and live activity
+//	mark hook pre-tool-use                Claude Code hook: keeps Claude off credentials (internal)
 package main
 
 // The icon in rsrc_windows_amd64.syso comes from assets/mark.ico; regenerate it with go generate.
@@ -26,6 +27,7 @@ import (
 
 	"mark/internal/alert"
 	"mark/internal/bridge"
+	"mark/internal/catalog"
 	"mark/internal/claude"
 	"mark/internal/config"
 	"mark/internal/connections"
@@ -33,6 +35,7 @@ import (
 	"mark/internal/desktop"
 	"mark/internal/gitguard"
 	"mark/internal/gmail"
+	"mark/internal/guard"
 	"mark/internal/mcpserver"
 	"mark/internal/media"
 	"mark/internal/policy"
@@ -74,8 +77,11 @@ func main() {
 		err = gmailAuth(*configPath, fs.Args())
 	case "console":
 		err = runConsole(*configPath)
+	case "hook":
+		runHook(*configPath, fs.Args())
+		return
 	default:
-		err = fmt.Errorf("unknown command %q (commands: console, totp-setup, secret, gmail-auth)", sub)
+		err = fmt.Errorf("unknown command %q (commands: console, totp-setup, secret, gmail-auth, hook)", sub)
 	}
 	if err != nil {
 		log.Error("mark stopped", "err", err)
@@ -169,12 +175,29 @@ func run(configPath string, log *slog.Logger) error {
 	}
 	runDir := filepath.Join(cfg.DataDir, "run")
 	mcpConfigFor := func(account string) (string, []string, error) {
-		servers, warnings := connections.Build(map[string]any{mcpserver.ServerName: mcpSrv.Entry()}, cfg.Connections, account, vault)
+		servers, warnings := connections.Build(map[string]any{mcpserver.ServerName: mcpSrv.Entry()}, liveConnections(cfg, st), account, vault)
 		path, err := connections.WriteFile(runDir, account, servers)
 		return path, warnings, err
 	}
 
 	inbox := filepath.Join(cfg.DataDir, "inbox")
+	grd, err := newGuard(cfg, inbox)
+	if err != nil {
+		return err
+	}
+	exe, err := guard.Exe()
+	if err != nil {
+		return fmt.Errorf("locate mark.exe for the guard hook: %w", err)
+	}
+	hookArgs := []string{"hook"}
+	if configPath != "" {
+		hookArgs = append(hookArgs, "-config", configPath)
+	}
+	hookSettings := guard.HookSettings(exe, append(hookArgs, "pre-tool-use")...)
+
+	cat := catalog.New(log)
+	delegates := &delegateHost{srv: mcpSrv, cfg: cfg, vault: vault, cat: cat, runDir: runDir}
+	go delegates.refreshRoleConnections(ctx, st, log)
 	client, err := wa.Open(ctx, filepath.Join(cfg.DataDir, "whatsapp.db"), inbox, cfg.OwnerPhone, cfg.Chat.MaxMessageAge, log)
 	if err != nil {
 		return err
@@ -198,6 +221,7 @@ func run(configPath string, log *slog.Logger) error {
 		Policy: pol, TOTP: verifier, Alerts: alert.New(cfg.Alerts.NtfyURL, log),
 		MCPConfigFor: mcpConfigFor, ExtraEnv: extraEnv, Inbox: inbox, Vault: vault,
 		TOTPPendingPath: totpPendingPath(cfg), TOTPKeyPath: totpKeyPath(cfg),
+		Delegates: delegates, Catalog: cat, Guard: grd, HookSettings: hookSettings,
 	}
 	v := cfg.Voice
 	tr, err := voice.NewTranscriber(v.WhisperCLI, v.WhisperModel, v.Language, v.FFmpeg)

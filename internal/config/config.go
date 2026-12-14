@@ -12,7 +12,9 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"mark/internal/access"
 	"mark/internal/connections"
+	"mark/internal/guard"
 	"mark/internal/policy"
 )
 
@@ -93,6 +95,11 @@ type Config struct {
 	Chat           Chat                     `yaml:"chat"`
 	Permissions    Permissions              `yaml:"permissions"`
 	Alerts         Alerts                   `yaml:"alerts"`
+	// Roles say what people in the agenda may ask Mark for (see package access).
+	// The agenda itself (names, numbers, roles) is managed from WhatsApp with /agenda.
+	Roles map[string]*access.Role `yaml:"roles"`
+	// Guard keeps Claude away from credentials and personal folders (package guard).
+	Guard guard.Config `yaml:"guard"`
 }
 
 // HomeDir returns Mark's default home directory (~/.mark).
@@ -227,6 +234,24 @@ func (c *Config) validate() error {
 			errs = append(errs, fmt.Errorf("contact %q: %q is not a phone number with country code", name, phone))
 		}
 	}
+	known := map[string]bool{}
+	for _, conn := range c.Connections {
+		known[conn.Name] = true
+	}
+	for name, r := range c.Roles {
+		if r == nil {
+			errs = append(errs, fmt.Errorf("role %q is empty", name))
+			continue
+		}
+		if err := r.Prepare(name); err != nil {
+			errs = append(errs, err)
+		}
+		for _, conn := range r.Connections {
+			if !known[conn] {
+				errs = append(errs, fmt.Errorf("role %q: unknown connection %q", name, conn))
+			}
+		}
+	}
 	for name, dir := range c.Projects {
 		if st, err := os.Stat(dir); err != nil || !st.IsDir() {
 			errs = append(errs, fmt.Errorf("project %q: directory %q does not exist", name, dir))
@@ -239,6 +264,22 @@ func (c *Config) validate() error {
 func NormalizePhone(p string) string {
 	return strings.NewReplacer("+", "", " ", "", "-", "", "(", "", ")", "").Replace(strings.TrimSpace(p))
 }
+
+// CanonicalPhone folds country-specific mobile prefixes WhatsApp may or may not
+// use: Mexico 52 1 XXXXXXXXXX and Argentina 54 9 XXXXXXXXXX.
+func CanonicalPhone(p string) string {
+	p = NormalizePhone(p)
+	switch {
+	case len(p) == 13 && strings.HasPrefix(p, "521"):
+		return "52" + p[3:]
+	case len(p) == 13 && strings.HasPrefix(p, "549"):
+		return "54" + p[3:]
+	}
+	return p
+}
+
+// RoleNames returns role names sorted alphabetically.
+func (c *Config) RoleNames() []string { return sortedKeys(c.Roles) }
 
 // IsPhone reports whether s looks like a phone number with country code.
 func IsPhone(s string) bool {

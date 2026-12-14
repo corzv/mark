@@ -17,6 +17,7 @@ import (
 	"mark/internal/chat"
 	"mark/internal/claude"
 	"mark/internal/config"
+	"mark/internal/guard"
 	"mark/internal/mcpserver"
 	"mark/internal/pending"
 	"mark/internal/policy"
@@ -100,6 +101,14 @@ type Deps struct {
 	// MCPConfigFor builds the --mcp-config (file path or JSON) for an account, with
 	// warnings about connections that had to be skipped. Overrides MCPConfig.
 	MCPConfigFor func(account string) (string, []string, error)
+	// Delegates serves people in the agenda (nil: everyone but the owner is only
+	// forwarded, as before). Catalog classifies their tools.
+	Delegates Delegates
+	Catalog   Catalog
+	// Guard keeps Claude away from credentials and personal folders; HookSettings
+	// installs it as a PreToolUse hook in every Claude process.
+	Guard        *guard.Guard
+	HookSettings string
 }
 
 const (
@@ -145,6 +154,12 @@ type Bridge struct {
 	badCodes   int
 	totpActive *totp.Verifier
 	staleSeen  int
+
+	// Sessions of people in the agenda (delegates.go).
+	dmu   sync.Mutex
+	dsess map[int64]*dsession
+	dgen  int
+	usage map[int64]*usage
 }
 
 // verifier is the active authenticator (nil until enrolled).
@@ -170,6 +185,8 @@ func New(ctx context.Context, d Deps) *Bridge {
 		account:   cfg.Claude.DefaultAccount,
 		project:   cfg.DefaultProject,
 		typing:    newTyping(),
+		dsess:     map[int64]*dsession{},
+		usage:     map[int64]*usage{},
 	}
 	go b.typingLoop()
 	b.totpActive = d.TOTP
@@ -199,8 +216,11 @@ func (b *Bridge) Announce() {
 	b.Alerts.Send("Mark en línea", "Mark arrancó en la PC.", false)
 }
 
-// Close kills the running Claude process (its session stays resumable).
-func (b *Bridge) Close() { b.dropProc(true, "killed") }
+// Close kills the running Claude processes (their sessions stay resumable).
+func (b *Bridge) Close() {
+	b.dropProc(true, "killed")
+	b.stopAllDelegates("killed")
+}
 
 // submit sends a WhatsApp-originated message to Claude.
 func (b *Bridge) submit(text string) { b.submitFrom(text, originWhatsApp) }
@@ -258,6 +278,7 @@ func (b *Bridge) startProcLocked() ([]string, error) {
 		DisallowedTools:    []string{"AskUserQuestion"}, // replaced by mcp__mark__ask_user
 		Model:              b.cfg.Claude.Model,
 		ExtraEnv:           b.ExtraEnv,
+		Settings:           b.HookSettings,
 	}
 	mcpConfig := b.MCPConfig
 	var warnings []string
@@ -379,7 +400,7 @@ func (b *Bridge) onEvent(gen int, key string, ev claude.Event) {
 		// Nothing can answer a question once its turn is over (Claude dropped the call),
 		// and a stale one would swallow the next message as its answer. Done under the
 		// lock so it can't reach a question from the next turn.
-		dropped := b.pending.RejectAll("el turno terminó")
+		dropped := b.pending.RejectOwner("el turno terminó")
 		b.mu.Unlock()
 		if dropped > 0 {
 			b.Log.Warn("dropped questions left open by a finished turn", "count", dropped)
@@ -445,7 +466,7 @@ func (b *Bridge) watch(gen int, key string, proc claude.Process, resumed bool) {
 	}
 	t := b.endTurnLocked()
 	b.mu.Unlock()
-	b.pending.RejectAll("Claude se cerró")
+	b.pending.RejectOwner("Claude se cerró")
 
 	switch {
 	case errors.Is(err, claude.ErrSessionNotFound) && resumed:
@@ -479,7 +500,7 @@ func (b *Bridge) dropProc(kill bool, status string) bool {
 	t := b.endTurnLocked()
 	b.mu.Unlock()
 
-	b.pending.RejectAll("tarea cancelada")
+	b.pending.RejectOwner("tarea cancelada")
 	if proc != nil {
 		if kill {
 			proc.Kill()

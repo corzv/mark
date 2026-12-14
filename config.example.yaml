@@ -52,6 +52,36 @@ permissions:
     #   level: totp
     #   reason: infraestructura
 
+# What people in the agenda may ask Mark for. The agenda itself (names, numbers,
+# roles) is managed from WhatsApp: /agenda add NAME NUMBER ROLE <code>.
+# Each role gets only its connections (by name, from connections: below), in an
+# isolated session with no shell, files, mail or secrets. Tools are classified as
+# read, write or critical (MCP annotations + name); levels per class:
+# allow | notify (runs, you get a line) | owner (you reply si) | totp | deny.
+# Your permissions: rules still apply on top. /catalog shows the classification.
+roles:
+  # ops:
+  #   description: operations
+  #   connections: [admin_panel]
+  #   read: allow
+  #   write: notify
+  #   critical: owner
+  #   max_actions_per_hour: 30     # suspended automatically above this
+  # dev:
+  #   connections: [github_work]
+  #   # defaults: read allow, write owner, critical totp
+  #   tools:                        # exceptions, first match wins
+  #     - tool: ^mcp__github_work__create_pull_request$
+  #       level: allow
+
+# Keeps every Claude session off credentials (SSH, cloud CLIs, browser profiles,
+# Windows credential stores, Mark's data) and asks before your personal folders.
+# Configured projects are always fine.
+guard:
+  # deny: [~/private]
+  # ask: [~/Finanzas]
+  # disabled: false
+
 # Alerts outside WhatsApp (kill switch, critical approvals, bad codes). Install the ntfy app
 # and subscribe to a long random topic.
 alerts:

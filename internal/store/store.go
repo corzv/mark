@@ -70,7 +70,7 @@ func Open(path string) (*Store, error) {
 		return nil, fmt.Errorf("open store: %w", err)
 	}
 	db.SetMaxOpenConns(1) // SQLite: one writer; keeps ordering simple
-	if _, err := db.Exec(schema + notesSchema); err != nil {
+	if _, err := db.Exec(schema + notesSchema + peopleSchema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("migrate store: %w", err)
 	}

@@ -27,6 +27,7 @@ import (
 	waLog "go.mau.fi/whatsmeow/util/log"
 	"google.golang.org/protobuf/proto"
 
+	"mark/internal/config"
 	"mark/internal/qrpage"
 	"mark/internal/store"
 )
@@ -522,17 +523,7 @@ func (c *Client) matchOwner(ctx context.Context, jid types.JID) bool {
 	return p != "" && (canonicalPhone(p) == canonicalPhone(c.owner.User) || p == c.ownerChat().User)
 }
 
-// canonicalPhone folds country-specific mobile prefixes WhatsApp may or may not use:
-// Mexico 52 1 XXXXXXXXXX and Argentina 54 9 XXXXXXXXXX.
-func canonicalPhone(p string) string {
-	switch {
-	case len(p) == 13 && strings.HasPrefix(p, "521"):
-		return "52" + p[3:]
-	case len(p) == 13 && strings.HasPrefix(p, "549"):
-		return "54" + p[3:]
-	}
-	return p
-}
+func canonicalPhone(p string) string { return config.CanonicalPhone(p) }
 
 func (c *Client) phoneOf(ctx context.Context, src types.MessageSource) string {
 	if p := c.phoneOfJID(ctx, src.Sender); p != "" {

@@ -127,3 +127,15 @@ func TestSmokeRealClaude(t *testing.T) {
 		t.Fatalf("want ErrKilled, got %v", p2.Err())
 	}
 }
+
+func TestBuildArgsIsolated(t *testing.T) {
+	args := strings.Join(buildArgs(Request{Isolated: true, SystemPrompt: "only this", Settings: `{"hooks":{}}`}), "\x00")
+	for _, want := range []string{"--restricted", "--strict-mcp-config", "--tools\x00\x00", "--system-prompt\x00only this", "--settings\x00{\"hooks\":{}}"} {
+		if !strings.Contains(args+"\x00", want) {
+			t.Fatalf("missing %q in %q", want, args)
+		}
+	}
+	if strings.Contains(strings.Join(buildArgs(Request{}), " "), "--restricted") {
+		t.Fatal("owner sessions are not restricted")
+	}
+}

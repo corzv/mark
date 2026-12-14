@@ -23,6 +23,8 @@ const helpText = `*Comandos*
 /secrets · lista los secretos guardados
 /account [nombre] · ver o cambiar cuenta de Claude
 /project [nombre] · ver o cambiar proyecto
+/agenda · personas que pueden pedirle cosas a Mark (/agenda help)
+/suspend NOMBRE|todos · /resume NOMBRE · /cut CONEXIÓN · /catalog
 /help · esta ayuda
 
 Aprobaciones: responde *si*/*no*, o tu código de 6 dígitos en las críticas. Con varias abiertas: *si 3*.
@@ -75,6 +77,18 @@ func (b *Bridge) handleCommand(text string) {
 		b.switchOption(args, "cuenta", b.cfg.AccountNames(), keyAccount, &b.account)
 	case "/project":
 		b.switchOption(args, "proyecto", b.cfg.ProjectNames(), keyProject, &b.project)
+	case "/agenda":
+		b.agendaCommand(args)
+	case "/suspend":
+		b.suspendCommand(args)
+	case "/resume":
+		b.resumeCommand(args)
+	case "/cut":
+		b.cutCommand(args)
+	case "/uncut":
+		b.uncutCommand(args)
+	case "/catalog":
+		b.catalogCommand(args)
 	default:
 		b.reply("No conozco " + cmd + ". Envía /help.")
 	}
@@ -224,6 +238,24 @@ func (b *Bridge) statusText() string {
 		alerts = "solo log"
 	}
 	fmt.Fprintf(&sb, "App autenticadora: %s · Alertas: %s\n", totpState, alerts)
+	if b.Delegates != nil {
+		if people, err := b.Store.People(); err == nil && len(people) > 0 {
+			active := 0
+			for _, p := range people {
+				if !p.Suspended {
+					active++
+				}
+			}
+			fmt.Fprintf(&sb, "Agenda: %d personas (%d activas)", len(people), active)
+			if live := b.delegateSessions(); len(live) > 0 {
+				fmt.Fprintf(&sb, " · en sesión: %s", strings.Join(live, ", "))
+			}
+			sb.WriteString("\n")
+		}
+	}
+	if cuts := b.cuts(); len(cuts) > 0 {
+		fmt.Fprintf(&sb, "✂️ Cortadas: %s\n", strings.Join(cuts, ", "))
+	}
 	fmt.Fprintf(&sb, "Encendido hace %s", human(time.Since(b.startedAt)))
 	return sb.String()
 }
