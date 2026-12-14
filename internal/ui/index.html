@@ -239,17 +239,18 @@ main{position:relative;min-height:0}
 #dlg .tx{margin-top:10px;font-size:13.5px;line-height:1.55;color:#d9d4ca;white-space:normal}
 #dlg .code{width:100%;height:48px;margin-top:16px;text-align:center;letter-spacing:.5em;font:22px var(--mono)}
 
-/* equipo */
-#v-equipo .page{max-width:1560px}
+/* agenda */
+#v-agenda .page{max-width:1560px}
 .tgrid{display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:48px;margin-top:6px}
-.person{display:grid;grid-template-columns:14px minmax(150px,1.1fr) minmax(130px,.8fr) minmax(150px,1fr) auto;gap:16px;align-items:center;min-height:64px;padding:0 4px;border-bottom:1px solid var(--line)}
+.person{display:grid;grid-template-columns:14px minmax(150px,1.1fr) 190px minmax(140px,1fr) 200px;gap:16px;align-items:center;min-height:64px;padding:0 4px;border-bottom:1px solid var(--line)}
 .person .nm{font-size:15px;font-weight:600}
 .person .ph{font:12px var(--mono);color:var(--dim);margin-top:3px}
 .person .stt{font:12px var(--mono);color:var(--mut)}
 .person.sus .nm{color:var(--dim)}
+.person .sel{width:100%}
 .sel{height:32px;border-radius:7px;border:1px solid #2c2925;background:#0e0d0c;color:var(--txt);font:12.5px var(--mono);padding:0 8px;outline:none;cursor:pointer}
 .sel:hover{border-color:#3d3832}
-#team-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) 150px auto auto;gap:10px;align-items:center;margin-top:16px;padding:14px;border-radius:10px;border:1px solid #34302a;background:#100f0d}
+#team-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) 170px auto;gap:10px;align-items:center;margin:16px 0 6px;padding:14px;border-radius:10px;border:1px solid #34302a;background:#100f0d}
 #team-form .inp{width:100%;height:38px}
 #team-form .code{width:118px;letter-spacing:.3em;text-align:center}
 .role{padding:16px 0;border-bottom:1px solid var(--line)}
@@ -398,14 +399,14 @@ main{position:relative;min-height:0}
       </div>
     </section>
 
-    <section class="view scroll" id="v-equipo">
+    <section class="view scroll" id="v-agenda">
       <div class="page">
-        <div class="phead"><div><h1>Equipo</h1><p class="sub">Quién más puede pedirle cosas a Mark por WhatsApp, con qué rol. Cada quien tiene su propia sesión, sin tus archivos ni tu terminal.</p></div><div class="counts" id="team-counts"></div></div>
+        <div class="phead"><div><h1>Agenda</h1><p class="sub">Las personas que Mark conoce. Como contacto, Mark las reconoce y puede escribirles; con un rol, además pueden pedirle cosas por WhatsApp, cada una en su propia sesión.</p></div><div class="counts" id="team-counts"></div></div>
         <div class="tgrid">
-          <section><div class="cap nhead">Personas<span class="r" id="team-note"></span></div><div id="people"></div>
-            <form id="team-form" autocomplete="off"></form></section>
-          <section><div class="cap nhead">Conexiones MCP<span class="r"><button class="btn ghost sm" data-team="new-conn">+ Conexión</button></span></div><div id="team-conns"></div>
-            <div class="cap nhead" style="margin-top:30px">Roles<span class="r"><button class="btn ghost sm" data-team="new-role">+ Rol</button></span></div><div id="roles"></div></section>
+          <section><div class="cap nhead">Contactos<span class="r" id="team-note"></span></div>
+            <form id="team-form" autocomplete="off"></form><div id="people"></div></section>
+          <section><div class="cap nhead">Acceso · conexiones MCP<span class="r"><button class="btn ghost sm" data-team="new-conn">+ Conexión</button></span></div><div id="team-conns"></div>
+            <div class="cap nhead" style="margin-top:30px">Acceso · roles<span class="r"><button class="btn ghost sm" data-team="new-role">+ Rol</button></span></div><div id="roles"></div></section>
         </div>
       </div>
     </section>
@@ -582,8 +583,8 @@ function renderFrame() {
   const cBad = conns.filter((c) => c.state === "bad").length, cWarn = conns.filter((c) => c.state === "warn").length;
   const sBad = svcs.filter((s) => s.state === "bad").length, sWarn = svcs.filter((s) => s.state === "warn").length;
   const sus = TEAM ? TEAM.people.filter((p) => p.suspended).length : 0, inSession = TEAM ? TEAM.people.filter((p) => p.live).length : 0;
-  const badge = { pendientes: todos ? [todos, AMB] : null, conexiones: cBad ? [cBad, RED] : cWarn ? [cWarn, AMB] : null, equipo: sus ? [sus, RED] : inSession ? [inSession, GRN] : null, sistema: sBad ? [sBad, RED] : sWarn ? [sWarn, AMB] : null };
-  const names = [["hilo", "hilo"], ["pendientes", "pendientes"], ["conexiones", "conexiones"], ["equipo", "equipo"], ["sistema", "sistema"]];
+  const badge = { pendientes: todos ? [todos, AMB] : null, conexiones: cBad ? [cBad, RED] : cWarn ? [cWarn, AMB] : null, agenda: sus ? [sus, RED] : inSession ? [inSession, GRN] : null, sistema: sBad ? [sBad, RED] : sWarn ? [sWarn, AMB] : null };
+  const names = [["hilo", "hilo"], ["pendientes", "pendientes"], ["conexiones", "conexiones"], ["agenda", "agenda"], ["sistema", "sistema"]];
   setHTML($("segs"), names.map(([k, n], i) => {
     const on = k === view, bd = badge[k];
     return `<a href="#${k}" data-goto="${k}" class="seg${on ? " on" : ""}"${on ? ' aria-current="page"' : ""}><span class="n">${i + 1}</span><span>${n}</span>${bd ? `<span class="b" style="color:${on ? "#1b1407" : bd[1]}">${led(on ? "#1b1407" : bd[1], !on)}${bd[0]}</span>` : ""}</a>`;
@@ -1098,37 +1099,37 @@ const LEVEL_COL = { allow: GRN, notify: BLU, owner: AMB, totp: AMB, deny: RED };
 async function loadTeam() { try { TEAM = await api("/api/team"); renderTeam(); if (S) renderFrame(); } catch (e) {} }
 function renderTeam() {
   const t = TEAM; if (!t) return;
-  const people = t.people, active = people.filter((p) => !p.suspended).length, sus = people.length - active, live = people.filter((p) => p.live).length;
-  setHTML($("team-counts"), `<span><span class="px" style="color:${GRN}">${active}</span>${active === 1 ? "activa" : "activas"}</span><span><span class="px" style="color:${AMB}">${live}</span>en sesión</span><span><span class="px" style="color:${RED}">${sus}</span>${sus === 1 ? "suspendida" : "suspendidas"}</span>
-    ${active ? `<button class="btn danger${isArmed("sus-all") ? " armed" : ""}" data-team="sus-all" style="align-self:center;margin-left:6px">${ic("power", isArmed("sus-all") ? "#1b0707" : "#f4a3a3", 14)}${isArmed("sus-all") ? "¿suspender a todos?" : "Suspender a todos"}</button>` : ""}`);
-  setHTML($("team-note"), t.totp ? `${ic("lock", DIM, 12)}dar acceso pide tu código` : `${ic("warn", AMB, 12)}sin app autenticadora: dar acceso no pide código`);
+  const people = t.people, withAccess = people.filter((p) => p.role), active = withAccess.filter((p) => !p.suspended).length, sus = withAccess.length - active, live = people.filter((p) => p.live).length;
+  setHTML($("team-counts"), `<span><span class="px" style="color:${BLU}">${people.length + (t.contacts || []).length}</span>contactos</span><span><span class="px" style="color:${GRN}">${active}</span>con acceso</span><span><span class="px" style="color:${AMB}">${live}</span>en sesión</span><span><span class="px" style="color:${RED}">${sus}</span>${sus === 1 ? "suspendido" : "suspendidos"}</span>
+    ${active ? `<button class="btn danger${isArmed("sus-all") ? " armed" : ""}" data-team="sus-all" style="align-self:center;margin-left:6px">${ic("power", isArmed("sus-all") ? "#1b0707" : "#f4a3a3", 14)}${isArmed("sus-all") ? "¿suspender a todos?" : "Cortar todo acceso"}</button>` : ""}`);
+  setHTML($("team-note"), t.totp ? `${ic("lock", DIM, 12)}darles un rol pide tu código` : `${ic("warn", AMB, 12)}sin app autenticadora: dar un rol no pide código`);
   const roles = t.roles.map((r) => r.name);
-  const roleSel = (p) => `<select class="sel" data-role-of="${esc(p.name)}" aria-label="Rol de ${esc(p.name)}">${(p.noRole ? [p.role, ...roles] : roles).map((r) => `<option${r === p.role ? " selected" : ""}>${esc(r)}</option>`).join("")}</select>`;
-  setHTML($("people"), people.length ? people.map((p) => {
-    const col = p.suspended ? RED : p.live ? AMB : GRN;
-    const st = p.suspended ? "suspendida" + (p.reason ? " · " + p.reason : "") : p.live ? "en sesión ahora" : "activa";
+  const roleSel = (p) => `<select class="sel" data-role-of="${esc(p.name)}" data-phone="${esc(p.phone)}" aria-label="Acceso de ${esc(p.name)}"><option value=""${p.role ? "" : " selected"}>solo contacto</option>${(p.noRole ? [p.role, ...roles] : roles).map((r) => `<option value="${esc(r)}"${r === p.role ? " selected" : ""}>rol ${esc(r)}</option>`).join("")}</select>`;
+  const rows = people.map((p) => {
+    const access = !!p.role;
+    const col = !access ? BLU : p.suspended ? RED : p.live ? AMB : GRN;
+    const st = !access ? "contacto" : p.suspended ? "suspendido" + (p.reason ? " · " + p.reason : "") : p.live ? "en sesión ahora" : "puede pedirle cosas";
     const rmKey = "rm-" + p.name;
-    return `<div class="person${p.suspended ? " sus" : ""}">${led(col, !p.suspended)}
+    return `<div class="person${p.suspended && access ? " sus" : ""}">${led(col, access && !p.suspended)}
       <div style="min-width:0"><div class="nm">${esc(p.name)}</div><div class="ph">${esc(p.phone)}</div></div>
       <div>${roleSel(p)}${p.noRole ? `<div class="m" style="font-size:11px;color:${RED};margin-top:4px">ese rol ya no existe</div>` : ""}</div>
-      <div class="stt" style="color:${p.suspended ? "#f4a3a3" : MUT}">${esc(st)}</div>
+      <div class="stt" style="color:${p.suspended && access ? "#f4a3a3" : MUT}">${esc(st)}</div>
       <div style="display:flex;gap:8px;justify-content:flex-end">
-        ${p.suspended ? `<button class="btn sm" data-team="resume" data-name="${esc(p.name)}">Reactivar</button>` : `<button class="btn sm" data-team="suspend" data-name="${esc(p.name)}">Suspender</button>`}
+        ${!access ? "" : p.suspended ? `<button class="btn sm" data-team="resume" data-name="${esc(p.name)}">Reactivar</button>` : `<button class="btn sm" data-team="suspend" data-name="${esc(p.name)}">Suspender</button>`}
         <button class="btn ghost sm${isArmed(rmKey) ? " armed" : ""}" data-team="rm" data-name="${esc(p.name)}">${isArmed(rmKey) ? "¿quitar?" : "Quitar"}</button></div></div>`;
-  }).join("") : `<div class="empty">Nadie todavía. Agrega a alguien abajo; solo podrá usar las conexiones de su rol.</div>`);
+  });
+  (t.contacts || []).forEach((c) => rows.push(`<div class="person">${led(BLU, false)}<div style="min-width:0"><div class="nm">${esc(c.name)}</div><div class="ph">${esc(c.phone)}</div></div>
+      <div class="m dim" style="font-size:12px">solo contacto</div><div class="stt">en config.yaml</div><div></div></div>`));
+  setHTML($("people"), rows.join("") || `<div class="empty">Nadie todavía. Agrega a alguien arriba con su número de WhatsApp.</div>`);
   const form = $("team-form");
-  if (!t.available || !roles.length) {
-    setHTML(form, `<div style="grid-column:1/-1;display:flex;align-items:center;gap:16px;font-size:13px;line-height:1.55;color:var(--mut)"><span style="flex:1">Para agregar personas hace falta un rol: qué conexiones usa y qué pasa con lecturas, escrituras y acciones críticas.${t.connections.length ? "" : " Antes, agrega la conexión MCP que van a usar."}</span>
-      <button type="button" class="btn pri" data-team="${t.connections.length ? "new-role" : "new-conn"}">${ic("plus", "#1b1407", 14, 2)}${t.connections.length ? "Crear rol" : "Agregar conexión"}</button></div>`);
-  } else if (!form.querySelector("input")) {
-    form.innerHTML = `<input class="inp" id="tf-name" placeholder="Nombre (sin espacios)" aria-label="Nombre" maxlength="40">
-      <input class="inp" id="tf-phone" placeholder="+52 1 55 1234 5678" aria-label="Número de WhatsApp" inputmode="tel">
-      <select class="sel" id="tf-role" style="height:38px" aria-label="Rol"></select>
-      <button class="btn pri" style="height:38px">${ic("plus", "#1b1407", 14, 2)}Agregar</button><span></span>`;
-    form._h = null;
+  if (!form.querySelector("input")) {
+    form.innerHTML = `<input class="inp" id="tf-name" placeholder="Nombre" aria-label="Nombre" maxlength="40">
+      <input class="inp" id="tf-phone" placeholder="WhatsApp, ej. +52 1 55 1234 5678" aria-label="Número de WhatsApp" inputmode="tel">
+      <select class="sel" id="tf-role" style="height:38px" aria-label="Acceso"></select>
+      <button class="btn pri" style="height:38px">${ic("plus", "#1b1407", 14, 2)}Agregar</button>`;
   }
   const rs = $("tf-role");
-  if (rs) { const cur = rs.value; const html = roles.map((r) => `<option${r === cur ? " selected" : ""}>${esc(r)}</option>`).join(""); if (rs._h !== html) { rs.innerHTML = html; rs._h = html; } }
+  if (rs) { const cur = rs.value; const html = `<option value="">solo contacto</option>` + roles.map((r) => `<option value="${esc(r)}"${r === cur ? " selected" : ""}>rol ${esc(r)}</option>`).join(""); if (rs._h !== html) { rs.innerHTML = html; rs._h = html; } }
 
   setHTML($("team-conns"), t.connections.length ? t.connections.map((c) => `<div class="crow">${led(c.cut ? RED : GRN, !c.cut)}
       <div style="min-width:0"><div style="font-weight:600">${esc(c.name)}<span class="m dim" style="font-size:11px;font-weight:400;margin-left:8px">${c.app ? "" : "config.yaml"}</span></div><div class="m dim" style="font-size:11.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.cut ? "cortada para todos" : (c.roles && c.roles.length ? "roles: " + esc(c.roles.join(", ")) : "solo tú") + " · " + esc(c.target)}</div></div>
@@ -1204,6 +1205,14 @@ function connForm(c) {
   const f = $("dlg-form"), sync = () => { const st = fval(f, "type") === "stdio"; f.querySelectorAll("[data-for]").forEach((l) => (l.style.display = (l.dataset.for === "stdio") === st ? "" : "none")); };
   f.querySelector("[name=type]").onchange = sync; sync();
 }
+// savePerson adds or updates a contact; a role needs the code (asked before).
+async function savePerson(name, phone, role, code) {
+  try {
+    const p = await post("/api/people", { name, phone, role, code });
+    toast(p.role ? "✅ *" + p.name + "* puede pedirle cosas a Mark con el rol *" + p.role + "*." : "📇 *" + p.name + "* está en la agenda como contacto.");
+    loadTeam(); return true;
+  } catch (x) { toast("⚠️ " + errText(x), true); loadTeam(); return false; }
+}
 async function teamAction(d, el) {
   const name = d.name;
   switch (d.team) {
@@ -1211,7 +1220,7 @@ async function teamAction(d, el) {
     case "suspend": return runCmd("/suspend " + name);
     case "resume": { const c = await codeFor("Reactivar a " + name); if (c === null) return; return runCmd(("/resume " + name + " " + c).trim()); }
     case "rm": if (!arm("rm-" + name, renderTeam)) return; return runCmd("/agenda rm " + name);
-    case "cut": { if (!(await ask({ title: "Cortar " + name, text: "Se apaga *" + name + "* para todos, tú incluido, y se detienen las sesiones del equipo que la usan.", ok: "Cortar", danger: true }))) return; return runCmd("/cut " + name); }
+    case "cut": { if (!(await ask({ title: "Cortar " + name, text: "Se apaga *" + name + "* para todos, tú incluido, y se detienen las sesiones de quienes la usan.", ok: "Cortar", danger: true }))) return; return runCmd("/cut " + name); }
     case "uncut": { const c = await codeFor("Restaurar " + name); if (c === null) return; return runCmd(("/uncut " + name + " " + c).trim()); }
     case "new-role": return roleForm();
     case "edit-role": return roleForm(TEAM.roles.find((r) => r.name === name));
@@ -1244,7 +1253,7 @@ async function loadThread() { try { RUNS = (await api("/api/thread?limit=25")) |
 async function loadNotes() { try { NOTES = (await api("/api/notes")) || []; renderNotes(); if (S) renderFrame(); } catch (e) {} }
 
 // ---------- events ----------
-const VIEWS = ["hilo", "pendientes", "conexiones", "equipo", "sistema"];
+const VIEWS = ["hilo", "pendientes", "conexiones", "agenda", "sistema"];
 function show(v) {
   if (!VIEWS.includes(v)) v = "hilo";
   view = v;
@@ -1254,7 +1263,7 @@ function show(v) {
   if (S) renderFrame();
   if (v === "conexiones") fitBoard();
   if (v === "pendientes") renderTimeline();
-  if (v === "equipo") loadTeam();
+  if (v === "agenda") loadTeam();
   if (v === "hilo") { const t = $("thread"); t.scrollTop = t.scrollHeight; }
 }
 async function sendText(text) {
@@ -1355,10 +1364,10 @@ function errText(x) { try { return JSON.parse(x.message).error || x.message; } c
 document.addEventListener("change", async (e) => {
   const who = e.target.dataset && e.target.dataset.roleOf;
   if (!who) return;
-  const role = e.target.value;
-  const c = await codeFor("Cambiar el rol de " + who, "Pasa a *" + role + "*. Su sesión se reinicia con lo que ese rol permite.");
-  if (c === null) return renderTeam(), (e.target.value = TEAM.people.find((p) => p.name === who).role);
-  runCmd(("/agenda rol " + who + " " + role + " " + c).trim());
+  const role = e.target.value, sel = e.target;
+  const c = role ? await codeFor("Darle a " + who + " el rol " + role, "Podrá pedirle cosas a Mark con las conexiones de *" + role + "*. Si tenía una sesión, se reinicia.") : "";
+  if (c === null) return (sel.value = TEAM.people.find((p) => p.name === who).role);
+  savePerson(who, sel.dataset.phone, role, c);
 });
 document.addEventListener("submit", async (e) => {
   if (e.target.id === "acc-form") {
@@ -1373,12 +1382,11 @@ document.addEventListener("submit", async (e) => {
   if (e.target.id === "team-form") {
     e.preventDefault();
     const name = $("tf-name").value.trim(), phone = $("tf-phone").value.trim(), role = $("tf-role").value;
-    if (!name || /\s/.test(name)) { toast("El nombre va sin espacios (ej. Sam o SamOps).", true); return $("tf-name").focus(); }
-    if (phone.replace(/\D/g, "").length < 8) { toast("Escribe el número con lada de país.", true); return $("tf-phone").focus(); }
-    const c = await codeFor("Agregar a " + name, "Con rol *" + role + "*: podrá escribirle a Mark y usar solo las conexiones de ese rol.");
+    if (!name) return $("tf-name").focus();
+    if (phone.replace(/\D/g, "").length < 8) { toast("Escribe el número de WhatsApp con lada de país.", true); return $("tf-phone").focus(); }
+    const c = role ? await codeFor("Agregar a " + name + " con rol " + role, "Podrá pedirle cosas a Mark y usar solo las conexiones de ese rol.") : "";
     if (c === null) return;
-    const out = await runCmd(("/agenda add " + name + " " + phone + " " + role + " " + c).trim());
-    if (out.some((r) => r.startsWith("✅"))) { $("tf-name").value = ""; $("tf-phone").value = ""; }
+    if (await savePerson(name, phone, role, c)) { $("tf-name").value = ""; $("tf-phone").value = ""; $("tf-role").value = ""; }
     return;
   }
   if (!e.target.matches("[data-answer]")) return;
@@ -1429,7 +1437,7 @@ else { show("hilo"); showSplash(); splashTimer = setTimeout(hideSplash, 4000); }
 loadNotes(); loadThread(); loadState();
 loadTeam();
 setInterval(loadState, 2000); setInterval(loadThread, 3000); setInterval(loadNotes, 6000);
-setInterval(() => (view === "equipo" ? loadTeam() : Math.random() < 0.25 && loadTeam()), 5000);
+setInterval(() => (view === "agenda" ? loadTeam() : Math.random() < 0.25 && loadTeam()), 5000);
 </script>
 </body>
 </html>

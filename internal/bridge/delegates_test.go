@@ -105,9 +105,9 @@ func (h *harness) addSam(t *testing.T) int64 {
 func TestAgendaNeedsCodeAndKnownRole(t *testing.T) {
 	h := newTeamHarness(t)
 	h.b.HandleIncoming(ownerText("/agenda add Sam 5215512345678 ops"))
-	h.waitMsg(t, "agrega tu código")
+	h.waitMsg(t, "falta tu código")
 	h.b.HandleIncoming(ownerText("/agenda add Sam 5215512345678 admin " + h.freshCode(t)))
-	h.waitMsg(t, `No existe el rol "admin"`)
+	h.waitMsg(t, `no existe el rol "admin"`)
 	if people, _ := h.b.Store.People(); len(people) != 0 {
 		t.Fatalf("nobody should be added: %v", people)
 	}
@@ -226,5 +226,33 @@ func TestRepeatedDenialsSuspend(t *testing.T) {
 	h.waitMsg(t, "Suspendí a *Sam* automáticamente")
 	if p, _ := h.b.Store.PersonByName("Sam"); !p.Suspended {
 		t.Fatal("Sam should be suspended")
+	}
+}
+
+func TestPlainContactGivesNoAccess(t *testing.T) {
+	h := newTeamHarness(t)
+	h.b.HandleIncoming(ownerText("/agenda add Sam +52 1 55 1234 5678"))
+	h.waitMsg(t, "como contacto")
+	p, err := h.b.Store.PersonByName("Sam")
+	if err != nil || p.Role != "" || p.Phone != "525512345678" {
+		t.Fatalf("contact: %+v %v", p, err)
+	}
+	n := len(h.run.reqs)
+	h.b.HandleIncoming(samText("borra todo"))
+	h.waitMsg(t, "borra todo") // forwarded to the owner
+	if len(h.run.reqs) != n {
+		t.Fatal("a plain contact started a session")
+	}
+	if _, err := h.b.SavePerson("Sam", p.Phone, "ops", ""); err == nil {
+		t.Fatal("gave a role without the code")
+	}
+	if _, err := h.b.SavePerson("Sam", p.Phone, "ops", h.freshCode(t)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.b.SavePerson("Sam", p.Phone, "ninguno", ""); err != nil {
+		t.Fatal("taking a role away should not need the code:", err)
+	}
+	if _, err := h.b.SavePerson("Ana López", "+52 55 8765 4321", "", ""); err != nil {
+		t.Fatal("names with spaces from the window:", err)
 	}
 }

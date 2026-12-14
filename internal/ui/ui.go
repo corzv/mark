@@ -42,6 +42,7 @@ type Bridge interface {
 	Kill(reason string)
 	Command(text string) []string
 	Team() (bridge.TeamView, error)
+	SavePerson(name, phone, role, code string) (store.Person, error)
 }
 
 // RoleIn is a role made in the window.
@@ -155,6 +156,7 @@ func (s *Server) Start(ctx context.Context, dataDir string) error {
 	mux.HandleFunc("DELETE /api/accounts/{name}", s.removeAccount)
 	mux.HandleFunc("POST /api/accounts/{name}/login", s.loginAccount)
 	mux.HandleFunc("POST /api/shutdown", s.shutdown)
+	mux.HandleFunc("POST /api/people", s.savePerson)
 	mux.HandleFunc("POST /api/roles", s.saveRole)
 	mux.HandleFunc("DELETE /api/roles/{name}", s.deleteRole)
 	mux.HandleFunc("POST /api/connections", s.saveConn)
@@ -501,4 +503,19 @@ func (s *Server) teamDo(w http.ResponseWriter, f func() error) {
 		return
 	}
 	writeJSON(w, map[string]bool{"ok": true}, nil)
+}
+
+// savePerson adds or updates someone in the agenda (a role needs the code).
+func (s *Server) savePerson(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Name, Phone, Role, Code string }
+	if err := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 4<<10)).Decode(&in); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	p, err := s.Bridge.SavePerson(in.Name, in.Phone, in.Role, in.Code)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, map[string]string{"name": p.Name, "role": p.Role}, nil)
 }

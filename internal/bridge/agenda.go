@@ -16,10 +16,11 @@ import (
 
 func canonical(p string) string { return config.CanonicalPhone(p) }
 
-const agendaHelp = `*Agenda* (personas que pueden pedirle cosas a Mark)
-/agenda · lista personas, roles y estado
-/agenda add NOMBRE NÚMERO ROL [código]
-/agenda rol NOMBRE ROL [código]
+const agendaHelp = `*Agenda* (las personas que Mark conoce)
+/agenda · lista contactos, roles y estado
+/agenda add NOMBRE NÚMERO · contacto: Mark lo reconoce y puede escribirle
+/agenda add NOMBRE NÚMERO ROL código · además puede pedirle cosas a Mark
+/agenda rol NOMBRE ROL|ninguno [código]
 /agenda rm NOMBRE
 /suspend NOMBRE|todos · corta su acceso al instante
 /resume NOMBRE [código]
@@ -58,68 +59,53 @@ func (b *Bridge) agendaCommand(say func(string), args []string) {
 	sub, rest := strings.ToLower(args[0]), args[1:]
 	switch sub {
 	case "add", "agrega", "alta":
-		const usage = "Uso: /agenda add NOMBRE NÚMERO ROL [código]"
-		rest, ok := b.requireCode(say, rest, usage)
-		if !ok {
-			return
+		const usage = "Uso: /agenda add NOMBRE NÚMERO [ROL código]\nSin rol queda como contacto: Mark lo reconoce y puede escribirle, pero no recibe órdenes suyas."
+		code := ""
+		if len(rest) >= 3 && isCode(rest[len(rest)-1]) {
+			code, rest = rest[len(rest)-1], rest[:len(rest)-1]
 		}
-		if len(rest) < 3 {
+		role := ""
+		if len(rest) >= 3 && !looksLikePhone(rest[len(rest)-1]) {
+			role, rest = rest[len(rest)-1], rest[:len(rest)-1]
+		}
+		if len(rest) < 2 {
 			say(usage)
 			return
 		}
-		// The number may come with spaces (+52 1 55 1234 5678): everything between name and role.
-		name, role := rest[0], strings.ToLower(rest[len(rest)-1])
-		phone := canonical(strings.Join(rest[1:len(rest)-1], ""))
-		if !config.IsPhone(phone) {
-			say("Ese número no parece válido: usa lada de país, solo dígitos (ej. 5215512345678).")
-			return
-		}
-		if phone == canonical(b.cfg.OwnerPhone) {
-			say("Ese es tu número: tú ya tienes acceso completo.")
-			return
-		}
-		if b.cfg.Role(role) == nil {
-			say(fmt.Sprintf("No existe el rol %q. Roles en la config: %s", role, rolesOr(b.cfg.RoleNames())))
-			return
-		}
-		p, err := b.Store.AddPerson(name, phone, role)
+		// The number may come with spaces (+52 1 55 1234 5678): everything after the name.
+		p, err := b.SavePerson(rest[0], strings.Join(rest[1:], ""), role, code)
 		if err != nil {
-			say("⚠️ " + err.Error())
+			say(personErr(err, usage))
 			return
 		}
-		b.Alerts.Send("Agenda", fmt.Sprintf("%s agregado con rol %s.", p.Name, p.Role), true)
-		say(fmt.Sprintf("✅ *%s* (%s) con rol *%s*. Ya puede escribirle a Mark.", p.Name, displayPhone(p.Phone), p.Role))
+		say(savedText(p))
 	case "rol", "role":
-		const usage = "Uso: /agenda rol NOMBRE ROL [código]"
-		rest, ok := b.requireCode(say, rest, usage)
-		if !ok {
-			return
+		const usage = "Uso: /agenda rol NOMBRE ROL|ninguno [código]"
+		code := ""
+		if len(rest) == 3 && isCode(rest[2]) {
+			code, rest = rest[2], rest[:2]
 		}
 		if len(rest) != 2 {
 			say(usage)
 			return
 		}
-		role := strings.ToLower(rest[1])
-		if b.cfg.Role(role) == nil {
-			say(fmt.Sprintf("No existe el rol %q. Roles en la config: %s", role, rolesOr(b.cfg.RoleNames())))
-			return
-		}
-		p, err := b.Store.PersonByName(rest[0])
-		if err == nil {
-			err = b.Store.SetRole(p.Name, role)
-		}
+		old, err := b.Store.PersonByName(rest[0])
 		if err != nil {
 			say(agendaErr(err, rest[0]))
 			return
 		}
-		b.stopDelegate(p.ID, "killed") // the next message starts a session with the new role
-		b.Alerts.Send("Agenda", fmt.Sprintf("%s ahora tiene rol %s.", p.Name, role), true)
-		say(fmt.Sprintf("✅ *%s* ahora tiene rol *%s*.", p.Name, role))
+		p, err := b.SavePerson(old.Name, old.Phone, rest[1], code)
+		if err != nil {
+			say(personErr(err, usage))
+			return
+		}
+		say(savedText(p))
 	case "rm", "remove", "quita", "baja":
-		if len(rest) != 1 {
+		if len(rest) == 0 {
 			say("Uso: /agenda rm NOMBRE")
 			return
 		}
+		rest = []string{strings.Join(rest, " ")} // names may have spaces
 		p, err := b.Store.PersonByName(rest[0])
 		if err == nil {
 			err = b.Store.RemovePerson(p.Name)
@@ -171,10 +157,14 @@ func (b *Bridge) agendaText() string {
 		case slices.Contains(live, p.Name):
 			state = "en sesión"
 		}
-		if b.cfg.Role(p.Role) == nil {
+		role := p.Role
+		switch {
+		case role == "":
+			role, state = "contacto", "sin acceso"
+		case b.cfg.Role(p.Role) == nil:
 			state += ", rol inexistente"
 		}
-		fmt.Fprintf(&sb, "%s *%s* · %s · %s · %s\n", ledFor(p), p.Name, displayPhone(p.Phone), p.Role, state)
+		fmt.Fprintf(&sb, "%s *%s* · %s · %s · %s\n", ledFor(p), p.Name, displayPhone(p.Phone), role, state)
 	}
 	if names := b.cfg.RoleNames(); len(names) > 0 {
 		sb.WriteString("\n*Roles*\n")
@@ -198,10 +188,11 @@ func ledFor(p store.Person) string {
 }
 
 func (b *Bridge) suspendCommand(say func(string), args []string) {
-	if b.Delegates == nil || len(args) != 1 {
+	if b.Delegates == nil || len(args) == 0 {
 		say("Uso: /suspend NOMBRE o /suspend todos")
 		return
 	}
+	args = []string{strings.Join(args, " ")}
 	if strings.EqualFold(args[0], "todos") || strings.EqualFold(args[0], "all") {
 		n, err := b.Store.SuspendAll("suspendido por ti")
 		if err != nil {
@@ -233,10 +224,11 @@ func (b *Bridge) resumeCommand(say func(string), args []string) {
 	if !ok {
 		return
 	}
-	if b.Delegates == nil || len(args) != 1 {
+	if b.Delegates == nil || len(args) == 0 {
 		say(usage)
 		return
 	}
+	args = []string{strings.Join(args, " ")}
 	p, err := b.Store.PersonByName(args[0])
 	if err == nil {
 		err = b.Store.Unsuspend(p.Name)
@@ -403,11 +395,12 @@ type TeamView struct {
 	People      []PersonView `json:"people"`
 	Roles       []RoleView   `json:"roles"`
 	Connections []ConnView   `json:"connections"`
+	Contacts    []PersonView `json:"contacts"` // contacts: in config.yaml, read-only
 }
 
 // Team reads the agenda, roles and cuts.
 func (b *Bridge) Team() (TeamView, error) {
-	v := TeamView{Available: b.Delegates != nil, TOTP: b.verifier() != nil, People: []PersonView{}, Roles: []RoleView{}, Connections: []ConnView{}}
+	v := TeamView{Available: b.Delegates != nil, TOTP: b.verifier() != nil, People: []PersonView{}, Roles: []RoleView{}, Connections: []ConnView{}, Contacts: []PersonView{}}
 	people, err := b.Store.People()
 	if err != nil {
 		return v, err
@@ -415,7 +408,13 @@ func (b *Bridge) Team() (TeamView, error) {
 	live := b.delegateSessions()
 	for _, p := range people {
 		v.People = append(v.People, PersonView{Name: p.Name, Phone: displayPhone(p.Phone), Role: p.Role, Suspended: p.Suspended,
-			Reason: p.Reason, Live: slices.Contains(live, p.Name), NoRole: b.cfg.Role(p.Role) == nil, Added: p.Added})
+			Reason: p.Reason, Live: slices.Contains(live, p.Name), NoRole: p.Role != "" && b.cfg.Role(p.Role) == nil, Added: p.Added})
+	}
+	for _, n := range b.cfg.ContactNames() {
+		ph := b.cfg.Contacts[n]
+		if !slices.ContainsFunc(people, func(p store.Person) bool { return p.Phone == canonical(ph) }) {
+			v.Contacts = append(v.Contacts, PersonView{Name: n, Phone: displayPhone(ph)})
+		}
 	}
 	usedBy := map[string][]string{}
 	for _, n := range b.cfg.RoleNames() {
@@ -486,4 +485,73 @@ func (b *Bridge) ConnectionChanged(conn string) {
 	if !busy {
 		b.dropProc(false, "ok")
 	}
+}
+
+// codeErr is a missing or wrong authenticator code.
+type codeErr struct{ error }
+
+// SavePerson adds someone to the agenda or updates their number or role. Role ""
+// (or "ninguno") keeps them as a plain contact. Giving a role, or moving one to
+// another number, gives access, so it needs the authenticator code.
+func (b *Bridge) SavePerson(name, phone, role, code string) (store.Person, error) {
+	name = strings.Join(strings.Fields(name), " ")
+	role = strings.ToLower(strings.TrimSpace(role))
+	if role == "ninguno" || role == "none" || role == "contacto" || role == "-" {
+		role = ""
+	}
+	if name == "" || len(name) > 40 || strings.HasPrefix(name, "/") {
+		return store.Person{}, errors.New("escribe un nombre (hasta 40 letras)")
+	}
+	if isCode(name) || looksLikePhone(name) {
+		return store.Person{}, errors.New("el nombre no puede ser un número")
+	}
+	phone = canonical(phone)
+	if !config.IsPhone(phone) {
+		return store.Person{}, errors.New("ese número no parece válido: usa lada de país (ej. +52 1 55 1234 5678)")
+	}
+	if phone == canonical(b.cfg.OwnerPhone) {
+		return store.Person{}, errors.New("ese es tu número: tú ya tienes acceso completo")
+	}
+	if role != "" && b.cfg.Role(role) == nil {
+		return store.Person{}, fmt.Errorf("no existe el rol %q. Roles: %s", role, rolesOr(b.cfg.RoleNames()))
+	}
+	old, err := b.Store.PersonByName(name)
+	exists := err == nil
+	if role != "" && (!exists || old.Role != role || old.Phone != phone) {
+		if err := b.VerifyCode(code); err != nil {
+			return store.Person{}, codeErr{err}
+		}
+	}
+	p, err := b.Store.AddPerson(name, phone, role)
+	if err != nil {
+		if strings.Contains(err.Error(), "already belongs") {
+			return store.Person{}, errors.New("ese número ya es de otra persona en la agenda")
+		}
+		return store.Person{}, err
+	}
+	if exists && (old.Role != role || old.Phone != phone) {
+		b.stopDelegate(old.ID, "killed") // the next message starts with the new access
+	}
+	if role != "" && (!exists || old.Role != role) {
+		b.Alerts.Send("Agenda", fmt.Sprintf("%s tiene rol %s.", p.Name, role), true)
+	}
+	return p, nil
+}
+
+func looksLikePhone(s string) bool {
+	return strings.Trim(s, "+0123456789-() ") == "" && strings.ContainsAny(s, "0123456789")
+}
+
+func personErr(err error, usage string) string {
+	if _, ok := err.(codeErr); ok {
+		return err.Error() + "\n" + usage
+	}
+	return "⚠️ " + err.Error()
+}
+
+func savedText(p store.Person) string {
+	if p.Role == "" {
+		return fmt.Sprintf("📇 *%s* (%s) está en la agenda como contacto: Mark lo reconoce y puede escribirle. Para que pueda pedirle cosas a Mark, dale un rol.", p.Name, displayPhone(p.Phone))
+	}
+	return fmt.Sprintf("✅ *%s* (%s) con rol *%s*. Ya puede escribirle a Mark.", p.Name, displayPhone(p.Phone), p.Role)
 }

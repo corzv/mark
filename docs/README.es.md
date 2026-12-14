@@ -71,7 +71,7 @@ Mark le da manos a una IA sobre tu computadora, por eso los valores por defecto 
 | `/account [nombre]` · `/project [nombre]` | Ver o cambiar |
 | `/secret NOMBRE VALOR` · `/secrets` | Guarda un secreto (luego borra tu mensaje) · lista los nombres |
 | `/totp <código>` | Activa la app autenticadora creada con `mark totp-setup` |
-| `/agenda` · `/agenda add NOMBRE NÚMERO ROL <código>` · `/agenda rol` · `/agenda rm` | Quién puede pedirle cosas a Mark y con qué rol |
+| `/agenda` · `/agenda add NOMBRE NÚMERO [ROL <código>]` · `/agenda rol` · `/agenda rm` | Las personas que Mark conoce; con un rol pueden pedirle cosas |
 | `/suspend NOMBRE\|todos` · `/resume NOMBRE <código>` | Corta el acceso de alguien al instante · lo devuelve |
 | `/cut CONEXIÓN` · `/uncut CONEXIÓN <código>` | Apaga una conexión para todos, tú incluido |
 | `/catalog [CONEXIÓN]` | Qué hace cada herramienta: lectura, escritura o crítica, con sus marcas MCP |
@@ -103,7 +103,7 @@ roles:
 - **Niveles:** `allow`, `notify`, `owner` (contestas *si*), `totp` (tu código), `deny`. Tus propias reglas de aprobación siguen aplicando encima, así que nadie recibe menos control que tú.
 - **La sesión está aislada:** sin terminal, sin archivos, sin navegador, sin tus settings, CLAUDE.md, correo, notas ni secretos, y corre en su propia carpeta vacía. Su chat queda entre esa persona y Mark; tú solo ves lo que te necesita.
 - **Cortes:** `/suspend` a una persona o a todos, `/cut` a una conexión, o `/kill` a todo. Devolver el acceso pide tu código. Mark suspende a alguien solo tras 5 intentos bloqueados en 10 minutos o más cambios por hora de los que permite el rol (`max_actions_per_hour`, 30 por defecto).
-- **La agenda** (nombres, números, roles) vive en la base local de Mark, nunca en la config ni en el repo. Agrega personas desde WhatsApp: `/agenda add Sam +52 1 55 1234 5678 ops 123456`.
+- **La agenda** (nombres, números, roles) vive en la base local de Mark, nunca en la config ni en el repo. Agrega personas desde la Agenda de la ventana o por WhatsApp: `/agenda add Sam +52 1 55 1234 5678` lo deja como contacto, y agregando `ops 123456` le da el rol.
 
 ## Instalación
 
@@ -141,7 +141,7 @@ Una ventana nativa (WebView2) con cinco vistas. Cambias entre ellas con la líne
 - **Hilo.** Cada tarea con su origen (WhatsApp, voz, la barra), las herramientas que usó y lo que Mark respondió. Las aprobaciones y preguntas aparecen ahí mismo: escribes tu código o eliges una opción.
 - **Pendientes.** Lo que guardaste con *anota*, lo urgente primero, y tus ideas.
 - **Conexiones.** Una placa de circuito con todo lo que Mark puede usar. Cada pista es una revisión real que se repite cada 5 minutos, y por las vivas corren paquetes (más rápido mientras Claude trabaja); lo que falta trae sus pasos y el comando para resolverlo.
-- **Equipo.** La agenda: agregas personas con su número y rol, cambias roles, las suspendes o quitas, cortas una conexión para todos y creas los roles y las conexiones MCP (con su token, guardado cifrado). Lo que haces ahí se guarda en `~/.mark/team.yaml`, así tu `config.yaml` nunca se reescribe; los roles y conexiones de `config.yaml` aparecen de solo lectura. Dar acceso pide tu código del autenticador, igual que en WhatsApp.
+- **Agenda.** Las personas que Mark conoce. Agregas a cualquiera con su número de WhatsApp: como contacto, Mark lo reconoce y puede escribirle; con un rol, además puede pedirle cosas a Mark. Cambias roles, las suspendes o quitas, cortas una conexión para todos y creas los roles y las conexiones MCP (con su token, guardado cifrado). Lo que haces ahí se guarda en `~/.mark/team.yaml`, así tu `config.yaml` nunca se reescribe; los roles y conexiones de `config.yaml` aparecen de solo lectura. Dar acceso pide tu código del autenticador, igual que en WhatsApp.
 - **Sistema.** Cada servicio con su última hora de actividad, los límites de Claude, los turnos y el costo de hoy, la memoria y el botón para detener todo.
 
 <p align="center">

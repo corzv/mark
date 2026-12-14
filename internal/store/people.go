@@ -8,8 +8,9 @@ import (
 	"time"
 )
 
-// Mark's agenda: the people other than the owner who may give it orders, each
-// with a role from the config. It lives here, next to the audit log, and never
+// Mark's agenda: the people Mark knows besides the owner. Role "" is a plain
+// contact (Mark recognizes them and may write to them); with a role from the
+// config they may also give Mark orders. It lives here, next to the audit log, and never
 // in the config file or the repo.
 const peopleSchema = `
 CREATE TABLE IF NOT EXISTS people (
@@ -54,8 +55,8 @@ func scanPerson(row interface{ Scan(...any) error }) (Person, error) {
 // AddPerson adds someone, or updates the role and phone of an existing name.
 func (s *Store) AddPerson(name, phone, role string) (Person, error) {
 	name = strings.TrimSpace(name)
-	if name == "" || phone == "" || role == "" {
-		return Person{}, errors.New("name, phone and role are required")
+	if name == "" || phone == "" {
+		return Person{}, errors.New("name and phone are required")
 	}
 	_, err := s.db.Exec(`INSERT INTO people(name, phone, role, added_at) VALUES(?, ?, ?, ?)
 		ON CONFLICT(name) DO UPDATE SET phone = excluded.phone, role = excluded.role`,
