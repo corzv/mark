@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	"mark/internal/claude"
 	"mark/internal/config"
@@ -76,7 +77,20 @@ func (b *Bridge) handleVoiceNote(path string) {
 		b.reply("Recibí un audio, pero no tengo transcripción configurada (voice.whisper_cli en la config).")
 		return
 	}
+	// Show "typing…" while transcribing, so the owner knows the note arrived. A task
+	// that starts from it keeps the bubble; anything else puts it down.
+	b.typing.set(true)
+	defer func() {
+		b.mu.Lock()
+		busy := b.turn != nil && !b.local(b.turn.origin)
+		b.mu.Unlock()
+		if !busy {
+			b.typing.set(false)
+		}
+	}()
+	start := time.Now()
 	text, err := b.Transcriber.Transcribe(b.root, path)
+	b.Log.Info("voice note transcribed", "took", time.Since(start).Round(100*time.Millisecond))
 	if err != nil {
 		b.Log.Error("transcribe", "err", err)
 		b.reply("⚠️ No pude transcribir el audio: " + claude.Truncate(err.Error(), 200))

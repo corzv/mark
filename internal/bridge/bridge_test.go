@@ -694,3 +694,32 @@ func TestTypingBubble(t *testing.T) {
 	p.on(claude.Event{Kind: claude.EventResult, Result: claude.Result{SessionID: p.sid}})
 	waitTyping(false)
 }
+
+// The typing bubble shows while a voice note is transcribed and drops if no task follows.
+func TestTypingWhileTranscribing(t *testing.T) {
+	h := newHarness(t)
+	h.b.Transcriber = slowTranscriber{text: "anota comprar pilas", wait: 150 * time.Millisecond}
+	h.b.HandleIncoming(wa.Incoming{Owner: true, Kind: wa.KindAudio, Path: "x.ogg"})
+	h.waitMsg(t, "📝 Anotado: comprar pilas")
+	h.msg.mu.Lock()
+	typing := append([]bool(nil), h.msg.typing...)
+	h.msg.mu.Unlock()
+	for end := time.Now().Add(time.Second); time.Now().Before(end) && (len(typing) < 2); time.Sleep(10 * time.Millisecond) {
+		h.msg.mu.Lock()
+		typing = append([]bool(nil), h.msg.typing...)
+		h.msg.mu.Unlock()
+	}
+	if len(typing) < 2 || !typing[0] || typing[len(typing)-1] {
+		t.Fatalf("typing updates: %v", typing)
+	}
+}
+
+type slowTranscriber struct {
+	text string
+	wait time.Duration
+}
+
+func (s slowTranscriber) Transcribe(context.Context, string) (string, error) {
+	time.Sleep(s.wait)
+	return s.text, nil
+}

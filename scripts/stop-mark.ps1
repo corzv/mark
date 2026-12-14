@@ -9,3 +9,6 @@ Get-Process mark -ErrorAction SilentlyContinue |
 $m = New-Object System.Threading.Mutex($false, "Local\MarkSupervisor")
 if ($m.WaitOne(15000)) { $m.ReleaseMutex(); Write-Host "Mark stopped." }
 else { Write-Host "Mark stopped; the supervisor is still exiting." }
+
+# whisper-server dies with Mark (job object); this covers older builds.
+Get-Process whisper-server -ErrorAction SilentlyContinue | Where-Object { $_.Path -like (Join-Path $dir 'tools\*') } | Stop-Process -Force

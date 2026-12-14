@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,6 +19,26 @@ type Transcriber struct {
 	Model    string // ggml model file
 	Language string // "es", "en", "auto"…
 	FFmpeg   string // ffmpeg executable
+
+	server *warmServer // nil: whisper-cli per note
+	log    *slog.Logger
+}
+
+// KeepLoaded starts whisper-server in the background with the model on the GPU, so
+// notes don't wait for the model to load. Without whisper-server next to
+// whisper-cli it does nothing. The server lives as long as ctx (and Mark).
+func (t *Transcriber) KeepLoaded(ctx context.Context, log *slog.Logger) {
+	exe := serverExe(t.CLI)
+	if exe == "" {
+		return
+	}
+	t.log = log
+	t.server = &warmServer{exe: exe, model: t.Model, lang: t.Language, log: log}
+	go func() {
+		if _, err := t.server.ensure(ctx); err != nil {
+			log.Warn("whisper-server not started; using whisper-cli per note", "err", err)
+		}
+	}()
 }
 
 // NewTranscriber validates paths; it returns (nil, nil) when cli or model are unset.
@@ -67,6 +88,15 @@ func (t *Transcriber) Transcribe(ctx context.Context, path string) (string, erro
 		return "", fmt.Errorf("ffmpeg: %v: %s", err, strings.TrimSpace(string(out)))
 	}
 
+	if t.server != nil {
+		if _, err := t.server.ensure(ctx); err == nil {
+			text, err := t.server.transcribe(ctx, wav.Name())
+			if err == nil {
+				return cleanTranscript(text), nil
+			}
+			t.log.Warn("whisper-server failed; using whisper-cli", "err", err)
+		}
+	}
 	cmd := exec.CommandContext(ctx, t.CLI, "-m", t.Model, "-f", wav.Name(), "-l", t.Language, "-nt", "-np")
 	cmd.Dir = filepath.Dir(t.CLI) // CUDA/ggml DLLs live next to the binary
 	hide(cmd)
