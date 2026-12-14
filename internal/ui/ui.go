@@ -44,6 +44,39 @@ type Bridge interface {
 	Team() (bridge.TeamView, error)
 }
 
+// RoleIn is a role made in the window.
+type RoleIn struct {
+	Name        string   `json:"name"`
+	Description string   `json:"description"`
+	Connections []string `json:"connections"`
+	Read        string   `json:"read"`
+	Write       string   `json:"write"`
+	Critical    string   `json:"critical"`
+	PerHour     int      `json:"perHour"`
+	Code        string   `json:"code"`
+}
+
+// ConnIn is an MCP connection made in the window. The token goes to the
+// encrypted vault, never to a file.
+type ConnIn struct {
+	Name    string `json:"name"`
+	Type    string `json:"type"` // http | sse | stdio
+	URL     string `json:"url"`
+	Command string `json:"command"` // stdio: command and arguments
+	Token   string `json:"token"`
+	Header  string `json:"header"` // http: header for the token (Authorization: Bearer …)
+	EnvVar  string `json:"envVar"` // stdio: variable for the token
+	Code    string `json:"code"`
+}
+
+// TeamAdmin makes roles and connections from the window.
+type TeamAdmin interface {
+	SaveRole(RoleIn) error
+	DeleteRole(name string) error
+	SaveConnection(ConnIn) error
+	DeleteConnection(name string) error
+}
+
 // Accounts manages the Claude accounts from the window.
 type Accounts interface {
 	List() any
@@ -59,6 +92,7 @@ type Server struct {
 	System  func() any              // services, connections, resources
 	Actions map[string]func() error // fixes the window can trigger, by id
 	Accts   Accounts
+	Team    TeamAdmin
 	// Shutdown stops Mark and everything it runs (the window closing, when Mark lives with it).
 	Shutdown func()
 	Log      *slog.Logger
@@ -121,6 +155,10 @@ func (s *Server) Start(ctx context.Context, dataDir string) error {
 	mux.HandleFunc("DELETE /api/accounts/{name}", s.removeAccount)
 	mux.HandleFunc("POST /api/accounts/{name}/login", s.loginAccount)
 	mux.HandleFunc("POST /api/shutdown", s.shutdown)
+	mux.HandleFunc("POST /api/roles", s.saveRole)
+	mux.HandleFunc("DELETE /api/roles/{name}", s.deleteRole)
+	mux.HandleFunc("POST /api/connections", s.saveConn)
+	mux.HandleFunc("DELETE /api/connections/{name}", s.deleteConn)
 	mux.HandleFunc("GET /fonts/{file}", s.font)
 	s.srv = &http.Server{Handler: s.guard(mux), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
@@ -425,4 +463,42 @@ func (s *Server) shutdown(w http.ResponseWriter, _ *http.Request) {
 	}
 	s.Log.Info("shutdown requested by the window")
 	go s.Shutdown()
+}
+
+func (s *Server) saveRole(w http.ResponseWriter, r *http.Request) {
+	var in RoleIn
+	if err := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 16<<10)).Decode(&in); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	s.teamDo(w, func() error { return s.Team.SaveRole(in) })
+}
+
+func (s *Server) deleteRole(w http.ResponseWriter, r *http.Request) {
+	s.teamDo(w, func() error { return s.Team.DeleteRole(r.PathValue("name")) })
+}
+
+func (s *Server) saveConn(w http.ResponseWriter, r *http.Request) {
+	var in ConnIn
+	if err := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 16<<10)).Decode(&in); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	s.teamDo(w, func() error { return s.Team.SaveConnection(in) })
+}
+
+func (s *Server) deleteConn(w http.ResponseWriter, r *http.Request) {
+	s.teamDo(w, func() error { return s.Team.DeleteConnection(r.PathValue("name")) })
+}
+
+func (s *Server) teamDo(w http.ResponseWriter, f func() error) {
+	if s.Team == nil {
+		fail(w, errors.New("no disponible"))
+		return
+	}
+	if err := f(); err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true}, nil)
 }

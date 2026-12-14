@@ -100,7 +100,7 @@ func (b *Bridge) handleDelegateMessage(p store.Person, in wa.Incoming) {
 	}
 	_ = b.Store.LogContactMessage("in", p.Phone, p.Name, body)
 
-	role := b.cfg.Roles[p.Role]
+	role := b.cfg.Role(p.Role)
 	if role == nil {
 		b.Log.Warn("person has an unknown role; forwarding as a contact message", "role", p.Role)
 		b.reply(fmt.Sprintf("💬 *%s* (rol %q no existe en la config):\n%s", p.Name, p.Role, claude.Truncate(body, 1500)))
@@ -322,7 +322,7 @@ func (b *Bridge) watchDelegate(id int64, gen int, proc claude.Process, resumed b
 		if s.runID != 0 {
 			_ = b.Store.FinishRun(s.runID, strings.Join(s.prompt, "\n\n"), "error", "", 0, err.Error())
 		}
-		if role := b.cfg.Roles[s.person.Role]; role != nil && s.busy {
+		if role := b.cfg.Role(s.person.Role); role != nil && s.busy {
 			for _, m := range s.prompt {
 				b.delegateSubmit(s.person, role, m)
 			}
@@ -368,7 +368,7 @@ func (b *Bridge) stopDelegatesUsing(conn string) int {
 	b.dmu.Lock()
 	var hit []*dsession
 	for id, s := range b.dsess {
-		if r := b.cfg.Roles[s.person.Role]; r == nil || r.Uses(conn) {
+		if r := b.cfg.Role(s.person.Role); r == nil || r.Uses(conn) {
 			hit = append(hit, s)
 			delete(b.dsess, id)
 		}
@@ -431,7 +431,7 @@ func (b *Bridge) approveDelegate(ctx context.Context, id int64, tool string, inp
 	if err != nil || p.Suspended {
 		return false, nil, "This person's access was suspended. Tell them briefly and do nothing else."
 	}
-	role := b.cfg.Roles[p.Role]
+	role := b.cfg.Role(p.Role)
 	if role == nil {
 		return false, nil, "This person has no valid role. Do nothing else."
 	}

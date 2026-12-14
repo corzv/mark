@@ -78,7 +78,7 @@ func (b *Bridge) agendaCommand(say func(string), args []string) {
 			say("Ese es tu número: tú ya tienes acceso completo.")
 			return
 		}
-		if b.cfg.Roles[role] == nil {
+		if b.cfg.Role(role) == nil {
 			say(fmt.Sprintf("No existe el rol %q. Roles en la config: %s", role, rolesOr(b.cfg.RoleNames())))
 			return
 		}
@@ -100,7 +100,7 @@ func (b *Bridge) agendaCommand(say func(string), args []string) {
 			return
 		}
 		role := strings.ToLower(rest[1])
-		if b.cfg.Roles[role] == nil {
+		if b.cfg.Role(role) == nil {
 			say(fmt.Sprintf("No existe el rol %q. Roles en la config: %s", role, rolesOr(b.cfg.RoleNames())))
 			return
 		}
@@ -171,7 +171,7 @@ func (b *Bridge) agendaText() string {
 		case slices.Contains(live, p.Name):
 			state = "en sesión"
 		}
-		if b.cfg.Roles[p.Role] == nil {
+		if b.cfg.Role(p.Role) == nil {
 			state += ", rol inexistente"
 		}
 		fmt.Fprintf(&sb, "%s *%s* · %s · %s · %s\n", ledFor(p), p.Name, displayPhone(p.Phone), p.Role, state)
@@ -179,7 +179,7 @@ func (b *Bridge) agendaText() string {
 	if names := b.cfg.RoleNames(); len(names) > 0 {
 		sb.WriteString("\n*Roles*\n")
 		for _, n := range names {
-			r := b.cfg.Roles[n]
+			r := b.cfg.Role(n)
 			fmt.Fprintf(&sb, "*%s* · %s · lectura %s, escritura %s, críticas %s\n", n, strings.Join(r.Connections, ", "), r.Read, r.Write, r.Critical)
 		}
 	}
@@ -253,7 +253,7 @@ func (b *Bridge) resumeCommand(say func(string), args []string) {
 }
 
 func (b *Bridge) knownConnection(name string) bool {
-	for _, c := range b.cfg.Connections {
+	for _, c := range b.cfg.ConnectionList() {
 		if c.Name == name {
 			return true
 		}
@@ -262,8 +262,8 @@ func (b *Bridge) knownConnection(name string) bool {
 }
 
 func (b *Bridge) connectionNames() []string {
-	names := make([]string, 0, len(b.cfg.Connections))
-	for _, c := range b.cfg.Connections {
+	names := make([]string, 0, len(b.cfg.ConnectionList()))
+	for _, c := range b.cfg.ConnectionList() {
 		names = append(names, c.Name)
 	}
 	return names
@@ -340,7 +340,7 @@ func (b *Bridge) catalogCommand(say func(string), args []string) {
 	// Without a name: the connections some role uses.
 	var used []string
 	for _, n := range b.cfg.RoleNames() {
-		for _, c := range b.cfg.Roles[n].Connections {
+		for _, c := range b.cfg.Role(n).Connections {
 			if !slices.Contains(used, c) {
 				used = append(used, c)
 			}
@@ -383,13 +383,17 @@ type RoleView struct {
 	Critical    string   `json:"critical"`
 	PerHour     int      `json:"perHour"`
 	Overrides   int      `json:"overrides"`
+	App         bool     `json:"app"` // made in the window, editable there
 }
 
 // ConnView is an MCP connection and whether it is cut.
 type ConnView struct {
-	Name  string   `json:"name"`
-	Cut   bool     `json:"cut"`
-	Roles []string `json:"roles,omitempty"`
+	Name   string   `json:"name"`
+	Cut    bool     `json:"cut"`
+	Roles  []string `json:"roles,omitempty"`
+	Type   string   `json:"type"`
+	Target string   `json:"target"` // URL or command, never headers or env
+	App    bool     `json:"app"`
 }
 
 // TeamView is the agenda, roles and cuts, for the window.
@@ -411,19 +415,75 @@ func (b *Bridge) Team() (TeamView, error) {
 	live := b.delegateSessions()
 	for _, p := range people {
 		v.People = append(v.People, PersonView{Name: p.Name, Phone: displayPhone(p.Phone), Role: p.Role, Suspended: p.Suspended,
-			Reason: p.Reason, Live: slices.Contains(live, p.Name), NoRole: b.cfg.Roles[p.Role] == nil, Added: p.Added})
+			Reason: p.Reason, Live: slices.Contains(live, p.Name), NoRole: b.cfg.Role(p.Role) == nil, Added: p.Added})
 	}
 	usedBy := map[string][]string{}
 	for _, n := range b.cfg.RoleNames() {
-		r := b.cfg.Roles[n]
+		r := b.cfg.Role(n)
 		v.Roles = append(v.Roles, RoleView{Name: n, Description: r.Description, Connections: r.Connections,
-			Read: string(r.Read), Write: string(r.Write), Critical: string(r.Critical), PerHour: r.MaxActionsPerHour, Overrides: len(r.Tools)})
+			Read: string(r.Read), Write: string(r.Write), Critical: string(r.Critical), PerHour: r.MaxActionsPerHour, Overrides: len(r.Tools),
+			App: b.cfg.FromApp("role", n)})
 		for _, c := range r.Connections {
 			usedBy[c] = append(usedBy[c], n)
 		}
 	}
-	for _, c := range b.connectionNames() {
-		v.Connections = append(v.Connections, ConnView{Name: c, Cut: b.isCut(c), Roles: usedBy[c]})
+	for _, c := range b.cfg.ConnectionList() {
+		target := c.URL
+		if c.Type == "stdio" {
+			target = strings.TrimSpace(c.Command + " " + strings.Join(c.Args, " "))
+		}
+		v.Connections = append(v.Connections, ConnView{Name: c.Name, Cut: b.isCut(c.Name), Roles: usedBy[c.Name],
+			Type: c.Type, Target: target, App: b.cfg.FromApp("connection", c.Name)})
 	}
 	return v, nil
+}
+
+// VerifyCode checks the authenticator code for a window action that gives access
+// (it counts toward the kill switch like any wrong code). Without an
+// authenticator set up there is nothing to check.
+func (b *Bridge) VerifyCode(code string) error {
+	v := b.verifier()
+	if v == nil {
+		return nil
+	}
+	if !isCode(code) {
+		return errors.New("esto da acceso: falta tu código de la app autenticadora")
+	}
+	if !v.Verify(code) {
+		msg := "❌ Código inválido."
+		b.badCodeTo(func(s string) { msg = s })
+		return errors.New(msg)
+	}
+	b.resetBadCodes()
+	return nil
+}
+
+// RoleChanged ends the sessions of people with that role: their next message
+// starts one with the new rules.
+func (b *Bridge) RoleChanged(role string) int {
+	b.dmu.Lock()
+	var hit []*dsession
+	for id, s := range b.dsess {
+		if s.person.Role == role {
+			hit = append(hit, s)
+			delete(b.dsess, id)
+		}
+	}
+	b.dmu.Unlock()
+	for _, s := range hit {
+		b.endDelegate(s, "killed")
+	}
+	return len(hit)
+}
+
+// ConnectionChanged ends the sessions that may use conn and, when idle, the
+// owner's, so the next ones are built with the connection as it is now.
+func (b *Bridge) ConnectionChanged(conn string) {
+	b.stopDelegatesUsing(conn)
+	b.mu.Lock()
+	busy := b.busy
+	b.mu.Unlock()
+	if !busy {
+		b.dropProc(false, "ok")
+	}
 }

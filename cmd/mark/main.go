@@ -278,7 +278,7 @@ func run(configPath string, log *slog.Logger) error {
 	defer br.Close()
 	mcpSrv.Serve(br, mail)
 	if err := startWindow(ctx, windowDeps{cfg: cfg, store: st, bridge: br, desk: desk, tr: tr, sp: sp, vault: vault,
-		wa: waState, mcpURL: mcpSrv.URL(), started: time.Now(), log: log, shutdown: shutdown}); err != nil {
+		wa: waState, mcpURL: mcpSrv.URL(), started: time.Now(), log: log, shutdown: shutdown, delegates: delegates}); err != nil {
 		log.Warn("window server not started", "err", err)
 	}
 

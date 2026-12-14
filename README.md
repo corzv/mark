@@ -141,7 +141,7 @@ A native window (WebView2) with five views. Switch with the status line at the b
 - **Thread.** Every task with where it came from (WhatsApp, voice, the bar), the tools it ran and what Mark answered. Approvals and questions show up in place: type your code or pick an option.
 - **To-dos.** What you saved with *anota*, urgent first, plus your ideas.
 - **Connections.** A circuit board of everything Mark can use. Each trace is a real check, redone every 5 minutes, and packets flow along the live ones (faster while Claude works); what is missing comes with its steps and the command to fix it.
-- **Team.** The agenda: add people with their number and role, change roles, suspend or remove them, cut a connection for everyone and see what each role may do. Giving access asks for your authenticator code, as on WhatsApp.
+- **Team.** The agenda: add people with their number and role, change roles, suspend or remove them, cut a connection for everyone, and create the roles and MCP connections themselves (with their token, kept encrypted). What you make there is saved in `~/.mark/team.yaml`, so your `config.yaml` is never rewritten; roles and connections from `config.yaml` show up read-only. Giving access asks for your authenticator code, as on WhatsApp.
 - **System.** Each service with its last hour of activity, Claude's limits, today's turns and cost, memory, and the kill switch.
 
 <p align="center">

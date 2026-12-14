@@ -95,7 +95,7 @@ func (c *Config) RemoveAccount(name string) error {
 	if name == c.Claude.DefaultAccount {
 		return errors.New("es la cuenta por defecto de la config (claude.default_account)")
 	}
-	for _, conn := range c.Connections {
+	for _, conn := range c.ConnectionList() {
 		for _, a := range conn.Accounts {
 			if a == name {
 				return fmt.Errorf("la conexión %q la usa", conn.Name)

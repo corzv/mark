@@ -235,7 +235,7 @@ main{position:relative;min-height:0}
 .toast code{font:12px var(--mono);background:#1b1916;border:1px solid #2a2622;border-radius:4px;padding:0 4px}
 #dlg{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(5,4,3,.72)}
 #dlg.gone{display:none}
-#dlg .card{width:min(520px,calc(100% - 40px));max-height:calc(100vh - 80px);overflow:auto;padding:22px 24px;border-radius:12px;border:1px solid #3a342b;background:#110f0d;box-shadow:0 30px 80px -20px #000}
+#dlg .card{width:min(580px,calc(100% - 40px));max-height:calc(100vh - 80px);overflow-x:hidden;overflow-y:auto;padding:22px 24px;border-radius:12px;border:1px solid #3a342b;background:#110f0d;box-shadow:0 30px 80px -20px #000}
 #dlg .tx{margin-top:10px;font-size:13.5px;line-height:1.55;color:#d9d4ca;white-space:normal}
 #dlg .code{width:100%;height:48px;margin-top:16px;text-align:center;letter-spacing:.5em;font:22px var(--mono)}
 
@@ -257,6 +257,11 @@ main{position:relative;min-height:0}
 .chip{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:5px;border:1px solid #2c2925;font:11.5px var(--mono);color:var(--mut);margin:6px 6px 0 0}
 .crow{display:grid;grid-template-columns:14px minmax(0,1fr) auto auto;gap:12px;align-items:center;min-height:52px;border-bottom:1px solid var(--line)}
 .danger{color:#f4a3a3;border-color:#47231f;background:#160d0c}.danger:hover{background:#1d100f;border-color:#6b2f2b}
+.fl{display:grid;gap:6px;font:12px var(--mono);color:var(--mut)}
+.fl .inp{height:38px;width:100%}
+.fl .sel{width:100%;min-width:0}
+#dlg-form>*{min-width:0}
+.ck{display:inline-flex;align-items:center;gap:8px;font:13px var(--mono);color:var(--txt);cursor:pointer}
 .armed{background:var(--red) !important;border-color:var(--red) !important;color:#1b0707 !important}
 
 /* narrower windows */
@@ -399,8 +404,8 @@ main{position:relative;min-height:0}
         <div class="tgrid">
           <section><div class="cap nhead">Personas<span class="r" id="team-note"></span></div><div id="people"></div>
             <form id="team-form" autocomplete="off"></form></section>
-          <section><div class="cap nhead">Conexiones del equipo<span class="r">cortar la apaga para todos</span></div><div id="team-conns"></div>
-            <div class="cap nhead" style="margin-top:30px">Roles<span class="r">se definen en config.yaml</span></div><div id="roles"></div></section>
+          <section><div class="cap nhead">Conexiones MCP<span class="r"><button class="btn ghost sm" data-team="new-conn">+ Conexión</button></span></div><div id="team-conns"></div>
+            <div class="cap nhead" style="margin-top:30px">Roles<span class="r"><button class="btn ghost sm" data-team="new-role">+ Rol</button></span></div><div id="roles"></div></section>
         </div>
       </div>
     </section>
@@ -1113,7 +1118,8 @@ function renderTeam() {
   }).join("") : `<div class="empty">Nadie todavía. Agrega a alguien abajo; solo podrá usar las conexiones de su rol.</div>`);
   const form = $("team-form");
   if (!t.available || !roles.length) {
-    setHTML(form, `<div style="grid-column:1/-1;font-size:13px;line-height:1.55;color:var(--mut)">Para agregar personas, define al menos un rol en <code class="code">roles:</code> de tu config.yaml (hay un ejemplo en config.example.yaml) y reinicia Mark.</div>`);
+    setHTML(form, `<div style="grid-column:1/-1;display:flex;align-items:center;gap:16px;font-size:13px;line-height:1.55;color:var(--mut)"><span style="flex:1">Para agregar personas hace falta un rol: qué conexiones usa y qué pasa con lecturas, escrituras y acciones críticas.${t.connections.length ? "" : " Antes, agrega la conexión MCP que van a usar."}</span>
+      <button type="button" class="btn pri" data-team="${t.connections.length ? "new-role" : "new-conn"}">${ic("plus", "#1b1407", 14, 2)}${t.connections.length ? "Crear rol" : "Agregar conexión"}</button></div>`);
   } else if (!form.querySelector("input")) {
     form.innerHTML = `<input class="inp" id="tf-name" placeholder="Nombre (sin espacios)" aria-label="Nombre" maxlength="40">
       <input class="inp" id="tf-phone" placeholder="+52 1 55 1234 5678" aria-label="Número de WhatsApp" inputmode="tel">
@@ -1125,21 +1131,78 @@ function renderTeam() {
   if (rs) { const cur = rs.value; const html = roles.map((r) => `<option${r === cur ? " selected" : ""}>${esc(r)}</option>`).join(""); if (rs._h !== html) { rs.innerHTML = html; rs._h = html; } }
 
   setHTML($("team-conns"), t.connections.length ? t.connections.map((c) => `<div class="crow">${led(c.cut ? RED : GRN, !c.cut)}
-      <div style="min-width:0"><div style="font-weight:600">${esc(c.name)}</div><div class="m dim" style="font-size:11.5px;margin-top:2px">${c.cut ? "cortada para todos" : c.roles && c.roles.length ? "roles: " + esc(c.roles.join(", ")) : "solo tú"}</div></div>
-      <button class="btn ghost sm" data-team="catalog" data-name="${esc(c.name)}" title="Qué hace cada herramienta y cómo se clasifica">herramientas</button>
+      <div style="min-width:0"><div style="font-weight:600">${esc(c.name)}<span class="m dim" style="font-size:11px;font-weight:400;margin-left:8px">${c.app ? "" : "config.yaml"}</span></div><div class="m dim" style="font-size:11.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.cut ? "cortada para todos" : (c.roles && c.roles.length ? "roles: " + esc(c.roles.join(", ")) : "solo tú") + " · " + esc(c.target)}</div></div>
+      <div style="display:flex;gap:4px">${c.app ? `<button class="btn ghost sm" data-team="edit-conn" data-name="${esc(c.name)}">editar</button><button class="btn ghost sm${isArmed("del-conn-" + c.name) ? " armed" : ""}" data-team="del-conn" data-name="${esc(c.name)}">${isArmed("del-conn-" + c.name) ? "¿quitar?" : "quitar"}</button>` : ""}<button class="btn ghost sm" data-team="catalog" data-name="${esc(c.name)}" title="Qué hace cada herramienta y cómo se clasifica">herramientas</button></div>
       ${c.cut ? `<button class="btn sm" data-team="uncut" data-name="${esc(c.name)}">Restaurar</button>` : `<button class="btn danger sm" data-team="cut" data-name="${esc(c.name)}">${ic("x", "#f4a3a3", 13)}Cortar</button>`}</div>`).join("")
-    : `<div class="empty">No hay conexiones MCP en la config (connections:).</div>`);
-  setHTML($("roles"), t.roles.length ? t.roles.map((r) => `<div class="role"><div style="display:flex;align-items:baseline;gap:10px"><span style="font-size:15px;font-weight:600">${esc(r.name)}</span><span class="m dim" style="font-size:11.5px;margin-left:auto">${((n) => n + (n === 1 ? " persona" : " personas"))(people.filter((p) => p.role === r.name).length)} · máx. ${r.perHour} cambios/h</span></div>
+    : `<div class="empty">Ninguna todavía. Una conexión es un servidor MCP (tu panel de admin, deploys…); los roles dicen quién la usa.</div>`);
+  setHTML($("roles"), t.roles.length ? t.roles.map((r) => `<div class="role"><div style="display:flex;align-items:baseline;gap:10px"><span style="font-size:15px;font-weight:600">${esc(r.name)}</span>${r.app ? `<button class="btn ghost sm" data-team="edit-role" data-name="${esc(r.name)}">editar</button><button class="btn ghost sm${isArmed("del-role-" + r.name) ? " armed" : ""}" data-team="del-role" data-name="${esc(r.name)}">${isArmed("del-role-" + r.name) ? "¿quitar?" : "quitar"}</button>` : `<span class="m dim" style="font-size:11px">config.yaml</span>`}<span class="m dim" style="font-size:11.5px;margin-left:auto">${((n) => n + (n === 1 ? " persona" : " personas"))(people.filter((p) => p.role === r.name).length)} · máx. ${r.perHour} cambios/h</span></div>
       ${r.description ? `<p style="margin-top:6px;font-size:13px;color:var(--mut)">${esc(r.description)}</p>` : ""}
       <div>${(r.connections || []).map((c) => `<span class="chip">${ic("plug", DIM, 12)}${esc(c)}</span>`).join("")}</div>
       <div class="lv">${[["lecturas", r.read], ["escrituras", r.write], ["críticas", r.critical]].map(([k, v]) => `<span class="dim">${k}</span><span style="color:${LEVEL_COL[v] || TXT}">${esc(LEVEL[v] || v)}</span>`).join("")}${r.overrides ? `<span class="dim">reglas</span><span>${r.overrides} por herramienta</span>` : ""}</div></div>`).join("")
-    : `<div class="howto" style="margin-top:14px"><div class="cap">Ejemplo</div><pre class="code" style="margin:10px 0 0;white-space:pre-wrap">roles:
-  ops:
-    description: Operaciones
-    connections: [admin]
-    read: allow
-    write: notify
-    critical: totp</pre></div>`);
+    : `<div class="empty">Ninguno todavía.${t.connections.length ? "" : " Agrega una conexión primero."}</div>`);
+}
+// ---------- roles and connections made in the window ----------
+// formDlg shows a form in the dialog; save(form) resolves to an error text, or "" when done.
+function formDlg(title, body, save, okText = "Guardar") {
+  const needCode = TEAM && TEAM.totp;
+  setHTML($("dlg-card"), `<div class="px" style="font-size:18px">${esc(title)}</div>
+    <form id="dlg-form" autocomplete="off" style="display:grid;gap:14px;margin-top:18px">${body}
+      ${needCode ? `<label class="fl">Código de tu app autenticadora<input class="inp code" name="code" inputmode="numeric" maxlength="6" placeholder="······" style="height:44px;margin:0"></label>` : ""}
+      <div class="m" id="dlg-err" style="color:${RED};font-size:12.5px;min-height:0"></div>
+      <div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" class="btn" data-dlg="0">Cancelar</button><button class="btn pri">${esc(okText)}</button></div></form>`);
+  $("dlg").classList.remove("gone");
+  const f = $("dlg-form");
+  (f.querySelector("input:not([type=checkbox]),select") || f).focus();
+  dlgDone = null;
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = f.querySelector(".btn.pri"); btn.disabled = true;
+    const err = await save(f);
+    btn.disabled = false;
+    if (err) { $("dlg-err").textContent = err; const c = f.querySelector("[name=code]"); if (c) c.value = ""; return; }
+    closeDlg(true); loadTeam();
+  };
+}
+const fval = (f, n) => (f.querySelector(`[name="${n}"]`) || {}).value || "";
+async function send(path, body) {
+  try { await post(path, body); return ""; } catch (x) { return errText(x); }
+}
+const levelSel = (name, cur) => `<select class="sel" name="${name}" style="height:36px">${["allow", "notify", "owner", "totp", "deny"].map((l) => `<option value="${l}"${l === cur ? " selected" : ""}>${LEVEL[l]}</option>`).join("")}</select>`;
+function roleForm(r) {
+  const conns = TEAM.connections;
+  if (!conns.length) return toast("Primero agrega una conexión: un rol dice qué conexiones puede usar.", true);
+  r = r || { name: "", description: "", connections: [], read: "allow", write: "owner", critical: "totp", perHour: 30 };
+  formDlg(r.name ? "Editar rol " + r.name : "Nuevo rol", `
+    <label class="fl">Nombre<input class="inp" name="name" value="${esc(r.name)}" ${r.name ? "readonly" : ""} placeholder="ops, dev, soporte…" maxlength="32"></label>
+    <label class="fl">Para qué es<input class="inp" name="description" value="${esc(r.description || "")}" placeholder="Altas de usuarios y soporte"></label>
+    <div class="fl">Conexiones que puede usar<div style="display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:4px">${conns.map((c) => `<label class="ck"><input type="checkbox" class="cb" name="conn" value="${esc(c.name)}"${(r.connections || []).includes(c.name) ? " checked" : ""}>${esc(c.name)}</label>`).join("")}</div></div>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
+      <label class="fl">Lecturas${levelSel("read", r.read)}</label><label class="fl">Escrituras${levelSel("write", r.write)}</label><label class="fl">Críticas${levelSel("critical", r.critical)}</label></div>
+    <label class="fl">Máximo de cambios por hora (si lo pasa, se suspende)<input class="inp" name="perHour" type="number" min="1" max="500" value="${r.perHour || 30}"></label>
+    <p class="m dim" style="font-size:11.5px;line-height:1.5">Críticas son borrar, desplegar, pagar, fusionar… Se clasifican por lo que declara cada herramienta y por su nombre. Tus reglas de permisos se aplican encima y nunca bajan.</p>`,
+    (f) => {
+      const sel = [...f.querySelectorAll("[name=conn]:checked")].map((c) => c.value);
+      if (!sel.length) return Promise.resolve("Elige al menos una conexión.");
+      return send("/api/roles", { name: fval(f, "name").trim().toLowerCase(), description: fval(f, "description"), connections: sel,
+        read: fval(f, "read"), write: fval(f, "write"), critical: fval(f, "critical"), perHour: +fval(f, "perHour") || 30, code: fval(f, "code") });
+    });
+}
+function connForm(c) {
+  const edit = !!c;
+  c = c || { name: "", type: "http", target: "" };
+  formDlg(edit ? "Editar conexión " + c.name : "Nueva conexión MCP", `
+    <label class="fl">Nombre<input class="inp" name="name" value="${esc(c.name)}" ${edit ? "readonly" : ""} placeholder="admin, deploys…" maxlength="40"></label>
+    <label class="fl">Tipo<select class="sel" name="type" style="height:36px"><option value="http"${c.type === "http" ? " selected" : ""}>http: un servidor MCP en una URL</option><option value="sse"${c.type === "sse" ? " selected" : ""}>sse: URL con eventos (servidores viejos)</option><option value="stdio"${c.type === "stdio" ? " selected" : ""}>stdio: un comando en esta PC</option></select></label>
+    <label class="fl" data-for="url">URL<input class="inp" name="url" value="${c.type !== "stdio" ? esc(c.target) : ""}" placeholder="https://admin.tuempresa.com/mcp"></label>
+    <label class="fl" data-for="stdio">Comando<input class="inp" name="command" value="${c.type === "stdio" ? esc(c.target) : ""}" placeholder="npx -y @empresa/mcp-admin"></label>
+    <label class="fl">Token ${edit ? "(vacío conserva el actual)" : "(opcional)"}<input class="inp" name="token" type="password" placeholder="se guarda cifrado en esta PC"></label>
+    <label class="fl" data-for="url">Encabezado del token<input class="inp" name="header" placeholder="Authorization (va como Bearer)"></label>
+    <label class="fl" data-for="stdio">Variable de entorno del token<input class="inp" name="envVar" placeholder="ej. ADMIN_TOKEN"></label>
+    <p class="m dim" style="font-size:11.5px;line-height:1.5">Usa un token hecho para Mark, con el alcance mínimo. Esta conexión también la tendrá tu Claude; córtala cuando quieras.</p>`,
+    (f) => send("/api/connections", { name: fval(f, "name").trim(), type: fval(f, "type"), url: fval(f, "url"), command: fval(f, "command"),
+      token: fval(f, "token"), header: fval(f, "header"), envVar: fval(f, "envVar"), code: fval(f, "code") }));
+  const f = $("dlg-form"), sync = () => { const st = fval(f, "type") === "stdio"; f.querySelectorAll("[data-for]").forEach((l) => (l.style.display = (l.dataset.for === "stdio") === st ? "" : "none")); };
+  f.querySelector("[name=type]").onchange = sync; sync();
 }
 async function teamAction(d, el) {
   const name = d.name;
@@ -1150,6 +1213,12 @@ async function teamAction(d, el) {
     case "rm": if (!arm("rm-" + name, renderTeam)) return; return runCmd("/agenda rm " + name);
     case "cut": { if (!(await ask({ title: "Cortar " + name, text: "Se apaga *" + name + "* para todos, tú incluido, y se detienen las sesiones del equipo que la usan.", ok: "Cortar", danger: true }))) return; return runCmd("/cut " + name); }
     case "uncut": { const c = await codeFor("Restaurar " + name); if (c === null) return; return runCmd(("/uncut " + name + " " + c).trim()); }
+    case "new-role": return roleForm();
+    case "edit-role": return roleForm(TEAM.roles.find((r) => r.name === name));
+    case "del-role": { if (!arm("del-role-" + name, renderTeam)) return; const e = await api("/api/roles/" + encodeURIComponent(name), { method: "DELETE" }).then(() => "").catch(errText); toast(e ? "⚠️ " + e : "Quité el rol *" + name + "*.", !!e); return loadTeam(); }
+    case "new-conn": return connForm();
+    case "edit-conn": return connForm(TEAM.connections.find((c) => c.name === name));
+    case "del-conn": { if (!arm("del-conn-" + name, renderTeam)) return; const e = await api("/api/connections/" + encodeURIComponent(name), { method: "DELETE" }).then(() => "").catch(errText); toast(e ? "⚠️ " + e : "Quité la conexión *" + name + "* y su token.", !!e); return loadTeam(); }
     case "catalog": {
       el.disabled = true;
       const out = await runCmd("/catalog " + name, true);

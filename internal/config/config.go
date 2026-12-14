@@ -107,6 +107,11 @@ type Config struct {
 
 	path  string       // the file it was loaded from
 	accMu sync.RWMutex // Claude.Accounts changes from the window while Mark runs
+	// Roles and Connections change from the window too (team.go): read them with
+	// Role, RoleNames and ConnectionList once Mark runs.
+	teamMu   sync.RWMutex
+	appRoles map[string]bool // made in the window (team.yaml)
+	appConns map[string]bool
 }
 
 // HomeDir returns Mark's default home directory (~/.mark).
@@ -138,6 +143,9 @@ func Load(path string) (*Config, error) {
 		return nil, fmt.Errorf("parse config: %w", err)
 	}
 	if err := cfg.normalize(); err != nil {
+		return nil, err
+	}
+	if err := cfg.loadTeam(); err != nil {
 		return nil, err
 	}
 	if err := cfg.validate(); err != nil {
@@ -247,6 +255,18 @@ func (c *Config) validate() error {
 		known[conn.Name] = true
 	}
 	for name, r := range c.Roles {
+		if c.appRoles[name] && r != nil {
+			// A role made in the window never stops Mark from starting: drop it if it broke.
+			bad := r.Prepare(name) != nil
+			for _, conn := range r.Connections {
+				bad = bad || !known[conn]
+			}
+			if bad {
+				delete(c.Roles, name)
+				delete(c.appRoles, name)
+			}
+			continue
+		}
 		if r == nil {
 			errs = append(errs, fmt.Errorf("role %q is empty", name))
 			continue
@@ -285,9 +305,6 @@ func CanonicalPhone(p string) string {
 	}
 	return p
 }
-
-// RoleNames returns role names sorted alphabetically.
-func (c *Config) RoleNames() []string { return sortedKeys(c.Roles) }
 
 // IsPhone reports whether s looks like a phone number with country code.
 func IsPhone(s string) bool {

@@ -43,18 +43,19 @@ func (w *waTracker) get() (string, time.Time) {
 }
 
 type windowDeps struct {
-	cfg      *config.Config
-	store    *store.Store
-	bridge   *bridge.Bridge
-	desk     *desktop.Desktop
-	tr       *voice.Transcriber
-	sp       *voice.Speaker
-	vault    *secret.Vault
-	wa       *waTracker
-	mcpURL   string
-	started  time.Time
-	log      *slog.Logger
-	shutdown func()
+	cfg       *config.Config
+	store     *store.Store
+	bridge    *bridge.Bridge
+	desk      *desktop.Desktop
+	tr        *voice.Transcriber
+	sp        *voice.Speaker
+	vault     *secret.Vault
+	wa        *waTracker
+	mcpURL    string
+	started   time.Time
+	log       *slog.Logger
+	shutdown  func()
+	delegates *delegateHost
 }
 
 // startWindow serves Mark's window and keeps its health checks fresh.
@@ -145,7 +146,8 @@ func startWindow(ctx context.Context, d windowDeps) error {
 	}
 
 	accts := &accountsHost{cfg: cfg, br: d.bridge, terminal: terminal}
-	srv := &ui.Server{Bridge: d.bridge, Store: d.store, System: system, Actions: actions, Accts: accts, Shutdown: d.shutdown, Log: d.log}
+	team := &teamHost{cfg: cfg, br: d.bridge, st: d.store, vault: d.vault, delegates: d.delegates, log: d.log}
+	srv := &ui.Server{Bridge: d.bridge, Store: d.store, System: system, Actions: actions, Accts: accts, Team: team, Shutdown: d.shutdown, Log: d.log}
 	return srv.Start(ctx, cfg.DataDir)
 }
 
@@ -253,7 +255,7 @@ func probes(cfg *config.Config, vault *secret.Vault) []health.Probe {
 			}, Action: &health.Action{ID: "claude-connectors", Label: "Abrir claude.ai"},
 			Steps: []string{"Se autoriza en claude.ai, Configuración, Conectores", "Mark no puede comprobarlo desde aquí"}})
 	}
-	for _, c := range cfg.Connections {
+	for _, c := range cfg.ConnectionList() {
 		method := "MCP " + c.Type
 		if method == "MCP " {
 			method = "MCP"

@@ -141,7 +141,7 @@ Una ventana nativa (WebView2) con cinco vistas. Cambias entre ellas con la líne
 - **Hilo.** Cada tarea con su origen (WhatsApp, voz, la barra), las herramientas que usó y lo que Mark respondió. Las aprobaciones y preguntas aparecen ahí mismo: escribes tu código o eliges una opción.
 - **Pendientes.** Lo que guardaste con *anota*, lo urgente primero, y tus ideas.
 - **Conexiones.** Una placa de circuito con todo lo que Mark puede usar. Cada pista es una revisión real que se repite cada 5 minutos, y por las vivas corren paquetes (más rápido mientras Claude trabaja); lo que falta trae sus pasos y el comando para resolverlo.
-- **Equipo.** La agenda: agregas personas con su número y rol, cambias roles, las suspendes o quitas, cortas una conexión para todos y ves qué permite cada rol. Dar acceso pide tu código del autenticador, igual que en WhatsApp.
+- **Equipo.** La agenda: agregas personas con su número y rol, cambias roles, las suspendes o quitas, cortas una conexión para todos y creas los roles y las conexiones MCP (con su token, guardado cifrado). Lo que haces ahí se guarda en `~/.mark/team.yaml`, así tu `config.yaml` nunca se reescribe; los roles y conexiones de `config.yaml` aparecen de solo lectura. Dar acceso pide tu código del autenticador, igual que en WhatsApp.
 - **Sistema.** Cada servicio con su última hora de actividad, los límites de Claude, los turnos y el costo de hoy, la memoria y el botón para detener todo.
 
 <p align="center">

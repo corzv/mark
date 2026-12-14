@@ -23,8 +23,8 @@ import (
 // liveConnections are the configured connections the owner hasn't cut (/cut).
 func liveConnections(cfg *config.Config, st *store.Store) []connections.Connection {
 	cut, _ := st.KeysWithPrefix(bridge.CutPrefix)
-	out := make([]connections.Connection, 0, len(cfg.Connections))
-	for _, c := range cfg.Connections {
+	out := make([]connections.Connection, 0, len(cfg.ConnectionList()))
+	for _, c := range cfg.ConnectionList() {
 		if !slices.Contains(cut, c.Name) {
 			out = append(out, c)
 		}
@@ -92,7 +92,7 @@ type delegateHost struct {
 // a role lists them on purpose.
 func (d *delegateHost) only(names []string) []connections.Connection {
 	var out []connections.Connection
-	for _, c := range d.cfg.Connections {
+	for _, c := range d.cfg.ConnectionList() {
 		if slices.Contains(names, c.Name) {
 			c.Accounts = nil
 			out = append(out, c)
@@ -138,7 +138,7 @@ func (d *delegateHost) refreshRoleConnections(ctx context.Context, st *store.Sto
 	cut, _ := st.KeysWithPrefix(bridge.CutPrefix)
 	seen := map[string]bool{}
 	for _, name := range d.cfg.RoleNames() {
-		for _, conn := range d.cfg.Roles[name].Connections {
+		for _, conn := range d.cfg.Role(name).Connections {
 			if seen[conn] || slices.Contains(cut, conn) {
 				continue
 			}
