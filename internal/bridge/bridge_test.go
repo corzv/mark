@@ -704,7 +704,7 @@ func TestTypingWhileTranscribing(t *testing.T) {
 	h.msg.mu.Lock()
 	typing := append([]bool(nil), h.msg.typing...)
 	h.msg.mu.Unlock()
-	for end := time.Now().Add(time.Second); time.Now().Before(end) && (len(typing) < 2); time.Sleep(10 * time.Millisecond) {
+	for end := time.Now().Add(2 * time.Second); time.Now().Before(end) && (len(typing) < 2 || typing[len(typing)-1]); time.Sleep(10 * time.Millisecond) {
 		h.msg.mu.Lock()
 		typing = append([]bool(nil), h.msg.typing...)
 		h.msg.mu.Unlock()

@@ -33,6 +33,8 @@ type Action struct {
 
 // Service is one part of Mark.
 type Service struct {
+	// Key is stable and picks the window's icon; Name is what the owner reads.
+	Key     string  `json:"key"`
 	Name    string  `json:"name"`
 	State   string  `json:"state"`
 	Detail  string  `json:"detail"`
@@ -44,6 +46,10 @@ type Service struct {
 
 // Connection is an outside account Mark works with.
 type Connection struct {
+	// Key is stable and picks the window's brand icon.
+	Key string `json:"key"`
+	// Group places it on the window's board: channel, dev or work.
+	Group   string  `json:"group"`
 	Name    string  `json:"name"`
 	Icon    string  `json:"icon"`
 	Account string  `json:"account"`
@@ -52,13 +58,27 @@ type Connection struct {
 	Text    string  `json:"text"`
 	Action  *Action `json:"action,omitempty"`
 	Checked string  `json:"checked,omitempty"`
+	// Steps and Command tell the owner how to fix it; only set when it needs action.
+	Steps   []string `json:"steps,omitempty"`
+	Command string   `json:"command,omitempty"`
 }
 
 // Probe checks one outside account. It may run a program; it runs in the background.
 type Probe struct {
-	Name, Icon, Method string
-	Check              func(ctx context.Context) (state, account, text string)
-	Action             *Action
+	Key, Group, Name, Icon, Method string
+	Check                          func(ctx context.Context) (state, account, text string)
+	Action                         *Action
+	// Steps and Command are shown while the check is not OK.
+	Steps   []string
+	Command string
+}
+
+func (p Probe) connection(state, account, text string) Connection {
+	c := Connection{Key: p.Key, Group: p.Group, Name: p.Name, Icon: p.Icon, Method: p.Method, State: state, Account: account, Text: text}
+	if state != OK {
+		c.Action, c.Steps, c.Command = p.Action, p.Steps, p.Command
+	}
+	return c
 }
 
 // Checker caches probe results.
@@ -75,7 +95,7 @@ type Checker struct {
 func NewChecker(probes []Probe, every time.Duration) *Checker {
 	c := &Checker{probes: probes, every: every, results: map[string]Connection{}, kick: make(chan struct{}, 1)}
 	for _, p := range probes {
-		c.results[p.Name] = Connection{Name: p.Name, Icon: p.Icon, Method: p.Method, State: Off, Text: "revisando", Action: p.Action}
+		c.results[p.Name] = p.connection(Off, "", "revisando")
 	}
 	return c
 }
@@ -112,11 +132,8 @@ func (c *Checker) refresh(ctx context.Context) {
 			pctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 			defer cancel()
 			state, account, text := p.Check(pctx)
-			conn := Connection{Name: p.Name, Icon: p.Icon, Method: p.Method, State: state, Account: account, Text: text,
-				Checked: time.Now().Format("15:04")}
-			if state != OK {
-				conn.Action = p.Action
-			}
+			conn := p.connection(state, account, text)
+			conn.Checked = time.Now().Format("15:04")
 			c.mu.Lock()
 			c.results[p.Name] = conn
 			c.mu.Unlock()

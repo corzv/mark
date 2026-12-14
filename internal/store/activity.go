@@ -161,9 +161,38 @@ func (s *Store) perMinute(q string, n int) ([]int, error) {
 		if err := rows.Scan(&ts); err != nil {
 			return nil, err
 		}
-		if i := int((ts - from) / 60); i >= 0 && i < n {
+		i := int((ts - from) / 60)
+		if i == n { // logged this very second
+			i = n - 1
+		}
+		if i >= 0 && i < n {
 			out[i]++
 		}
 	}
 	return out, rows.Err()
+}
+
+// TurnsPerHour counts the runs started in each hour of the day that begins at day
+// (local midnight).
+func (s *Store) TurnsPerHour(day time.Time) ([]int, error) {
+	rows, err := s.db.Query(`SELECT started_at FROM runs WHERE started_at >= ? AND started_at < ?`,
+		day.Unix(), day.AddDate(0, 0, 1).Unix())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]int, 24)
+	for rows.Next() {
+		var ts int64
+		if err := rows.Scan(&ts); err != nil {
+			return nil, err
+		}
+		out[time.Unix(ts, 0).In(day.Location()).Hour()]++
+	}
+	return out, rows.Err()
+}
+
+// MCPToolCounts returns how many of Mark's own MCP tools ran per minute over the last n minutes.
+func (s *Store) MCPToolCounts(n int) ([]int, error) {
+	return s.perMinute(`SELECT ts FROM tool_events WHERE ts >= ? AND tool LIKE 'mcp\_\_mark\_\_%' ESCAPE '\'`, n)
 }

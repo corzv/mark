@@ -251,6 +251,9 @@ func (b *Bridge) resetBadCodes() {
 	b.mu.Unlock()
 }
 
+// Kill is the window's stop-everything button: the same kill switch as /kill.
+func (b *Bridge) Kill(reason string) { b.kill(reason) }
+
 // kill is the kill switch: stop everything, reject pending items, stay paused.
 func (b *Bridge) kill(reason string) {
 	b.mu.Lock()

@@ -6,7 +6,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
-	_ "embed"
+	"embed"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -26,6 +26,12 @@ import (
 //go:embed index.html
 var indexHTML []byte
 
+// fonts are the window's typefaces (SIL OFL, licenses next to them); the page's
+// CSP allows no outside origin, so they are served from here.
+//
+//go:embed fonts/*.woff2
+var fonts embed.FS
+
 // Bridge is what the window can ask of Mark.
 type Bridge interface {
 	Snapshot() bridge.Snapshot
@@ -33,6 +39,7 @@ type Bridge interface {
 	HandleBar(text string)
 	StopTask() bool
 	AddNote(raw string) (store.Note, error)
+	Kill(reason string)
 }
 
 // Server is the window's backend.
@@ -93,6 +100,8 @@ func (s *Server) Start(ctx context.Context, dataDir string) error {
 	mux.HandleFunc("POST /api/reply", s.reply)
 	mux.HandleFunc("POST /api/stop", s.stop)
 	mux.HandleFunc("POST /api/action/{id}", s.action)
+	mux.HandleFunc("POST /api/kill", s.kill)
+	mux.HandleFunc("GET /fonts/{file}", s.font)
 	s.srv = &http.Server{Handler: s.guard(mux), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		if err := s.srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -148,7 +157,7 @@ func (s *Server) guard(next http.Handler) http.Handler {
 
 func (s *Server) index(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:")
+	w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'")
 	_, _ = w.Write(indexHTML)
 }
 
@@ -166,13 +175,40 @@ func startOfDay(t time.Time) time.Time {
 	return time.Date(y, m, d, 0, 0, 0, 0, t.Location())
 }
 
+// today is the day's activity for the window.
+type today struct {
+	store.DayStats
+	Hours []int `json:"hours"` // runs started in each hour, 0..23
+}
+
 func (s *Server) state(w http.ResponseWriter, _ *http.Request) {
-	today, err := s.Store.StatsSince(startOfDay(time.Now()))
+	day := startOfDay(time.Now())
+	stats, err := s.Store.StatsSince(day)
+	t := today{DayStats: stats}
+	if err == nil {
+		t.Hours, err = s.Store.TurnsPerHour(day)
+	}
 	var system any
 	if s.System != nil {
 		system = s.System()
 	}
-	writeJSON(w, map[string]any{"now": time.Now(), "bridge": s.Bridge.Snapshot(), "system": system, "today": today}, err)
+	writeJSON(w, map[string]any{"now": time.Now(), "bridge": s.Bridge.Snapshot(), "system": system, "today": t}, err)
+}
+
+func (s *Server) font(w http.ResponseWriter, r *http.Request) {
+	b, err := fonts.ReadFile("fonts/" + r.PathValue("file"))
+	if err != nil || !strings.HasSuffix(r.PathValue("file"), ".woff2") {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "font/woff2")
+	_, _ = w.Write(b)
+}
+
+// kill is the window's stop-everything switch; resuming needs /start from WhatsApp.
+func (s *Server) kill(w http.ResponseWriter, _ *http.Request) {
+	s.Bridge.Kill("botón de la ventana")
+	writeJSON(w, map[string]bool{"ok": true}, nil)
 }
 
 func (s *Server) thread(w http.ResponseWriter, r *http.Request) {

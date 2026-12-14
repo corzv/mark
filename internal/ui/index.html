@@ -4,60 +4,217 @@
 <meta charset="utf-8">
 <title>Mark</title>
 <style>
-:root{--mono:"Geist Mono","Cascadia Mono","Cascadia Code",Consolas,monospace;--sans:"Geist","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+@font-face{font-family:"Geist";src:url(/fonts/geist.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Geist Mono";src:url(/fonts/geist-mono.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Silkscreen";src:url(/fonts/silkscreen.woff2) format("woff2");font-weight:400;font-display:swap}
+:root{--bg:#0b0a09;--bar:#0d0c0a;--side:#0c0b0a;--line:#1f1d1a;--txt:#eeebe5;--mut:#a6a197;--dim:#8a857c;--off:#5d5951;--amb:#e8b86a;--grn:#7fd49b;--red:#f08080;--blu:#8fb5ff;
+  --mono:"Geist Mono","Cascadia Mono",Consolas,monospace;--sans:"Geist","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;--px:"Silkscreen","Geist Mono",monospace}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:#0a0a0b;color:#ededef;font:14px/1.45 var(--sans);overflow:hidden}
-a{color:#e8b86a;text-decoration:none;cursor:pointer}a:hover{color:#f5d199}
-button{font:inherit}
-pre{margin:0;font-family:inherit}
-::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#232328;border-radius:5px;border:2px solid #0b0b0c}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:14px/1.45 var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none;cursor:pointer}
+button,input{font:inherit;color:inherit}
+p{margin:0}
+h1{margin:0;font:400 30px/1 var(--px);letter-spacing:.01em}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#24211d;border-radius:5px;border:2px solid var(--bg)}::-webkit-scrollbar-track{background:transparent}
 .i{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.card{background:#0e0e10;border:1px solid #232327;border-radius:12px}
-.blk{display:grid;grid-template-columns:88px minmax(0,1fr);column-gap:20px;padding:20px 28px;border-bottom:1px solid #18181b}
-.blk .when{display:flex;flex-direction:column;gap:6px;font:12px var(--mono);color:#6b6b74;padding-top:2px}
-.chip{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:6px;font:500 11.5px var(--mono);background:#141416;border:1px solid #232327;color:#b4b4bc;white-space:nowrap}
-.ok{background:rgba(111,207,151,.08);border-color:rgba(111,207,151,.22);color:#8fdcae}
-.warn{background:rgba(232,184,106,.08);border-color:rgba(232,184,106,.26);color:#efc684}
-.bad{background:rgba(240,113,120,.08);border-color:rgba(240,113,120,.26);color:#f49aa0}
-.info{background:rgba(130,170,255,.08);border-color:rgba(130,170,255,.24);color:#a9c1ff}
-.k{display:inline-flex;align-items:center;height:18px;padding:0 5px;border-radius:4px;font:500 10.5px var(--mono);color:#c4c4cc;border:1px solid #2a2a2f}
-.cap{font:500 10.5px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:#6b6b74}
-.sep{width:1px;height:12px;background:#2a2a2f;flex:none}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:32px;padding:0 12px;border-radius:8px;font:500 13px var(--sans);cursor:pointer;background:#161618;border:1px solid #2a2a2f;color:#e4e4e7}
-.btn:hover{background:#1c1c20}.btn:disabled{opacity:.5;cursor:default}
-.pri{background:#e8b86a;border-color:#e8b86a;color:#1a1408}.pri:hover{background:#efc684}
-.cb{appearance:none;width:16px;height:16px;margin:0;border:1.5px solid #3a3a40;border-radius:5px;flex:none;cursor:pointer;background:transparent}
-.cb:checked{background:#6fcf97;border-color:#6fcf97}
-.cb:checked::after{content:'';display:block;width:4px;height:8px;margin:1px 0 0 4.5px;border:solid #0b0b0c;border-width:0 2px 2px 0;transform:rotate(45deg)}
-.mono{font-family:var(--mono)}.dim{color:#8b8b94}.dimmer{color:#6b6b74}
-input.plain{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#ededef;font:14px var(--mono)}
-#app{height:100%;display:flex;flex-direction:column}
-.title{height:52px;flex:none;display:flex;align-items:center;gap:22px;padding:0 22px;border-bottom:1px solid #18181b;background:#0a0a0b}
-.tab{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:7px;color:#8b8b94;cursor:pointer;border:0;background:none}
-.tab.on{background:#161618;color:#f4f4f5}
-.view{flex:1;min-height:0;display:none}.view.on{display:flex}
-.scroll{overflow-y:auto}.scroll>*{flex-shrink:0}
-.side{width:210px;flex:none;border-right:1px solid #18181b;padding:18px 12px;display:flex;flex-direction:column;gap:2px;font-size:13px}
-.aside{width:280px;flex:none;border-left:1px solid #18181b;padding:20px;display:flex;flex-direction:column;gap:24px;font:12px var(--mono)}
-.proj{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;color:#8b8b94}
-.proj.on{background:#161618;color:#f4f4f5}
-.well{font:12px var(--mono)}
-.tool{display:grid;grid-template-columns:18px 104px minmax(0,1fr) 16px;align-items:center;column-gap:10px;height:24px}
-.tool .cmd{color:#8b8b94;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bar6{height:4px;border-radius:2px;background:#1c1c20;overflow:hidden}.bar6>div{height:4px;border-radius:2px}
-.otp{display:flex;gap:6px}.otp input{width:32px;height:40px;border-radius:7px;background:#0d0c0a;border:1px solid rgba(232,184,106,.3);color:#ededef;text-align:center;font:17px var(--mono);outline:0}
-.otp input:focus{border-color:#e8b86a;box-shadow:0 0 0 3px rgba(232,184,106,.14)}
-.row{display:grid;column-gap:14px;align-items:center;padding:0 12px;border-top:1px solid #18181b}
-.row.hl{border-top:0;border-radius:8px;margin:2px 0}
-.note{display:grid;grid-template-columns:22px minmax(0,1fr) auto 70px;align-items:center;column-gap:12px;padding:12px;border-bottom:1px solid #17171a;cursor:pointer}
-.note.sel{background:#141416;border-radius:8px;border-bottom-color:transparent}
-.md code{font:12.5px var(--mono);background:#18181b;border:1px solid #26262b;border-radius:5px;padding:1px 5px}
-.spin{animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
-.caret{display:inline-block;width:7px;height:15px;background:#ededef;vertical-align:-2px;margin-left:2px;animation:bl 1s steps(1) infinite}@keyframes bl{50%{opacity:0}}
-#splash{position:fixed;inset:52px 0 0 0;background:#0b0b0c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;transition:opacity .35s;z-index:5;font:13px var(--mono)}
+.m{font-family:var(--mono)}
+.px{font-family:var(--px);font-weight:400;line-height:1;letter-spacing:.01em}
+.cap{font:500 10.5px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--dim);display:flex;align-items:center;gap:8px}
+.cap .r{margin-left:auto;letter-spacing:.04em;text-transform:none}
+.mut{color:var(--mut)}.dim{color:var(--dim)}
+.led{display:inline-block;width:7px;height:7px;flex:none}
+.k{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:4px;font:500 10.5px var(--mono);color:#bdb8ae;border:1px solid #2c2925;border-bottom-width:2px;background:#121110;flex:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:32px;padding:0 13px;border-radius:7px;font:500 13px var(--sans);cursor:pointer;color:var(--txt);background:#141311;border:1px solid #2c2925;white-space:nowrap;flex:none}
+.btn:hover{border-color:#3d3832;background:#181614}
+.btn:disabled{opacity:.5;cursor:default}
+.pri{background:var(--amb);border-color:#f0c886;color:#1b1407}.pri:hover{background:#f0c27c;border-color:#f6d39c}
+.ghost{background:transparent;border-color:transparent;color:var(--mut)}.ghost:hover{background:#151311;border-color:#2c2925;color:var(--txt)}
+.no{color:#f4a3a3;border-color:#47231f;background:#160d0c}.no:hover{background:#1d100f;border-color:#6b2f2b}
+.code{font:500 12.5px var(--mono);color:#e6e0d4}
+.inp{height:34px;border-radius:7px;border:1px solid #2c2925;background:#0e0d0c;color:var(--txt);font:13px var(--mono);padding:0 11px;outline:none}
+input::placeholder{color:var(--dim)}
+.cb{appearance:none;width:17px;height:17px;margin:0;border:1.5px solid #4a463f;border-radius:4px;flex:none;cursor:pointer;background:transparent}
+.cb:hover{border-color:#6a645a}
+.cb:checked{background:var(--grn);border-color:var(--grn)}
+.cb:checked::after{content:"";display:block;width:4px;height:8px;margin:1px 0 0 4.5px;border:solid var(--bg);border-width:0 2px 2px 0;transform:rotate(45deg)}
+@keyframes spin{to{transform:rotate(360deg)}}.spin{animation:spin 1s linear infinite}
+@keyframes blink{50%{opacity:0}}.cur{display:inline-block;width:8px;height:16px;background:var(--amb);vertical-align:-3px;margin-left:3px;animation:blink 1s steps(1) infinite}
+.empty{color:var(--dim);font:12.5px var(--mono);padding:28px 0}
+
+/* frame */
+#app{height:100%;display:grid;grid-template-rows:46px minmax(0,1fr) 40px}
+#top{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;gap:18px;padding:0 20px;border-bottom:1px solid var(--line);background:var(--bar)}
+#crumb{display:flex;align-items:center;gap:6px;font:12.5px var(--mono);color:var(--mut);white-space:nowrap}
+#cmd{justify-self:center;width:100%;max-width:470px;height:30px;display:flex;align-items:center;gap:10px;padding:0 8px 0 12px;border-radius:8px;border:1px solid #262320;background:#11100e}
+#cmd:focus-within{border-color:#4a4236;box-shadow:0 0 0 3px rgba(232,184,106,.08)}
+#cmd input{flex:1;min-width:0;height:28px;border:0;background:transparent;outline:none;font:13px var(--sans)}
+#top-right{display:flex;align-items:center;gap:18px;font:500 12px var(--mono);color:var(--mut);white-space:nowrap}
+#top-right span{display:inline-flex;align-items:center;gap:8px}
+main{position:relative;min-height:0}
+.view{position:absolute;inset:0;display:none}.view.on{display:flex}
+.scroll{overflow-y:auto}
+#status{display:flex;align-items:center;gap:4px;border-top:1px solid var(--line);background:var(--bar);font:500 12px var(--mono);white-space:nowrap;overflow:hidden}
+#status .home{height:40px;width:52px;display:inline-flex;align-items:center;justify-content:center;background:var(--txt);clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%);margin-right:6px;flex:none}
+.seg{display:inline-flex;align-items:center;gap:8px;height:28px;padding:0 18px 0 16px;font:500 12.5px var(--mono);color:var(--mut);clip-path:polygon(9px 0,100% 0,calc(100% - 9px) 100%,0 100%);margin-right:-4px}
+.seg:hover{color:var(--txt);background:#171512}
+.seg.on{background:var(--amb);color:#1b1407}
+.seg .n{color:var(--dim)}.seg.on .n{color:#1b1407;opacity:.7}
+.seg .b{display:inline-flex;align-items:center;gap:5px}
+#keys{margin-left:14px;display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--dim)}
+#meters{margin-left:auto;display:flex;align-items:center;gap:22px}
+#meters>span{display:inline-flex;align-items:center;gap:8px}
+#clock{height:40px;display:inline-flex;align-items:center;gap:8px;padding:0 18px 0 22px;background:#1b1916;clip-path:polygon(10px 0,100% 0,100% 100%,0 100%)}
+
+/* hilo */
+#v-hilo .col{flex:1;min-width:0;display:flex;flex-direction:column}
+#thread{flex:1;min-height:0;overflow-y:auto}
+.day{height:40px;display:flex;align-items:center;gap:10px;padding:0 36px 0 32px;font:11.5px var(--mono);color:var(--dim);border-bottom:1px solid var(--line)}
+.blk{display:grid;grid-template-columns:120px minmax(0,1fr);padding:20px 36px 20px 32px;border-bottom:1px solid var(--line)}
+.blk.run{background:radial-gradient(520px 200px at 150px 20px,rgba(232,184,106,.06),rgba(232,184,106,0) 70%)}
+.gut{padding-top:2px;font:12.5px var(--mono);color:var(--mut)}
+.gut .src{display:flex;align-items:center;gap:7px;margin-top:10px;font-size:11.5px;color:var(--dim)}
+.head{display:flex;align-items:flex-start;gap:24px}
+.prompt{flex:1;min-width:0;font-size:16px;font-weight:500;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+.st{display:flex;align-items:center;gap:14px;font:12px var(--mono);white-space:nowrap;flex:none}
+.st .s{display:inline-flex;align-items:center;gap:8px}
+.meta{display:flex;align-items:center;gap:8px;margin-top:8px;font:11.5px var(--mono);color:var(--dim)}
+.trace{margin-top:12px;padding:4px 0 4px 14px;border-left:1px solid #2a2723}
+.tool{display:grid;grid-template-columns:22px 120px minmax(0,1fr) auto;align-items:center;min-height:27px}
+.tool .tn{font:12px var(--mono);color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:10px}
+.tool .tc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tool .tt{font:11.5px var(--mono);color:var(--amb);padding-left:12px}
+.reply{display:grid;grid-template-columns:22px minmax(0,1fr);margin-top:12px;align-items:start}
+.reply .t{font-size:14.5px;line-height:1.55;overflow-wrap:anywhere}
+.reply code,.md code{font:12.5px var(--mono);background:#161412;border:1px solid #24211d;border-radius:4px;padding:0 4px}
+.reply .via{margin-top:4px;font:11.5px var(--mono);color:var(--dim);display:flex;align-items:center;gap:6px}
+.err{margin-top:10px;color:var(--red);font-size:13px}
+.pend{position:relative;display:grid;grid-template-columns:120px minmax(0,1fr);padding:22px 36px 22px 32px;border-top:1px solid #3a1f1c;border-bottom:1px solid #3a1f1c;margin-top:-1px;background:radial-gradient(520px 220px at 150px 20px,rgba(240,128,128,.10),rgba(240,128,128,0) 70%),#100b0a}
+.pend.conf{border-color:#3d3020;background:radial-gradient(520px 220px at 150px 20px,rgba(232,184,106,.08),rgba(232,184,106,0) 70%),#0f0d0a}
+.pend.q{border-color:#1f2a3d;background:radial-gradient(520px 220px at 150px 20px,rgba(143,181,255,.08),rgba(143,181,255,0) 70%),#0b0c0f}
+.ptag{display:inline-flex;align-items:center;gap:9px;font:11.5px var(--mono);letter-spacing:.14em;text-transform:uppercase}
+.pcmd{display:flex;align-items:flex-start;gap:12px;margin-top:16px}
+.pcmd pre{margin:0;font:500 17px/1.4 var(--mono);color:#fff;white-space:pre-wrap;word-break:break-all;max-height:7em;overflow:auto}
+.otp{display:flex;gap:6px}
+.otp input{width:40px;height:46px;border-radius:7px;border:1px solid #3a2a27;background:#0c0908;font:20px var(--mono);text-align:center;outline:none}
+.otp input:focus{border-color:var(--amb);box-shadow:0 0 0 3px rgba(232,184,106,.18)}
+.composer{padding:14px 36px 16px 32px;flex:none}
+#composer{height:54px;display:flex;align-items:center;gap:12px;padding:0 8px 0 16px;border-radius:10px;border:1px solid #2f2b26;background:#100f0d;box-shadow:0 -12px 30px -12px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.03)}
+#composer:focus-within{border-color:#4a4236}
+#composer input{flex:1;min-width:0;height:40px;border:0;background:transparent;outline:none;font:13.5px var(--mono)}
+#hilo-aside{width:340px;flex:none;border-left:1px solid var(--line);padding:26px 28px;overflow-y:auto;background:var(--side)}
+.hr{height:1px;background:var(--line);margin:24px 0 18px}
+.proj{display:flex;align-items:center;gap:10px;height:28px;padding:0 10px;margin:0 -10px;border-radius:6px;font:12.5px var(--mono);color:var(--mut)}
+.proj.on{background:#171512;color:var(--txt)}
+.live{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px;font:11px var(--mono);color:var(--dim)}
+.live>div{display:flex;flex-direction:column;gap:8px}
+.live b{font-weight:500;color:var(--txt)}
+
+/* pages */
+.page{width:100%;padding:30px 40px 40px}
+.phead{display:flex;align-items:flex-end;gap:24px;margin-bottom:22px;flex-wrap:wrap}
+.phead .sub{margin-top:12px;font:12.5px var(--mono);color:var(--mut)}
+.counts{margin-left:auto;display:flex;align-items:baseline;gap:26px;font:12px var(--mono);color:var(--dim)}
+.counts>span{display:flex;align-items:baseline;gap:8px}
+.counts .px{font-size:22px}
+
+/* pendientes */
+#note-form{display:flex;align-items:center;gap:12px;height:56px;padding:0 8px 0 18px;border-radius:10px;border:1px solid #34302a;background:#100f0d;box-shadow:0 0 0 4px rgba(232,184,106,.05)}
+#note-form:focus-within{border-color:#5a4e3c}
+#note-form input{flex:1;min-width:0;height:40px;border:0;background:transparent;outline:none;font:14px var(--mono)}
+.ngrid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:56px;margin-top:30px}
+.nhead{padding-bottom:6px;border-bottom:1px solid var(--line)}
+.note{display:flex;align-items:center;gap:16px;padding:0 4px;min-height:56px;border-bottom:1px solid var(--line)}
+.note .tx{flex:1;min-width:0;font-size:15px;cursor:pointer;padding:16px 0;overflow-wrap:anywhere}
+.note .tx:hover{color:#fff}
+.note.done .tx{color:var(--dim);text-decoration:line-through;text-decoration-color:var(--off)}
+.nmeta{display:flex;align-items:center;gap:14px;font:11.5px var(--mono);color:var(--dim);white-space:nowrap}
+.nmeta span{display:inline-flex;align-items:center;gap:7px}
+.nopen{padding:20px 4px 22px;border-bottom:1px solid var(--line)}
+.nopen .tx{font-size:18px;font-weight:500;letter-spacing:-.01em}
+.quote{margin:16px 0 0 33px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:start;padding:14px 16px;border-radius:10px;background:#100f0d;border:1px solid #23201c}
+.quote p{font-size:14px;line-height:1.5;color:#d9d4ca}
+.nact{margin:14px 0 0 33px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.idea{display:grid;grid-template-columns:26px minmax(0,1fr);gap:12px;padding:18px 0;border-bottom:1px solid var(--line)}
+.howto{margin-top:26px;padding:18px 20px;border-radius:10px;border:1px dashed #2f2b26}
+.howto .l{font:12.5px var(--mono);display:flex;align-items:center;gap:8px;margin-top:10px}
+
+/* conexiones */
+#v-conexiones{flex-direction:column}
+#conn-body{flex:1;min-height:0;display:flex;border-top:1px solid var(--line)}
+#board-wrap{flex:1;min-width:0;overflow-y:auto;padding:22px 28px 22px 26px;background-image:radial-gradient(#1e1c18 1px,transparent 1.2px);background-size:16px 16px;background-position:8px 8px}
+#board{position:relative;transform-origin:0 0}
+.node{position:absolute;display:flex;align-items:center;gap:13px;padding:0 14px;border-radius:6px;border:1px solid #34302a;background:#12110f;text-align:left;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 10px 24px -12px rgba(0,0,0,.8)}
+.node:hover{border-color:#4d463c}
+.node.warn{border-style:dashed;border-color:#4a3d29;background:#0d0c0b;box-shadow:none}
+.node.bad,.node.off{border-style:dashed;border-color:#4d2b28;background:#0d0c0b;box-shadow:none}
+.node.off{border-color:#35322d}
+.node .nm{font-size:14.5px;font-weight:600}
+.node .ac{margin-top:3px;font:11.5px var(--mono);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nlab{position:absolute;font:11px var(--mono)}
+.silk{position:absolute;font:10.5px var(--mono);letter-spacing:.16em;color:var(--dim)}
+.cpu{position:absolute;border-radius:8px;background:linear-gradient(#171512,#11100e);border:1px solid #4a4236;box-shadow:0 0 0 1px #000,0 0 70px -10px rgba(232,184,106,.28),inset 0 1px 0 rgba(255,255,255,.06);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+.legend{display:flex;align-items:center;gap:26px;font:11.5px var(--mono);color:var(--mut);margin-top:10px;flex-wrap:wrap}
+.legend span{display:inline-flex;align-items:center;gap:10px}
+#conn-side{width:440px;flex:none;border-left:1px solid var(--line);padding:22px 32px 30px;overflow-y:auto;background:var(--side)}
+.act{padding:20px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:34px minmax(0,1fr);gap:0 14px;scroll-margin-top:10px}
+.act.flash{animation:flash 1.2s ease-out}
+@keyframes flash{0%{background:rgba(232,184,106,.12)}100%{background:transparent}}
+.act .tile{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;border:1px solid #2c2925}
+.steps{margin:12px 0 0;padding:0;list-style:none;font:12px var(--mono);display:grid;gap:6px}
+.steps li{display:flex;gap:10px;align-items:baseline}
+.steps .px{font-size:14px;color:var(--amb)}
+.copy{display:flex;align-items:center;gap:10px;height:36px;padding:0 6px 0 12px;border-radius:7px;background:#0e0d0c;border:1px solid #2a2622;margin-top:10px}
+
+/* sistema */
+#v-sistema{flex-direction:column}
+.band{display:grid;grid-template-columns:1fr 1fr 1fr 1.25fr;border-top:1px solid var(--line)}
+.sig{padding:22px 30px 24px;border-right:1px solid var(--line);min-width:0}
+.sig:first-child{padding-left:40px}.sig:last-child{border-right:0;padding-right:40px}
+.sig .v{display:flex;align-items:baseline;gap:8px;margin-top:16px}
+.sig .v .px{font-size:38px}
+.svc{display:grid;grid-template-columns:130px 210px minmax(0,1fr) 430px 150px;align-items:center;padding:0 40px;border-bottom:1px solid var(--line)}
+.svc.head{height:38px;border-top:1px solid var(--line)}
+.svc .nm{display:inline-flex;align-items:center;gap:13px;height:58px;font-size:14.5px;font-weight:600}
+.svc .dt{font:12.5px var(--mono);color:var(--mut);padding-right:16px;overflow-wrap:anywhere}
+.svc .me{text-align:right;font:14px var(--mono)}
+.svc .me small{display:block;margin-top:2px;font-size:11px;color:var(--dim)}
+.svc.warn{background:radial-gradient(420px 120px at 80px 50%,rgba(232,184,106,.08),rgba(232,184,106,0) 70%),#100e0b}
+.svc.bad{background:radial-gradient(420px 120px at 80px 50%,rgba(240,128,128,.08),rgba(240,128,128,0) 70%),#100b0a}
+.svc .ex{grid-column:2 / 6;display:flex;align-items:center;gap:12px;padding:0 0 16px;margin-top:-4px;font-size:13px}
+.sec{display:grid;grid-template-columns:1fr 1fr 1.3fr;border-top:1px solid var(--line);margin-top:auto}
+.sec>div{padding:24px 30px 26px;border-right:1px solid var(--line);display:flex;gap:16px;align-items:flex-start;min-width:0}
+.sec>div:first-child{padding-left:40px}.sec>div:last-child{border-right:0;padding-right:40px;align-items:center}
+.sec .t{font-size:15px;font-weight:600}.sec p{margin-top:6px;font-size:13px;line-height:1.5;color:var(--mut)}
+.switch{position:relative;width:58px;height:30px;flex:none}
+.switch i{position:absolute;inset:0;border-radius:4px;background:#2a1413;border:1px solid #6b2f2b}
+.switch b{position:absolute;top:3px;left:31px;width:22px;height:22px;border-radius:3px;background:var(--red);box-shadow:0 0 14px rgba(240,128,128,.6)}
+.switch.down i{background:#151311;border-color:#34302a}.switch.down b{left:3px;background:#4a463f;box-shadow:none}
+
+/* splash */
+#splash{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(760px 360px at 50% 34%,rgba(232,184,106,.11),rgba(232,184,106,0) 70%),var(--bg);transition:opacity .35s}
 #splash.gone{opacity:0;pointer-events:none}
-.logo{position:relative;font:30px/1 var(--mono);height:180px;width:630px}.logo pre{position:absolute;inset:0}
-.empty{color:#6b6b74;padding:40px;text-align:center}
+#splash .hi{font:400 24px/1 var(--px);letter-spacing:.3em;color:var(--amb);text-shadow:3px 3px 0 #5a4220}
+#splash .ok{margin-top:34px;font:400 16px/1 var(--px);letter-spacing:.22em}
+#boot{width:min(700px,calc(100% - 80px));margin-top:48px}
+.bl{display:grid;grid-template-columns:76px 26px 140px minmax(0,1fr) auto;align-items:center;min-height:30px;font:12.5px var(--mono)}
+.bl>span:nth-child(4){color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:12px}
+
+/* narrower windows */
+@media (max-width:1320px){
+  #keys{display:none}
+  .svc{grid-template-columns:110px 190px minmax(0,1fr) 300px 130px}
+  .ngrid{grid-template-columns:minmax(0,1fr) 330px;gap:40px}
+  #conn-side{width:390px;padding:22px 26px 30px}
+  #hilo-aside{width:300px;padding:24px 24px}
+}
+@media (max-width:1100px){
+  #hilo-aside{display:none}
+  .ngrid{grid-template-columns:minmax(0,1fr)}
+  .svc{grid-template-columns:100px 170px minmax(0,1fr) 150px}
+  .svc .hm{display:none !important}
+  .svc .ex{grid-column:2 / 5}
+  #meters .opt{display:none}
+}
 </style>
 </head>
 <body>
@@ -81,6 +238,7 @@ input.plain{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#
 <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
 <symbol id="i-term" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7 9 3 3-3 3M13 15h4"/></symbol>
 <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
 <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
 <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></symbol>
 <symbol id="i-q" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 16.5h.01"/></symbol>
@@ -91,115 +249,179 @@ input.plain{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#
 <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
 <symbol id="i-out" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></symbol>
 <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8M6.4 6.6a8 8 0 1 0 11.2 0"/></symbol>
-<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/></symbol>
-<symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4.5M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5M20 20v-4h-4"/></symbol>
+<symbol id="i-chr" viewBox="0 0 24 24"><path d="m10 7 5 5-5 5"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></symbol>
+<symbol id="i-reply" viewBox="0 0 24 24"><path d="M5 5v6a4 4 0 0 0 4 4h10M15 11l4 4-4 4"/></symbol>
+<symbol id="i-hash" viewBox="0 0 24 24"><path d="M5 9h15M4 15h15M10 3 8 21M16 3l-2 18"/></symbol>
+<symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></symbol>
+<symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2"/></symbol>
+<symbol id="i-speak" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+<symbol id="i-kbd" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7.5 14h9"/></symbol>
+<!-- Brand glyphs from Simple Icons (simpleicons.org), CC0. -->
+<symbol id="b-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></symbol>
+<symbol id="b-vercel" viewBox="0 0 24 24"><path fill="currentColor" d="m12 1.608 12 20.784H0Z"/></symbol>
+<symbol id="b-railway" viewBox="0 0 24 24"><path fill="currentColor" d="M.113 10.27A13.026 13.026 0 000 11.48h18.23c-.064-.125-.15-.237-.235-.347-3.117-4.027-4.793-3.677-7.19-3.78-.8-.034-1.34-.048-4.524-.048-1.704 0-3.555.005-5.358.01-.234.63-.459 1.24-.567 1.737h9.342v1.216H.113v.002zm18.26 2.426H.009c.02.326.05.645.094.961h16.955c.754 0 1.179-.429 1.315-.96zm-17.318 4.28s2.81 6.902 10.93 7.024c4.855 0 9.027-2.883 10.92-7.024H1.056zM11.988 0C7.5 0 3.593 2.466 1.531 6.108l4.75-.005v-.002c3.71 0 3.849.016 4.573.047l.448.016c1.563.052 3.485.22 4.996 1.364.82.621 2.007 1.99 2.712 2.965.654.902.842 1.94.396 2.934-.408.914-1.289 1.458-2.353 1.458H.391s.099.42.249.886h22.748A12.026 12.026 0 0024 12.005C24 5.377 18.621 0 11.988 0z"/></symbol>
+<symbol id="b-supabase" viewBox="0 0 24 24"><path fill="currentColor" d="M11.9 1.036c-.015-.986-1.26-1.41-1.874-.637L.764 12.05C-.33 13.427.65 15.455 2.409 15.455h9.579l.113 7.51c.014.985 1.259 1.408 1.873.636l9.262-11.653c1.093-1.375.113-3.403-1.645-3.403h-9.642z"/></symbol>
+<symbol id="b-sentry" viewBox="0 0 24 24"><path fill="currentColor" d="M13.91 2.505c-.873-1.448-2.972-1.448-3.844 0L6.904 7.92a15.478 15.478 0 0 1 8.53 12.811h-2.221A13.301 13.301 0 0 0 5.784 9.814l-2.926 5.06a7.65 7.65 0 0 1 4.435 5.848H2.194a.365.365 0 0 1-.298-.534l1.413-2.402a5.16 5.16 0 0 0-1.614-.913L.296 19.275a2.182 2.182 0 0 0 .812 2.999 2.24 2.24 0 0 0 1.086.288h6.983a9.322 9.322 0 0 0-3.845-8.318l1.11-1.922a11.47 11.47 0 0 1 4.95 10.24h5.915a17.242 17.242 0 0 0-7.885-15.28l2.244-3.845a.37.37 0 0 1 .504-.13c.255.14 9.75 16.708 9.928 16.9a.365.365 0 0 1-.327.543h-2.287c.029.612.029 1.223 0 1.831h2.297a2.206 2.206 0 0 0 1.922-3.31z"/></symbol>
+<symbol id="b-gmail" viewBox="0 0 24 24"><path fill="currentColor" d="M24 5.457v13.909c0 .904-.732 1.636-1.636 1.636h-3.819V11.73L12 16.64l-6.545-4.91v9.273H1.636A1.636 1.636 0 0 1 0 19.366V5.457c0-2.023 2.309-3.178 3.927-1.964L5.455 4.64 12 9.548l6.545-4.91 1.528-1.145C21.69 2.28 24 3.434 24 5.457z"/></symbol>
+<symbol id="b-whatsapp" viewBox="0 0 24 24"><path fill="currentColor" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></symbol>
+<symbol id="b-claude" viewBox="0 0 24 24"><path fill="currentColor" d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/></symbol>
+<symbol id="b-linear" viewBox="0 0 24 24"><path fill="currentColor" d="M2.886 4.18A11.982 11.982 0 0 1 11.99 0C18.624 0 24 5.376 24 12.009c0 3.64-1.62 6.903-4.18 9.105L2.887 4.18ZM1.817 5.626l16.556 16.556c-.524.33-1.075.62-1.65.866L.951 7.277c.247-.575.537-1.126.866-1.65ZM.322 9.163l14.515 14.515c-.71.172-1.443.282-2.195.322L0 11.358a12 12 0 0 1 .322-2.195Zm-.17 4.862 9.823 9.824a12.02 12.02 0 0 1-9.824-9.824Z"/></symbol>
+<symbol id="b-googlecalendar" viewBox="0 0 24 24"><path fill="currentColor" d="M18.316 5.684H24v12.632h-5.684V5.684zM5.684 24h12.632v-5.684H5.684V24zM18.316 5.684V0H1.895A1.894 1.894 0 0 0 0 1.895v16.421h5.684V5.684h12.632zm-7.207 6.25v-.065c.272-.144.5-.349.687-.617s.279-.595.279-.982c0-.379-.099-.72-.3-1.025a2.05 2.05 0 0 0-.832-.714 2.703 2.703 0 0 0-1.197-.257c-.6 0-1.094.156-1.481.467-.386.311-.65.671-.793 1.078l1.085.452c.086-.249.224-.461.413-.633.189-.172.445-.257.767-.257.33 0 .602.088.816.264a.86.86 0 0 1 .322.703c0 .33-.12.589-.36.778-.24.19-.535.284-.886.284h-.567v1.085h.633c.407 0 .748.109 1.02.327.272.218.407.499.407.843 0 .336-.129.614-.387.832s-.565.327-.924.327c-.351 0-.651-.103-.897-.311-.248-.208-.422-.502-.521-.881l-1.096.452c.178.616.505 1.082.977 1.401.472.319.984.478 1.538.477a2.84 2.84 0 0 0 1.293-.291c.382-.193.684-.458.902-.794.218-.336.327-.72.327-1.149 0-.429-.115-.797-.344-1.105a2.067 2.067 0 0 0-.881-.689zm2.093-1.931l.602.913L15 10.045v5.744h1.187V8.446h-.827l-2.158 1.557zM22.105 0h-3.289v5.184H24V1.895A1.894 1.894 0 0 0 22.105 0zm-3.289 23.5l4.684-4.684h-4.684V23.5zM0 22.105C0 23.152.848 24 1.895 24h3.289v-5.184H0v3.289z"/></symbol>
+<symbol id="b-googledrive" viewBox="0 0 24 24"><path fill="currentColor" d="M12.01 1.485c-2.082 0-3.754.02-3.743.047.01.02 1.708 3.001 3.774 6.62l3.76 6.574h3.76c2.081 0 3.753-.02 3.742-.047-.005-.02-1.708-3.001-3.775-6.62l-3.76-6.574zm-4.76 1.73a789.828 789.861 0 0 0-3.63 6.319L0 15.868l1.89 3.298 1.885 3.297 3.62-6.335 3.618-6.33-1.88-3.287C8.1 4.704 7.255 3.22 7.25 3.214zm2.259 12.653-.203.348c-.114.198-.96 1.672-1.88 3.287a423.93 423.948 0 0 1-1.698 2.97c-.01.026 3.24.042 7.222.042h7.244l1.796-3.157c.992-1.734 1.85-3.23 1.906-3.323l.104-.167h-7.249z"/></symbol>
+<symbol id="b-ntfy" viewBox="0 0 24 24"><path fill="currentColor" d="M12.597 13.693v2.156h6.205v-2.156ZM5.183 6.549v2.363l3.591 1.901.023.01-.023.009-3.591 1.901v2.35l.386-.211 5.456-2.969V9.729ZM3.659 2.037C1.915 2.037.42 3.41.42 5.154v.002L.438 18.73 0 21.963l5.956-1.583h14.806c1.744 0 3.238-1.374 3.238-3.118V5.154c0-1.744-1.493-3.116-3.237-3.117h-.001zm0 2.2h17.104c.613.001 1.037.447 1.037.917v12.108c0 .47-.424.916-1.038.916H5.633l-3.026.915.031-.179-.017-13.76c0-.47.424-.917 1.038-.917z"/></symbol>
+<symbol id="b-git" viewBox="0 0 24 24"><path fill="currentColor" d="M13.09 23.549a1.54 1.54 0 0 1-2.18 0L.451 13.089a1.54 1.54 0 0 1 0-2.179l7.191-7.19 2.733 2.733a1.85 1.85 0 0 0 .964 2.326v6.66a1.849 1.849 0 1 0 1.54 0V8.957l2.508 2.508a1.85 1.85 0 1 0 1.09-1.09l-2.634-2.634a1.85 1.85 0 0 0-2.378-2.377L8.73 2.63 10.91.451a1.54 1.54 0 0 1 2.179 0l10.459 10.46a1.54 1.54 0 0 1 0 2.179z"/></symbol>
 </svg>
-
 <div id="app">
-  <div class="title">
-    <svg role="img" aria-label="Mark" width="63.0" height="18" viewBox="0 0 35 10" shape-rendering="crispEdges"><g fill="#f4f4f5"><rect x="0" y="0" width="3" height="2"></rect><rect x="7" y="0" width="3" height="2"></rect><rect x="12" y="0" width="5" height="2"></rect><rect x="19" y="0" width="6" height="2"></rect><rect x="27" y="0" width="2" height="2"></rect><rect x="32" y="0" width="2" height="2"></rect><rect x="0" y="2" width="4" height="2"></rect><rect x="6" y="2" width="4" height="2"></rect><rect x="11" y="2" width="2" height="2"></rect><rect x="16" y="2" width="2" height="2"></rect><rect x="19" y="2" width="2" height="2"></rect><rect x="24" y="2" width="2" height="2"></rect><rect x="27" y="2" width="2" height="2"></rect><rect x="31" y="2" width="2" height="2"></rect><rect x="0" y="4" width="2" height="2"></rect><rect x="3" y="4" width="4" height="2"></rect><rect x="8" y="4" width="2" height="2"></rect><rect x="11" y="4" width="7" height="2"></rect><rect x="19" y="4" width="6" height="2"></rect><rect x="27" y="4" width="5" height="2"></rect><rect x="0" y="6" width="2" height="2"></rect><rect x="4" y="6" width="2" height="2"></rect><rect x="8" y="6" width="2" height="2"></rect><rect x="11" y="6" width="2" height="2"></rect><rect x="16" y="6" width="2" height="2"></rect><rect x="19" y="6" width="2" height="2"></rect><rect x="24" y="6" width="2" height="2"></rect><rect x="27" y="6" width="2" height="2"></rect><rect x="31" y="6" width="2" height="2"></rect><rect x="0" y="8" width="2" height="2"></rect><rect x="8" y="8" width="2" height="2"></rect><rect x="11" y="8" width="2" height="2"></rect><rect x="16" y="8" width="2" height="2"></rect><rect x="19" y="8" width="2" height="2"></rect><rect x="24" y="8" width="2" height="2"></rect><rect x="27" y="8" width="2" height="2"></rect><rect x="32" y="8" width="2" height="2"></rect></g></svg>
-    <nav style="display:flex;gap:2px;font-size:13px">
-      <button class="tab on" data-view="hilo">Hilo</button>
-      <button class="tab" data-view="pendientes">Pendientes <span id="badge-notes"></span></button>
-      <button class="tab" data-view="sistema">Sistema <span id="badge-sys"></span></button>
-    </nav>
-    <div id="top-right" style="margin-left:auto;display:flex;align-items:center;gap:8px"></div>
-  </div>
+  <header id="top">
+    <a data-goto="hilo" id="wm" aria-label="Mark, ir al hilo" style="display:inline-flex"></a>
+    <div id="crumb"></div>
+    <form id="cmd" autocomplete="off"><svg class="i" style="color:var(--dim)"><use href="#i-search"/></svg><input id="cmd-in" aria-label="Pídele algo a Mark" placeholder="Pídele algo a Mark o empieza con anota"><span class="k">Ctrl</span><span class="k">K</span></form>
+    <div id="top-right"></div>
+  </header>
 
-  <div id="splash">
-    <div style="color:#8b8b94;font-size:12px;letter-spacing:.5em">BIENVENIDO DE VUELTA</div>
-    <div class="logo"><pre aria-hidden="true" style="color:#3d3d44">   ╗      ╗      ╗       ╗   ╗    ╗
-    ╗     ║  ╔══  ╗  ╔══  ╗  ║   ╔╝
-  ╔    ╔  ║       ║      ╔╝     ╔╝
-  ║╚  ╔╝  ║  ╔══  ║  ╔══  ╗  ╔═  ╗
-  ║ ╚═╝   ║  ║    ║  ║    ║  ║    ╗
-╚═╝     ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝</pre><pre role="img" aria-label="MARK" style="color:#f4f4f5;text-shadow:0 0 32px rgba(255,255,255,.1)">███    ███  █████  ██████  ██   ██
-████  ████ ██   ██ ██   ██ ██  ██
-██ ████ ██ ███████ ██████  █████
-██  ██  ██ ██   ██ ██   ██ ██  ██
-██      ██ ██   ██ ██   ██ ██   ██</pre></div>
-    <div id="splash-status" style="font-weight:600;letter-spacing:.1em;display:flex;align-items:center;gap:10px"></div>
-    <div id="splash-rows" style="width:min(820px,90vw);border-top:1px solid #18181b;border-bottom:1px solid #18181b"></div>
-    <div class="dimmer" style="display:flex;align-items:center;gap:8px;font-family:var(--sans)"><svg class="i"><use href="#i-power"/></svg>Cerrar esta ventana no detiene a Mark</div>
-  </div>
-
-  <!-- HILO -->
-  <section class="view on" id="v-hilo">
-    <aside class="side scroll">
-      <div class="cap" style="padding:0 10px 10px">Proyectos</div>
-      <div id="projects"></div>
-      <div class="cap" style="padding:20px 10px 8px">Hoy por origen</div>
-      <div id="origins"></div>
-      <div id="side-foot" style="margin-top:auto;display:flex;flex-direction:column;gap:8px;padding:12px 10px 4px;border-top:1px solid #19191c;font-size:12px;color:#8b8b94"></div>
-    </aside>
-    <main style="flex:1;min-width:0;display:flex;flex-direction:column">
-      <div id="thread" class="scroll" style="flex:1;display:flex;flex-direction:column"></div>
-      <div style="padding:16px 28px 22px">
-        <div class="card" style="padding:12px 14px;display:flex;flex-direction:column;gap:10px">
-          <div id="composer-chips" style="display:flex;gap:6px;flex-wrap:wrap"></div>
-          <form id="composer" style="display:flex;align-items:center;gap:10px">
-            <input class="plain" id="composer-in" autocomplete="off" aria-label="Mensaje para Mark" placeholder="Pídele algo a Mark o empieza con anota para guardar un pendiente">
-            <button class="btn pri" aria-label="Enviar" style="width:32px;padding:0"><svg class="i"><use href="#i-send"/></svg></button>
+  <main>
+    <section class="view" id="v-hilo">
+      <div class="col">
+        <div id="thread"></div>
+        <div class="composer">
+          <form id="composer" autocomplete="off">
+            <span class="m" id="prompt-proj" style="display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--amb)"></span>
+            <input id="composer-in" aria-label="Mensaje para Mark" placeholder="Pídele algo a Mark, o empieza con anota para guardar un pendiente">
+            <span class="m dim" style="display:inline-flex;align-items:center;gap:6px;font-size:11.5px;margin-right:4px">mantén <span class="k">Ctrl</span><span class="k">Alt</span><span class="k">M</span> para hablar</span>
+            <button class="btn pri" aria-label="Enviar" style="width:38px;height:38px;padding:0"><svg class="i" style="width:15px;height:15px;stroke-width:2.2"><use href="#i-arrow"/></svg></button>
           </form>
-          <div class="dimmer" style="display:flex;gap:18px;font-size:12px;flex-wrap:wrap">
-            <span style="display:inline-flex;gap:6px;align-items:center"><span class="k">Enter</span>enviar</span>
-            <span style="display:inline-flex;gap:6px;align-items:center"><span class="k">Ctrl Alt M</span>barra flotante, mantener para hablar</span>
-            <span style="display:inline-flex;gap:6px;align-items:center"><span class="k">1</span><span class="k">2</span><span class="k">3</span>cambiar de vista</span>
-          </div>
         </div>
       </div>
-    </main>
-    <aside class="aside scroll" id="hilo-aside"></aside>
-  </section>
+      <aside id="hilo-aside"></aside>
+    </section>
 
-  <!-- PENDIENTES -->
-  <section class="view" id="v-pendientes">
-    <main style="flex:1;min-width:0;display:flex;flex-direction:column">
-      <div class="scroll" style="flex:1;padding:22px 28px 8px;display:flex;flex-direction:column;gap:18px">
-        <div id="note-filters" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px"></div>
-        <div id="note-list" style="display:flex;flex-direction:column;gap:18px"></div>
-      </div>
-      <div style="padding:8px 28px 20px">
-        <div class="card" style="padding:12px 14px;display:flex;flex-direction:column;gap:10px">
-          <form id="note-form" style="display:flex;align-items:center;gap:10px"><span class="chip warn"><svg class="i"><use href="#i-plus"/></svg>anota</span><input class="plain" id="note-in" autocomplete="off" aria-label="Nuevo pendiente" placeholder="revisar logs de acordes  #idea  !urgente"><button class="btn pri" aria-label="Guardar" style="width:32px;padding:0"><svg class="i"><use href="#i-send"/></svg></button></form>
-          <div class="dimmer" style="display:flex;gap:18px;font-size:12px;flex-wrap:wrap">
-            <span style="display:inline-flex;gap:6px;align-items:center"><span class="k">Enter</span>guardar</span><span style="display:inline-flex;gap:6px;align-items:center"><span class="k">#</span>etiqueta o #idea</span><span style="display:inline-flex;gap:6px;align-items:center"><span class="k">!</span>urgente</span><span style="display:inline-flex;gap:6px;align-items:center"><svg class="i"><use href="#i-wa"/></svg>También por WhatsApp con anota</span>
-          </div>
+    <section class="view scroll" id="v-pendientes">
+      <div class="page">
+        <div class="phead"><div><h1>Pendientes</h1><p class="sub">Lo que le dices a Mark con anota, en WhatsApp o en la barra.</p></div><div class="counts" id="note-counts"></div></div>
+        <form id="note-form" autocomplete="off">
+          <span class="m" style="display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--amb)">anota<span class="pm"></span></span>
+          <input id="note-in" aria-label="Nuevo pendiente" placeholder="qué hay que hacer">
+          <span class="m" style="display:inline-flex;align-items:center;gap:14px;font-size:12px;margin-right:8px"><span style="color:var(--blu)">#idea</span><span style="color:var(--red)">!urgente</span></span>
+          <button class="btn pri" style="height:40px">Guardar<span class="k" style="background:rgba(0,0,0,.12);border-color:rgba(0,0,0,.2);color:#1b1407">Intro</span></button>
+        </form>
+        <div class="ngrid">
+          <section><div class="cap nhead" id="todo-cap"></div><div id="todo"></div><div id="done"></div><div id="timeline"></div></section>
+          <section><div class="cap nhead" id="idea-cap"></div><div id="ideas"></div>
+            <div class="howto"><div class="cap">Cómo anotar</div>
+              <div class="l"><span class="pm"></span>anota llamar al banco <span style="color:var(--red)">!urgente</span></div>
+              <div class="l"><span class="pm"></span>anota un bot para mis gastos <span style="color:var(--blu)">#idea</span></div>
+              <div class="l"><span class="pm"></span>anota revisar los logs <span style="color:var(--mut)">#trabajo</span></div>
+              <p style="margin-top:12px;font-size:12.5px;line-height:1.5;color:var(--dim)">Sirve por WhatsApp, en notas de voz, en la barra y aquí arriba.</p></div>
+          </section>
         </div>
       </div>
-    </main>
-    <aside id="note-detail" class="scroll" style="width:400px;flex:none;border-left:1px solid #18181b;padding:24px;display:flex;flex-direction:column;gap:22px"></aside>
-  </section>
+    </section>
 
-  <!-- SISTEMA -->
-  <section class="view" id="v-sistema">
-    <main class="scroll" style="flex:1;display:flex;flex-direction:column;font:12px var(--mono)">
-      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid #18181b">
-        <section id="sys-res" style="padding:22px 28px;display:flex;flex-direction:column;gap:12px"></section>
-        <section id="sys-lim" style="padding:22px 28px;border-left:1px solid #18181b;display:flex;flex-direction:column;gap:14px"></section>
-        <section id="sys-sec" style="padding:22px 28px;border-left:1px solid #18181b;display:flex;flex-direction:column;gap:11px"></section>
+    <section class="view" id="v-conexiones">
+      <div class="phead" style="padding:30px 40px 18px;margin:0"><div><h1>Conexiones</h1><p class="sub">Lo que Mark puede usar por ti. Cada pista es una conexión real; se revisan cada 5 minutos.</p></div>
+        <div class="counts" id="conn-counts"></div></div>
+      <div id="conn-body">
+        <div id="board-wrap"><div id="board-box"><div id="board"></div></div><div class="legend" id="legend"></div></div>
+        <aside id="conn-side"></aside>
       </div>
-      <section style="overflow-x:auto;border-bottom:1px solid #18181b;padding:6px 16px 12px"><div style="display:flex;align-items:center;gap:8px;padding:14px 12px"><svg class="i dimmer"><use href="#i-term"/></svg><span class="cap">Servicios</span><span id="svc-sum" style="margin-left:auto;display:flex;gap:6px"></span></div><div id="svc" style="min-width:920px;display:flex;flex-direction:column;padding:0 8px 8px"></div></section>
-      <section style="overflow-x:auto;border-bottom:1px solid #18181b;padding:6px 16px 12px"><div style="display:flex;align-items:center;gap:8px;padding:14px 12px"><svg class="i dimmer"><use href="#i-link"/></svg><span class="cap">Conexiones</span><span id="conn-sum" style="margin-left:auto;display:flex;gap:6px"></span></div><div id="conn" style="min-width:920px;display:flex;flex-direction:column;padding:0 8px 8px"></div></section>
-    </main>
-  </section>
+    </section>
+
+    <section class="view scroll" id="v-sistema">
+      <div style="min-height:100%;display:flex;flex-direction:column">
+        <div class="phead" style="padding:30px 40px 22px;margin:0"><div><h1>Sistema</h1><p class="sub" id="sys-sub"></p></div>
+          <div style="margin-left:auto;display:flex;gap:8px"><button class="btn" data-action="open-log"><svg class="i"><use href="#i-term"/></svg>Ver log</button></div></div>
+        <div class="band" id="band"></div>
+        <div id="svc"></div>
+        <div class="sec" id="sec"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="status">
+    <a class="home" data-splash aria-label="Pantalla de inicio" id="home"></a>
+    <nav aria-label="Vistas" id="segs" style="display:flex;align-items:center"></nav>
+    <span id="keys"><span class="k">Alt</span><span class="k">1</span><span>a</span><span class="k">4</span></span>
+    <div id="meters"></div>
+  </footer>
+</div>
+
+<div id="splash" class="gone">
+  <div class="hi">BIENVENIDO A</div>
+  <div id="splash-wm" style="margin-top:30px"></div>
+  <div class="ok" id="splash-ok">ACCESO CONCEDIDO. ¡DISFRUTA!<span class="cur" style="margin-left:10px;width:10px"></span></div>
+  <div id="boot"></div>
+  <div style="margin-top:44px;display:flex;align-items:center;gap:18px">
+    <button class="btn pri" data-enter style="height:44px;padding:0 22px;font-size:14px">Entrar al hilo<svg class="i" style="width:15px;height:15px;stroke-width:2.2"><use href="#i-arrow"/></svg></button>
+    <span class="m dim" style="font-size:12px;display:inline-flex;align-items:center;gap:8px">o presiona <span class="k">Intro</span></span>
+  </div>
 </div>
 
 <script>
+"use strict";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const ic = (n, color, size) => `<svg class="i${color && !color.startsWith("#") ? " " + color : ""}" ${size ? `width="${size}" height="${size}"` : ""} ${color && color.startsWith("#") ? `style="color:${color}"` : ""}><use href="#i-${n}"/></svg>`;
-const sep = '<span class="sep"></span>';
-const GREEN = "#6fcf97", AMBER = "#e8b86a", RED = "#f07178", BLUE = "#82aaff";
-let S = null, RUNS = [], NOTES = [], noteFilter = "all", noteSel = null, splashDone = false;
+const TXT = "#eeebe5", MUT = "#a6a197", DIM = "#8a857c", OFF = "#5d5951", AMB = "#e8b86a", GRN = "#7fd49b", RED = "#f08080", BLU = "#8fb5ff";
+const SC = { ok: GRN, warn: AMB, bad: RED, off: OFF, info: BLU };
+let S = null, RUNS = [], NOTES = [], noteSel = null, killArmed = 0, splashTimer = 0, view = "hilo";
 
-async function api(path, opts = {}) {
-  const r = await fetch(path, { ...opts, headers: { "X-Mark": "1", "Content-Type": "application/json", ...(opts.headers || {}) } });
-  if (!r.ok) throw new Error(await r.text());
-  return r.json();
+// ---------- drawing helpers ----------
+const ic = (n, color, size = 14, sw) => `<svg class="i" style="width:${size}px;height:${size}px;${color ? "color:" + color + ";" : ""}${sw ? "stroke-width:" + sw : ""}"><use href="#i-${n}"/></svg>`;
+const led = (c, glow = true) => `<span class="led" style="background:${c}${glow ? `;box-shadow:0 0 0 1px ${c}33,0 0 8px ${c}99` : ""}"></span>`;
+// Brand glyphs light up in their brand color; unlit ones stay graphite.
+const LIT = { github: "#f2f0ec", vercel: "#f2f0ec", railway: "#f2f0ec", supabase: "#3fcf8e", sentry: "#a596ea", gmail: "#f0675a", whatsapp: "#25d366", claude: "#e0825f",
+  linear: "#8b93ee", googlecalendar: "#6aa3ff", googledrive: "#6aa3ff", ntfy: "#4cbca7", git: "#f26a4f" };
+const LINE_ICON = { slack: "hash", mcp: "plug", whisper: "wave", voice: "speak", bar: "kbd" };
+function glyph(key, size = 18, lit = true, glow = true, color) {
+  if (!LIT[key]) {
+    const c = color || (lit ? "#cfc9bd" : OFF);
+    return ic(LINE_ICON[key] || "link", c, size, 1.6);
+  }
+  const c = color || (lit ? LIT[key] : OFF);
+  const f = lit && glow ? `filter:drop-shadow(0 0 ${Math.max(4, size / 3 | 0)}px ${c}55);` : "";
+  return `<svg width="${size}" height="${size}" style="flex:none;color:${c};${f}" aria-hidden="true"><use href="#b-${key}"/></svg>`;
 }
-const post = (p, body) => api(p, { method: "POST", body: JSON.stringify(body || {}) });
+// The ANSI-Shadow "MARK" as pixel runs (x, row, length); each row is 2 units tall.
+const SOLID = [[0,0,3],[7,0,3],[12,0,5],[19,0,6],[27,0,2],[32,0,2],[0,1,4],[6,1,4],[11,1,2],[16,1,2],[19,1,2],[24,1,2],[27,1,2],[31,1,2],[0,2,2],[3,2,4],[8,2,2],[11,2,7],[19,2,6],[27,2,5],[0,3,2],[4,3,2],[8,3,2],[11,3,2],[16,3,2],[19,3,2],[24,3,2],[27,3,2],[31,3,2],[0,4,2],[8,4,2],[11,4,2],[16,4,2],[19,4,2],[24,4,2],[27,4,2],[32,4,2]];
+const RECTS = SOLID.map(([x, y, n]) => `<rect x="${x}" y="${y * 2}" width="${n}" height="2"/>`).join("");
+function wordmark(h, color, shadow, depth = 1, glow) {
+  const vw = 35 + depth, vh = 10 + depth, w = (h * vw / vh).toFixed(1);
+  let layers = "";
+  if (shadow) {
+    const steps = depth * 3;
+    for (let s = steps; s > 0; s--) {
+      const o = depth * s / steps, op = steps > 1 ? 0.35 + 0.65 * (1 - s / steps) : 1;
+      layers += `<g fill="${shadow}" opacity="${op.toFixed(2)}" transform="translate(${o.toFixed(2)} ${o.toFixed(2)})">${RECTS}</g>`;
+    }
+  }
+  const f = glow ? ` style="filter:drop-shadow(0 0 ${glow[1]}px ${glow[0]})"` : "";
+  return `<svg role="img" aria-label="Mark" width="${w}" height="${h}" viewBox="0 0 ${vw} ${vh}" shape-rendering="crispEdges"${f}>${layers}<g fill="${color}">${RECTS}</g></svg>`;
+}
+const MONO = SOLID.filter(([x]) => x < 10).map(([x, y, n]) => `<rect x="${x}" y="${y * 2}" width="${n}" height="2"/>`).join("");
+const monogram = (size, color) => `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="-0.5 -0.5 11 11" shape-rendering="crispEdges" style="flex:none"><g fill="${color}">${MONO}</g></svg>`;
+const pm = (color = AMB, size = 11) => `<svg aria-hidden="true" width="${Math.round(size * 0.6)}" height="${size}" viewBox="0 0 6 10" shape-rendering="crispEdges" style="flex:none"><g fill="${color}"><rect x="0" y="0" width="2" height="2"/><rect x="2" y="2" width="2" height="2"/><rect x="4" y="4" width="2" height="2"/><rect x="2" y="6" width="2" height="2"/><rect x="0" y="8" width="2" height="2"/></g></svg>`;
+function cells(pct, n = 20, w = 4, h = 12, gap = 2, on = AMB, off = "#24211d") {
+  const k = Math.round(Math.max(0, Math.min(100, pct)) / 100 * n);
+  let r = "";
+  for (let i = 0; i < n; i++) r += `<rect x="${i * (w + gap)}" width="${w}" height="${h}" fill="${i < k ? on : off}"/>`;
+  return `<svg aria-hidden="true" width="${n * (w + gap) - gap}" height="${h}" shape-rendering="crispEdges" style="display:block">${r}</svg>`;
+}
+function heat(vals, color, w = 5, h = 18, gap = 2, fluid = false) {
+  const max = Math.max(1, ...vals);
+  let r = "";
+  vals.forEach((v, i) => {
+    r += v > 0 ? `<rect x="${i * (w + gap)}" width="${w}" height="${h}" fill="${color}" opacity="${(0.3 + 0.7 * v / max).toFixed(2)}"/>` : `<rect x="${i * (w + gap)}" width="${w}" height="${h}" fill="#1c1a17"/>`;
+  });
+  const vw = vals.length * (w + gap) - gap;
+  return fluid ? `<svg aria-hidden="true" width="100%" height="${h}" viewBox="0 0 ${vw} ${h}" preserveAspectRatio="none" shape-rendering="crispEdges" style="display:block;max-width:${vw}px">${r}</svg>`
+    : `<svg aria-hidden="true" width="${vw}" height="${h}" shape-rendering="crispEdges" style="display:block">${r}</svg>`;
+}
+function setHTML(el, html) { if (el && el._h !== html) { el.innerHTML = html; el._h = html; } }
 
+// ---------- text helpers ----------
 function md(s) {
   return esc(s).replace(/`([^`\n]+)`/g, "<code>$1</code>").replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/(^|[\s(])\*([^*\n]+)\*/g, "$1<b>$2</b>").replace(/(^|[\s(])_([^_\n]+)_/g, "$1<i>$2</i>").replace(/\n/g, "<br>");
 }
@@ -210,36 +432,31 @@ function dur(sec) {
   if (sec < 3600) return Math.floor(sec / 60) + " min" + (sec % 60 && sec < 600 ? " " + (sec % 60) + " s" : "");
   return Math.floor(sec / 3600) + " h " + Math.floor((sec % 3600) / 60) + " min";
 }
-function ago(t) { return dur((Date.now() - new Date(t)) / 1000); }
+const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
 function dayLabel(t) {
   const d = new Date(t), now = new Date(), y = new Date(now); y.setDate(now.getDate() - 1);
-  if (d.toDateString() === now.toDateString()) return "hoy";
-  if (d.toDateString() === y.toDateString()) return "ayer";
-  return d.toLocaleDateString("es-MX", { day: "numeric", month: "short" });
+  const long = d.toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" });
+  if (sameDay(d, now)) return "hoy, " + long;
+  if (sameDay(d, y)) return "ayer, " + long;
+  return long;
 }
-const braille = "⣀⣠⣤⣴⣶⣾⣿";
-function spark(arr) {
-  if (!arr || !arr.length) return "";
-  const max = Math.max(1, ...arr);
-  return arr.map((v) => braille[v ? Math.min(6, 1 + Math.round((v / max) * 5)) : 0]).join("");
-}
-const stateChip = (st, text) => {
-  const m = { ok: ["ok", "check"], warn: ["warn", "warn"], bad: ["bad", "key"], off: ["", "x"] }[st] || ["", "x"];
-  return `<span class="chip ${m[0]}">${ic(m[1])}${esc(text)}</span>`;
-};
+const nowMs = () => (S ? new Date(S.now).getTime() : Date.now());
+const pct = (w) => (w ? Math.round(w.Utilization * 100) : null);
+const win = (k) => (S && S.bridge.rate && S.bridge.rate.Windows && S.bridge.rate.Windows[k]) || null;
+const resets = (w) => (w && w.ResetsAt && !w.ResetsAt.startsWith("0001") ? (sameDay(w.ResetsAt, Date.now()) ? "reinicia " + hm(w.ResetsAt) : "reinicia " + new Date(w.ResetsAt).toLocaleDateString("es-MX", { weekday: "short", day: "numeric" })) : "");
 
-// ---------- origin and prompt parsing ----------
+// ---------- runs ----------
 function origin(run) {
   const p = run.prompt || "";
-  if (run.origin === "bar" || p.startsWith("[Escrito en la barra")) return { icon: "bar", src: "Barra", kind: "Escrito en la PC" };
-  if (run.origin === "desktop" || p.startsWith("[Dicho por voz")) return { icon: "mic", src: "Voz en la PC", kind: "Dicho en la PC" };
-  if (p.startsWith("[Nota de voz")) return { icon: "wa", src: "WhatsApp", kind: "Nota de voz" };
-  if (p.startsWith("[Te envié un sticker")) return { icon: "wa", src: "WhatsApp", kind: "Sticker" };
-  if (p.startsWith("[Te envié")) return { icon: "wa", src: "WhatsApp", kind: "Archivo" };
-  return { icon: "wa", src: "WhatsApp", kind: "Mensaje" };
+  if (run.origin === "bar" || p.startsWith("[Escrito en la barra")) return { key: "bar", src: "barra", kind: "" };
+  if (run.origin === "desktop" || p.startsWith("[Dicho por voz")) return { key: "voice", src: "voz", kind: "dicho en la PC" };
+  if (p.startsWith("[Nota de voz") || p.startsWith("🎙")) return { key: "whatsapp", src: "WhatsApp", kind: "nota de voz" };
+  if (p.startsWith("[Te envié un sticker")) return { key: "whatsapp", src: "WhatsApp", kind: "sticker" };
+  if (p.startsWith("[Te envié")) return { key: "whatsapp", src: "WhatsApp", kind: "archivo" };
+  return { key: "whatsapp", src: "WhatsApp", kind: "" };
 }
 function cleanPrompt(p) {
-  return (p || "").split("\n\n").map((part) => part.replace(/^\[[^\]]*\]\s*/, "").trim()).filter(Boolean).join("\n");
+  return (p || "").split("\n\n").map((part) => part.replace(/^\[[^\]]*\]\s*/, "").replace(/^🎙️?\s*_(.*)_$/s, "$1").trim()).filter(Boolean).join("\n");
 }
 function toolText(t) {
   let input = {};
@@ -252,281 +469,577 @@ function replies(run) {
   return (run.replies || []).map((r) => r.replace(/^\[PC\] /, "")).filter((r) => !r.startsWith("⚙️") && !r.startsWith("🎙️ _") && !r.startsWith("[file]") && !r.startsWith("❓"));
 }
 
-// ---------- title bar ----------
-function renderTop() {
-  const b = S.bridge, sys = S.system || {};
-  const wa = sys.whatsapp === "connected";
-  const claude = b.paused ? ["bad", "Detenido"] : b.busy ? ["warn", "Trabajando"] : ["ok", "Claude"];
-  $("top-right").innerHTML = `<span class="chip ${wa ? "ok" : "bad"}">${ic("wa")}WhatsApp</span><span class="chip ${claude[0]}">${ic("model")}${claude[1]}</span><span class="mono dim" style="font-size:12px;margin-left:4px">${hm(S.now)}</span>`;
-  const open = NOTES.filter((n) => !n.done && n.kind === "todo").length;
-  $("badge-notes").innerHTML = open ? `<span class="chip warn" style="height:18px;padding:0 6px;font-size:10.5px">${open}</span>` : "";
-  const bad = (sys.connections || []).filter((c) => c.state === "bad").length + (sys.services || []).filter((s) => s.state === "bad").length;
-  $("badge-sys").innerHTML = bad ? `<span class="chip bad" style="height:18px;padding:0 6px;font-size:10.5px">${bad}</span>` : "";
+// ---------- top and status line ----------
+function renderFrame() {
+  const b = S.bridge, sys = S.system || {}, t = S.today || {};
+  setHTML($("crumb"), `${glyph("claude", 13, true, false)}<span>${esc(b.account)}</span>${ic("chr", DIM, 13)}${ic("folder", DIM, 13)}<span style="color:${TXT}">${esc(b.project)}</span>`);
+  setHTML($("prompt-proj"), esc(b.project) + pm(AMB, 11));
+  const appr = (b.pending || []).length;
+  let right = "";
+  if (b.paused) right += `<span style="color:${RED}">${led(RED)}detenido</span>`;
+  else if (b.busy) right += `<span>${ic("spin", AMB, 13, 2.2).replace('class="i"', 'class="i spin"')}trabajando ${b.turnStarted ? dur((nowMs() - new Date(b.turnStarted)) / 1000) : ""}</span>`;
+  else right += `<span>${led(b.live ? GRN : OFF, b.live)}${b.live ? "en espera" : "sin sesión abierta"}</span>`;
+  if (appr) right += `<span>${led(RED)}${appr} por ${appr === 1 && b.pending[0].kind === "question" ? "responder" : "aprobar"}</span>`;
+  setHTML($("top-right"), right);
+
+  const todos = NOTES.filter((n) => !n.done && n.kind === "todo").length;
+  const conns = sys.connections || [], svcs = sys.services || [];
+  const cBad = conns.filter((c) => c.state === "bad").length, cWarn = conns.filter((c) => c.state === "warn").length;
+  const sBad = svcs.filter((s) => s.state === "bad").length, sWarn = svcs.filter((s) => s.state === "warn").length;
+  const badge = { pendientes: todos ? [todos, AMB] : null, conexiones: cBad ? [cBad, RED] : cWarn ? [cWarn, AMB] : null, sistema: sBad ? [sBad, RED] : sWarn ? [sWarn, AMB] : null };
+  const names = [["hilo", "hilo"], ["pendientes", "pendientes"], ["conexiones", "conexiones"], ["sistema", "sistema"]];
+  setHTML($("segs"), names.map(([k, n], i) => {
+    const on = k === view, bd = badge[k];
+    return `<a href="#${k}" data-goto="${k}" class="seg${on ? " on" : ""}"${on ? ' aria-current="page"' : ""}><span class="n">${i + 1}</span><span>${n}</span>${bd ? `<span class="b" style="color:${on ? "#1b1407" : bd[1]}">${led(on ? "#1b1407" : bd[1], !on)}${bd[0]}</span>` : ""}</a>`;
+  }).join(""));
+  const meter = (lbl, p, col, cls = "") => p == null ? "" : `<span class="${cls}"><span style="color:${DIM}">${lbl}</span>${cells(p, 12, 3, 10, 2, col, "#2a2622")}<span>${p}%</span></span>`;
+  setHTML($("meters"), meter("5 h", pct(win("five_hour")), AMB) + meter("semana", pct(win("seven_day")), "#cfc9bd", "opt") +
+    `<span class="opt"><span style="color:${DIM}">hoy</span>$${(t.cost || 0).toFixed(2)}</span><span id="clock">${ic("clock", MUT, 13)}${hm(S.now)}</span>`);
+}
+
+// ---------- hilo ----------
+function runBlock(r) {
+  const o = origin(r), running = r.status === "running";
+  const secs = ((r.finished ? new Date(r.finished) : new Date(nowMs())) - new Date(r.started)) / 1000;
+  const st = running
+    ? `<span class="s" style="color:${AMB}">${ic("spin", AMB, 13, 2.2).replace('class="i"', 'class="i spin"')}trabajando</span><button class="btn ghost" data-stop style="height:28px;padding:0 8px">${ic("stop", MUT, 13)}Detener</button>`
+    : r.status === "ok" ? `<span class="s" style="color:${GRN}">${led(GRN)}listo</span>`
+    : r.status === "killed" ? `<span class="s" style="color:${MUT}">${led(OFF, false)}detenido</span>`
+    : `<span class="s" style="color:${RED}">${led(RED)}error</span>`;
+  const all = r.tools || [], shown = all.slice(-8);
+  const tools = shown.map((t, i) => {
+    const live = running && i === shown.length - 1;
+    return `<div class="tool">${live ? ic("spin", AMB, 13, 2.2).replace('class="i"', 'class="i spin"') : ic("check", GRN, 13, 2.2)}<span class="tn">${esc(toolName(t.tool))}</span><span class="code tc">${esc(toolText(t)) || '<span class="dim">sin detalle</span>'}</span>${live ? '<span class="tt">en curso</span>' : "<span></span>"}</div>`;
+  }).join("");
+  const more = all.length > 8 ? `<div class="m dim" style="font-size:11.5px;padding:2px 0 4px 22px">${all.length - 8} herramientas antes</div>` : "";
+  const rep = replies(r);
+  const src = o.key === "whatsapp" ? glyph("whatsapp", 14, true, false) : ic(o.key === "bar" ? "bar" : "mic", MUT, 14);
+  const via = o.key === "whatsapp" ? "respondido por WhatsApp" : "respondido en la PC";
+  const kind = o.kind ? `<div class="meta">${ic(o.kind === "nota de voz" || o.kind === "dicho en la PC" ? "mic" : "link", DIM, 13)}${o.kind}</div>` : "";
+  return `<article class="blk${running ? " run" : ""}">
+    <div class="gut"><div>${hm(r.started)}</div><div class="src">${src}${esc(o.src)}</div></div>
+    <div style="min-width:0">
+      <div class="head"><p class="prompt">${esc(cleanPrompt(r.prompt) || "(sin texto)")}</p><div class="st"><span class="dim">${dur(secs)}</span>${st}</div></div>
+      ${kind}
+      ${tools ? `<div class="trace">${more}${tools}</div>` : ""}
+      ${rep.length ? `<div class="reply"><span style="padding-top:4px">${monogram(13, AMB)}</span><div><div class="t md">${rep.map(md).join("<br>")}${running ? '<span class="cur"></span>' : ""}</div>${running ? "" : `<div class="via">${ic("reply", DIM, 12)}${via}</div>`}</div></div>` : running ? '<div class="reply"><span style="padding-top:4px">' + monogram(13, AMB) + '</span><div><span class="cur"></span></div></div>' : ""}
+      ${r.error ? `<div class="err">${esc(r.error)}</div>` : ""}
+    </div></article>`;
+}
+
+function parseDetail(d) {
+  const m = /^([^\n:]+):\n```\n([\s\S]*?)\n```/.exec(d || "");
+  if (m) return { tool: m[1], cmd: m[2] };
+  const i = (d || "").indexOf(": ");
+  return i > 0 && i < 40 ? { tool: d.slice(0, i), cmd: d.slice(i + 2) } : { tool: "", cmd: d || "" };
+}
+function pendingBlock(p) {
+  const total = (new Date(p.expires) - new Date(p.created)) / 1000, left = Math.max(0, (new Date(p.expires) - nowMs()) / 1000);
+  const clockCol = p.kind === "question" ? BLU : p.needTotp ? RED : AMB;
+  const timer = `<span class="m" style="margin-left:auto;display:inline-flex;align-items:center;gap:10px;font-size:12px;color:${MUT}">expira en <span style="color:${TXT}">${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, "0")}</span>${cells(total ? left / total * 100 : 0, 24, 3, 10, 2, clockCol, "#2a2220")}</span>`;
+  const gut = (icon, label) => `<div class="gut"><div>${hm(p.created)}</div><div class="src">${icon}${label}</div></div>`;
+  if (p.kind === "question") {
+    const opts = (p.options || []).map((o, i) => `<button class="btn" data-reply="${i + 1}"><span class="px" style="font-size:12px;color:${BLU}">${i + 1}</span>${esc(o)}</button>`).join("");
+    return `<article class="pend q">${gut(ic("q", BLU, 14), "pregunta")}
+      <div style="min-width:0"><div style="display:flex;align-items:center;gap:14px"><span class="ptag" style="color:${BLU}">${led(BLU)}Mark te pregunta</span>${timer}</div>
+        <p style="margin-top:14px;font-size:16px;font-weight:500;line-height:1.45">${esc(p.question)}</p>
+        ${opts ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">${opts}</div>` : ""}
+        <form data-answer style="display:flex;gap:8px;max-width:640px;margin-top:12px"><input class="inp" style="flex:1" placeholder="Escribe tu respuesta" aria-label="Respuesta"><button class="btn">Responder</button></form>
+      </div></article>`;
+  }
+  const crit = p.needTotp, d = parseDetail(p.detail), col = crit ? RED : AMB;
+  return `<article class="pend${crit ? "" : " conf"}">${gut(ic("lock", MUT, 14), esc((d.tool || p.tool || "").toLowerCase()) || "acción")}
+    <div style="min-width:0">
+      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><span class="ptag" style="color:${col}">${led(col)}${crit ? "Necesita tu aprobación" : "Confirma esta acción"}</span>${crit ? '<span class="ptag" style="color:#e6a3a3">crítica</span>' : ""}${timer}</div>
+      <div class="pcmd">${pm(col, 14)}<pre>${esc(d.cmd)}</pre></div>
+      ${p.reason ? `<div style="display:flex;align-items:center;gap:7px;margin-top:10px;font-size:13px;color:${crit ? "#f0b0a8" : "#e9cf9f"}">${ic("warn", crit ? "#f0b0a8" : "#e9cf9f", 13)}${esc(p.reason)}</div>` : ""}
+      <div style="display:flex;align-items:center;gap:12px;margin-top:16px;flex-wrap:wrap">
+        ${crit ? `<span class="m" style="font-size:12px;color:${MUT};display:inline-flex;align-items:center;gap:8px;margin-right:6px">${ic("key", MUT, 13)}Código del autenticador</span><div class="otp" data-otp="${p.id}">${'<input inputmode="numeric" maxlength="1" aria-label="Dígito">'.repeat(6)}</div>` : ""}
+        <button class="btn pri" data-approve="${p.id}" data-crit="${crit ? 1 : ""}" style="height:${crit ? 46 : 36}px;padding:0 20px;${crit ? "margin-left:10px" : ""}">${ic("check", "#1b1407", 14, 2.2)}Aprobar</button>
+        <button class="btn no" data-reply="no ${p.id}" style="height:${crit ? 46 : 36}px;padding:0 18px">Rechazar</button>
+      </div>
+    </div></article>`;
+}
+
+function renderThread() {
+  const el = $("thread");
+  if (document.activeElement && el.contains(document.activeElement)) return; // don't redraw under the owner's fingers
+  const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  const runs = RUNS.slice().reverse();
+  const parts = [];
+  let day = "";
+  runs.forEach((r) => {
+    const d = new Date(r.started).toDateString();
+    if (d !== day) {
+      day = d;
+      const n = runs.filter((x) => new Date(x.started).toDateString() === d).length;
+      parts.push(`<div class="day">${ic("clock", DIM, 12)}${esc(dayLabel(r.started))}<span style="margin-left:auto">${n} ${n === 1 ? "turno" : "turnos"}</span></div>`);
+    }
+    parts.push(runBlock(r));
+  });
+  (S && S.bridge.pending || []).forEach((p) => parts.push(pendingBlock(p)));
+  if (!parts.length) parts.push('<div class="empty" style="padding:60px 32px">Todavía no hay tareas. Escríbele a Mark por WhatsApp o aquí abajo.</div>');
+  const otpVals = {};
+  el.querySelectorAll("[data-otp]").forEach((o) => (otpVals[o.dataset.otp] = [...o.querySelectorAll("input")].map((i) => i.value)));
+  const html = `<div style="min-height:100%;display:flex;flex-direction:column;justify-content:flex-end">${parts.join("")}</div>`;
+  if (el._h === html) return;
+  el.innerHTML = html; el._h = html;
+  el.querySelectorAll("[data-otp]").forEach((o) => { const v = otpVals[o.dataset.otp]; if (v) o.querySelectorAll("input").forEach((i, k) => (i.value = v[k] || "")); });
+  if (atBottom) el.scrollTop = el.scrollHeight;
+}
+
+function hourChart(hours) {
+  const now = new Date(nowMs()).getHours(), from = Math.max(0, now - 9), vals = hours.slice(from, now + 1);
+  const max = Math.max(1, ...vals), cw = 18, ch = 5, g = 2, lv = 7;
+  let r = "";
+  vals.forEach((v, i) => {
+    const k = v ? Math.max(1, Math.round(v / max * lv)) : 0, last = i === vals.length - 1;
+    for (let j = 0; j < lv; j++) r += `<rect x="${i * (cw + 6)}" y="${(lv - 1 - j) * (ch + g)}" width="${cw}" height="${ch}" fill="${j < k ? (last ? AMB : "#cfc9bd") : "#1d1b18"}"${j < k && !last ? ` opacity="${(0.45 + 0.5 * v / max).toFixed(2)}"` : ""}/>`;
+  });
+  const labels = vals.map((_, i) => `<span style="width:${cw}px;text-align:center">${from + i}</span>`).join("");
+  return `<svg aria-hidden="true" width="${vals.length * (cw + 6) - 6}" height="${lv * (ch + g) - g}" shape-rendering="crispEdges" style="display:block">${r}</svg><div class="m dim" style="display:flex;gap:6px;margin-top:8px;font-size:10.5px">${labels}</div>`;
+}
+function renderHiloAside() {
+  const b = S.bridge, t = S.today || {}, sys = S.system || {};
+  const five = win("five_hour"), week = win("seven_day");
+  const meter = (label, w, col) => w ? `<div style="margin-top:16px"><div class="m" style="display:flex;align-items:baseline;font-size:12px"><span class="mut">${label}</span><span class="dim" style="margin-left:auto;font-size:11px">${resets(w)}</span><span style="margin-left:10px">${pct(w)}%</span></div><div style="margin-top:8px">${cells(pct(w), 34, 6, 12, 2, col, "#211e1b")}</div></div>` : "";
+  const projects = Object.keys(b.projects || {}).sort().map((p) => `<div class="proj${p === b.project ? " on" : ""}" title="${esc(b.projects[p])}">${ic("folder", p === b.project ? AMB : DIM, 13)}<span>${esc(p)}</span>${p === b.project ? `<span style="margin-left:auto;font-size:11px;color:${AMB}">activo</span>` : ""}</div>`).join("");
+  const wa = sys.whatsapp === "connected", pend = (b.pending || []).length;
+  const claudeTxt = b.paused ? ["detenido", RED] : b.busy ? ["trabajando", AMB] : b.live ? ["en espera", TXT] : ["sin sesión", MUT];
+  setHTML($("hilo-aside"), `
+    <div class="cap">Hoy</div>
+    <div style="display:flex;gap:30px;margin-top:16px">
+      <div><div class="px" style="font-size:38px">${t.turns || 0}</div><div class="m dim" style="font-size:11.5px;margin-top:8px">turnos</div></div>
+      <div><div class="px" style="font-size:38px">$${(t.cost || 0).toFixed(2)}</div><div class="m dim" style="font-size:11.5px;margin-top:8px">gastado</div></div>
+    </div>
+    <div style="margin-top:22px">${hourChart(t.hours || new Array(24).fill(0))}</div>
+    <div class="hr"></div>
+    <div class="cap">Límites de Claude</div>
+    ${five || week ? meter("5 h", five, five && five.Utilization > 0.8 ? RED : AMB) + meter("semana", week, "#cfc9bd") : `<p class="m dim" style="margin-top:12px;font-size:12px">Se conocen con el próximo turno de Claude.</p>`}
+    <div class="hr"></div>
+    <div class="cap">Proyectos<span class="r" style="display:inline-flex;align-items:center;gap:6px">${glyph("claude", 12, true, false)}${esc(b.account)}</span></div>
+    <div style="margin-top:10px">${projects}</div>
+    ${b.session ? `<div class="m dim" style="margin-top:10px;font-size:11px">sesión ${esc(b.session.slice(0, 8))}</div>` : ""}
+    <div class="hr"></div>
+    <div class="cap">En vivo<a class="r" data-goto="sistema" style="display:inline-flex;align-items:center;gap:4px;color:${MUT}">sistema${ic("chr", MUT, 12)}</a></div>
+    <div class="live">
+      <div>${glyph("whatsapp", 20, wa)}<span><b style="color:${wa ? TXT : RED}">${wa ? "conectado" : sys.whatsapp === "waiting_qr" ? "falta QR" : "sin conexión"}</b><br>WhatsApp</span></div>
+      <div>${glyph("claude", 20, !b.paused)}<span><b style="color:${claudeTxt[1]}">${claudeTxt[0]}</b><br>Claude</span></div>
+      <div>${ic("lock", pend ? RED : DIM, 20, 1.6)}<span><b style="color:${pend ? RED : TXT}">${pend}</b><br>por aprobar</span></div>
+    </div>`);
+}
+
+// ---------- pendientes ----------
+const SRC = { whatsapp: ["whatsapp", "WhatsApp"], voice: ["voice", "nota de voz"], bar: ["bar", "barra"], console: ["console", "ventana"], claude: ["claude", "Claude"] };
+function srcTag(n) {
+  const s = SRC[n.source] || ["console", n.source || "ventana"];
+  const g = s[0] === "whatsapp" || s[0] === "claude" ? glyph(s[0], 12, true, false) : ic(s[0] === "voice" ? "mic" : s[0] === "bar" ? "bar" : "term", DIM, 12);
+  const when = sameDay(n.time, Date.now()) ? hm(n.time) : new Date(n.time).toLocaleDateString("es-MX", { day: "numeric", month: "short" });
+  return `<span>${g}${esc(s[1])} ${when}</span>`;
+}
+function renderNotes() {
+  const todo = NOTES.filter((n) => n.kind === "todo" && !n.done).sort((a, b) => (b.urgent - a.urgent) || (new Date(b.time) - new Date(a.time)));
+  const ideas = NOTES.filter((n) => n.kind === "idea" && !n.done);
+  const done = NOTES.filter((n) => n.done).sort((a, b) => new Date(b.doneAt || b.time) - new Date(a.doneAt || a.time)).slice(0, 8);
+  const urgent = todo.filter((n) => n.urgent).length;
+  setHTML($("note-counts"), `<span><span class="px">${todo.length}</span>por hacer</span><span><span class="px" style="color:${urgent ? RED : DIM}">${urgent}</span>${urgent === 1 ? "urgente" : "urgentes"}</span><span><span class="px" style="color:${BLU}">${ideas.length}</span>${ideas.length === 1 ? "idea" : "ideas"}</span>`);
+  setHTML($("todo-cap"), `${ic("flag", DIM, 12)}Por hacer<span class="r">primero lo urgente</span>`);
+  setHTML($("idea-cap"), `${ic("idea", DIM, 12)}Ideas`);
+  if (noteSel === null || !todo.some((n) => n.id === noteSel)) noteSel = todo.length ? todo[0].id : null;
+  const tags = (n) => (n.urgent ? `<span style="color:${RED}">${led(RED)}urgente</span>` : "") + (n.tags || []).map((t) => `<span>#${esc(t)}</span>`).join("");
+  const row = (n) => {
+    if (n.id === noteSel) {
+      const bare = (x) => (x || "").replace(/(^|\s)[#!]\S*/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+      const quote = n.origin && bare(n.origin) !== bare(n.text);
+      return `<div class="nopen"><div style="display:flex;align-items:center;gap:16px"><input type="checkbox" class="cb" data-done="${n.id}" aria-label="Marcar hecho"><span class="tx" style="flex:1;min-width:0">${esc(n.text)}</span><span class="nmeta">${tags(n)}</span></div>
+        ${quote ? `<div class="quote">${n.source === "voice" ? ic("mic", GRN, 16) : n.source === "whatsapp" ? glyph("whatsapp", 16, true, false) : ic("reply", DIM, 16)}<p>${esc(n.origin)}</p></div>` : ""}
+        <div class="nact"><span class="nmeta">${srcTag(n)}</span><span style="margin-left:auto;display:flex;gap:8px"><button class="btn ghost" data-del="${n.id}">${ic("x", MUT, 14)}Eliminar</button><button class="btn" data-ask="${n.id}">${monogram(11, AMB)}Pedírselo a Mark</button></span></div></div>`;
+    }
+    return `<div class="note"><input type="checkbox" class="cb" data-done="${n.id}" aria-label="Marcar hecho"><span class="tx" data-sel="${n.id}">${esc(n.text)}</span><span class="nmeta">${tags(n)}${srcTag(n)}</span></div>`;
+  };
+  setHTML($("todo"), todo.map(row).join("") || '<div class="empty">Nada pendiente. Escribe arriba o manda "anota …" por WhatsApp.</div>');
+  setHTML($("done"), done.length ? `<div class="cap" style="margin-top:26px">${ic("check", DIM, 12)}Hecho</div><div style="margin-top:6px">${done.map((n) => `<div class="note done"><input type="checkbox" class="cb" checked data-done="${n.id}" aria-label="Reabrir"><span class="tx">${esc(n.text)}</span><span class="nmeta"><span>${n.doneAt ? (sameDay(n.doneAt, Date.now()) ? "hecho " + hm(n.doneAt) : "hecho " + new Date(n.doneAt).toLocaleDateString("es-MX", { day: "numeric", month: "short" })) : "hecho"}</span><button class="btn ghost" data-del="${n.id}" aria-label="Eliminar" style="width:28px;height:28px;padding:0">${ic("x", DIM, 13)}</button></span></div>`).join("")}</div>` : "");
+  setHTML($("ideas"), ideas.map((n, i) => `<div class="idea"><span class="px" style="font-size:16px;color:#6f6a61;padding-top:2px">${String(i + 1).padStart(2, "0")}</span><div><p style="font-size:14.5px;line-height:1.45;overflow-wrap:anywhere">${esc(n.text)}</p>
+      <div style="display:flex;align-items:center;gap:6px;margin-top:10px"><span class="nmeta">${srcTag(n)}</span><button class="btn ghost" data-del="${n.id}" aria-label="Eliminar idea" style="margin-left:auto;width:28px;height:26px;padding:0">${ic("x", DIM, 13)}</button><button class="btn ghost" data-ask="${n.id}" style="height:26px;padding:0 8px;font-size:12.5px">${monogram(10, AMB)}Pedírselo a Mark</button></div></div></div>`).join("") || '<div class="empty">Sin ideas. Agrega #idea al anotar.</div>');
+  renderTimeline();
+}
+function renderTimeline() {
+  const today = NOTES.filter((n) => sameDay(n.time, Date.now())).sort((a, b) => new Date(a.time) - new Date(b.time));
+  if (!today.length) { setHTML($("timeline"), ""); return; }
+  const box = $("timeline").parentElement.clientWidth || 800, width = Math.max(300, box - 4);
+  const now = Date.now(), first = new Date(today[0].time).getTime();
+  const step = 15 * 60e3, t0 = Math.floor(Math.min(first, now - 3600e3) / step) * step - step, t1 = Math.ceil(now / step) * step + step;
+  const X = (t) => Math.round((t - t0) / (t1 - t0) * width);
+  let ticks = "", labels = "";
+  const tickEvery = t1 - t0 > 6 * 3600e3 ? 3600e3 : t1 - t0 > 3 * 3600e3 ? 30 * 60e3 : 15 * 60e3;
+  for (let t = t0; t <= t1; t += 5 * 60e3) {
+    const major = (t - t0) % tickEvery === 0;
+    ticks += `<rect x="${X(t)}" y="${major ? 34 : 38}" width="2" height="${major ? 8 : 4}" fill="${major ? "#5a554d" : "#34302b"}"/>`;
+    if (major) labels += `<span class="m dim" style="position:absolute;left:${X(t) - 18}px;width:38px;text-align:center;top:50px;font-size:10.5px">${hm(t)}</span>`;
+  }
+  // Notes close in time share one stem so their labels never pile up.
+  const clusters = [];
+  today.forEach((n) => {
+    const x = X(new Date(n.time).getTime()), last = clusters[clusters.length - 1];
+    if (last && x - last.x < 70) last.notes.push(n); else clusters.push({ x, notes: [n] });
+  });
+  let stems = "", tags = "";
+  clusters.forEach((c, i) => {
+    const urgent = c.notes.some((n) => n.urgent), col = urgent ? RED : c.notes.every((n) => n.kind === "idea") ? BLU : TXT, top = i % 2 ? 18 : 6, x = c.x;
+    stems += `<rect x="${x}" y="${top + 4}" width="2" height="${38 - top}" fill="${col}"/><rect x="${x - 2}" y="${top + 4}" width="6" height="6" fill="${col}"/>`;
+    const right = x < width - 220, label = c.notes.length === 1 ? esc(c.notes[0].text) : `${c.notes.length} notas, ${hm(c.notes[0].time)}`;
+    tags += `<span class="m" style="position:absolute;${right ? `left:${x + 12}px` : `right:${width - x + 10}px`};top:${top}px;font-size:11.5px;color:${urgent ? "#f2a6a6" : MUT};white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis">${label}</span>`;
+  });
+  setHTML($("timeline"), `<div style="margin-top:30px"><div class="cap">${ic("clock", DIM, 12)}Anotado hoy<span class="r">${today.length} ${today.length === 1 ? "nota" : "notas"}</span></div>
+    <div style="position:relative;height:70px;margin-top:22px"><svg aria-hidden="true" width="${width + 2}" height="44" shape-rendering="crispEdges" style="position:absolute;left:0;top:0"><rect x="0" y="42" width="${width + 2}" height="1" fill="#2c2925"/>${ticks}${stems}</svg>${labels}${tags}</div></div>`);
+}
+
+// ---------- conexiones ----------
+const NW = 214, NH = 64, BW = 900;
+function chamfer(pts, c = 10) {
+  let d = `M${pts[0][0]} ${pts[0][1]}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], [x2, y2] = pts[i + 1];
+    const l1 = Math.hypot(x1 - x0, y1 - y0), l2 = Math.hypot(x2 - x1, y2 - y1), k = Math.min(c, l1 / 2, l2 / 2);
+    d += ` L${(x1 - (x1 - x0) / l1 * k).toFixed(1)} ${(y1 - (y1 - y0) / l1 * k).toFixed(1)} L${(x1 + (x2 - x1) / l2 * k).toFixed(1)} ${(y1 + (y2 - y1) / l2 * k).toFixed(1)}`;
+  }
+  return d + ` L${pts[pts.length - 1][0]} ${pts[pts.length - 1][1]}`;
+}
+function along(pts, f) {
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  let t = total * f;
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, ay] = pts[i - 1], [bx, by] = pts[i], l = Math.hypot(bx - ax, by - ay);
+    if (t <= l) return [ax + (bx - ax) * t / l, ay + (by - ay) * t / l];
+    t -= l;
+  }
+  return pts[pts.length - 1];
+}
+function trace(pts, state) {
+  const d = chamfer(pts), c = SC[state] || OFF;
+  let s;
+  if (state === "ok") {
+    s = `<path d="${d}" stroke="${c}" stroke-width="7" opacity=".10" fill="none"/><path d="${d}" stroke="${c}" stroke-width="2" fill="none"/>`;
+    [0.32, 0.7].forEach((f) => { const [x, y] = along(pts, f); s += `<rect x="${(x - 6).toFixed(1)}" y="${(y - 6).toFixed(1)}" width="12" height="12" fill="${c}" opacity=".18"/><rect x="${(x - 3).toFixed(1)}" y="${(y - 3).toFixed(1)}" width="6" height="6" fill="#eafff1"/>`; });
+  } else if (state === "warn") s = `<path d="${d}" stroke="${c}" stroke-width="2" stroke-dasharray="6 5" fill="none" opacity=".9"/>`;
+  else s = `<path d="${d}" stroke="${c}" stroke-width="2" stroke-dasharray="2 6" fill="none" opacity="${state === "off" ? 1 : 0.75}" stroke-linecap="round"/>`;
+  const [x0, y0] = pts[0];
+  s += state === "ok" ? `<rect x="${x0 - 4}" y="${y0 - 4}" width="8" height="8" fill="${c}"/>` : `<rect x="${x0 - 5}" y="${y0 - 5}" width="10" height="10" fill="#0b0a09" stroke="${c}" stroke-width="2"/>`;
+  return s;
+}
+function node(x, y, c) {
+  const lit = c.state === "ok";
+  const short = { ok: "", warn: c.text, bad: c.text, off: c.text || "sin configurar" }[c.state] || c.text;
+  return `<button class="node ${c.state}" data-conn="${esc(c.name)}" style="left:${x}px;top:${y}px;width:${NW}px;height:${NH}px" aria-label="${esc(c.name)}: ${esc(c.text)}">
+      ${lit ? glyph(c.key, 24, true, true) : glyph(c.key, 24, false, false, c.state === "warn" ? DIM : "#6d6860")}
+      <span style="min-width:0;flex:1"><span class="nm" style="display:block;color:${lit ? TXT : "#d6d1c7"}">${esc(c.name)}</span><span class="ac" style="display:block">${esc(c.account || c.method || "")}</span></span>
+      <span style="align-self:flex-start;margin-top:12px">${led(SC[c.state] || OFF, lit)}</span></button>` +
+    (lit ? "" : `<span class="nlab" style="left:${x}px;top:${y + NH + 6}px;width:${NW}px;color:${SC[c.state] || DIM}">${esc(short)}</span>`);
+}
+function renderBoard() {
+  const conns = (S.system && S.system.connections) || [];
+  const top = conns.filter((c) => c.group === "channel"), left = conns.filter((c) => c.group === "dev"), right = conns.filter((c) => c.group !== "channel" && c.group !== "dev");
+  const rows = Math.max(left.length, right.length, 3), colTop = 190, colH = rows * 96 - 32;
+  const CX = BW / 2, CY = colTop + colH / 2, CW = 176, CH = Math.max(136, Math.max(left.length, right.length) * 22 + 24);
+  const CL = CX - CW / 2, CR = CX + CW / 2, CT = CY - CH / 2, BH = colTop + colH + 50;
+  let svg = "", nodes = "", lit = "";
+  const pin = (x, y, c, side) => (lit += side === "t" ? `<rect x="${x - 3}" y="${CT - 9}" width="6" height="9" fill="${c}"/>` : side === "l" ? `<rect x="${CL - 9}" y="${y - 3}" width="9" height="6" fill="${c}"/>` : `<rect x="${CR}" y="${y - 3}" width="9" height="6" fill="${c}"/>`);
+  top.forEach((c, i) => {
+    const cx = CX + (i - (top.length - 1) / 2) * 246, px = CX + (i - (top.length - 1) / 2) * 44;
+    nodes += node(cx - NW / 2, 28, c);
+    svg += trace(Math.abs(cx - px) < 1 ? [[cx, 28 + NH], [px, CT]] : [[cx, 28 + NH], [cx, 150], [px, 150], [px, CT]], c.state);
+    pin(px, CT, SC[c.state] || OFF, "t");
+  });
+  const side = (list, isLeft) => {
+    const n = list.length, gap = n > 1 ? Math.min(22, (CH - 30) / (n - 1)) : 0;
+    const startY = isLeft ? colTop : CY - (n * 96 - 32) / 2;
+    const items = list.map((c, i) => ({ c, ny: startY + i * 96 + NH / 2, py: CY + (i - (n - 1) / 2) * gap, y: startY + i * 96 }));
+    const down = items.filter((it) => it.py - it.ny > 3), up = items.filter((it) => it.ny - it.py > 3).reverse();
+    const lane = new Map();
+    down.forEach((it, k) => lane.set(it, k));
+    up.forEach((it, k) => lane.set(it, k));
+    items.forEach((it) => {
+      const nx = isLeft ? 14 : BW - 14 - NW, edge = isLeft ? nx + NW : nx, cpuEdge = isLeft ? CL : CR;
+      nodes += node(nx, it.y, it.c);
+      if (!lane.has(it)) svg += trace([[edge, it.ny], [cpuEdge, it.ny]], it.c.state), pin(cpuEdge, it.ny, SC[it.c.state] || OFF, isLeft ? "l" : "r");
+      else {
+        const lx = isLeft ? CL - 30 - lane.get(it) * 30 : CR + 30 + lane.get(it) * 30;
+        svg += trace([[edge, it.ny], [lx, it.ny], [lx, it.py], [cpuEdge, it.py]], it.c.state);
+        pin(cpuEdge, it.py, SC[it.c.state] || OFF, isLeft ? "l" : "r");
+      }
+    });
+  };
+  side(left, true); side(right, false);
+  let deco = "";
+  for (let k = 0; k * 20 + 18 < CW; k++) { const t = CL + 18 + k * 20; deco += `<rect x="${t - 2}" y="${CT - 7}" width="4" height="7" fill="#3a3631"/><rect x="${t - 2}" y="${CT + CH}" width="4" height="7" fill="#3a3631"/>`; }
+  for (let k = 0; k * 20 + 18 < CH; k++) { const t = CT + 18 + k * 20; deco += `<rect x="${CL - 7}" y="${t - 2}" width="7" height="4" fill="#3a3631"/><rect x="${CR}" y="${t - 2}" width="7" height="4" fill="#3a3631"/>`; }
+  const b = S.bridge;
+  const html = `<svg aria-hidden="true" width="${BW}" height="${BH}" style="position:absolute;left:0;top:0">
+      <rect x="${CL - 30}" y="${CT - 30}" width="${CW + 60}" height="${CH + 60}" rx="20" fill="${AMB}" opacity=".035"/>${svg}<g shape-rendering="crispEdges">${deco}${lit}</g></svg>
+    <div class="cpu" style="left:${CL}px;top:${CT}px;width:${CW}px;height:${CH}px"><span style="position:absolute;left:9px;top:9px;width:7px;height:7px;border-radius:4px;border:1.5px solid #5a5248"></span>
+      ${wordmark(30, TXT, "#9a6f2c", 1, ["rgba(232,184,106,.35)", 10])}<div class="m" style="font-size:11px;color:${MUT};text-align:center;line-height:1.5">${esc(b.account)}<br>${esc(b.project)}</div></div>
+    ${top.length ? `<span class="silk" style="left:${CX - (top.length - 1) / 2 * 246 - NW / 2}px;top:4px">CANALES DE MARK</span>` : ""}
+    ${left.length ? `<span class="silk" style="left:14px;top:${colTop - 28}px">DESARROLLO</span>` : ""}
+    ${right.length ? `<span class="silk" style="right:14px;top:${CY - (right.length * 96 - 32) / 2 - 28}px">GOOGLE Y TRABAJO</span>` : ""}
+    ${nodes}`;
+  const board = $("board");
+  board.style.width = BW + "px"; board.style.height = BH + "px";
+  setHTML(board, html);
+  board._bh = BH;
+  fitBoard();
+}
+function fitBoard() {
+  const board = $("board"), wrap = $("board-wrap");
+  if (!board._bh || !wrap.clientWidth) return;
+  const k = Math.max(0.6, Math.min(1.08, (wrap.clientWidth - 54) / BW, (wrap.clientHeight - 44 - 40) / board._bh));
+  board.style.transform = `scale(${k})`;
+  $("board-box").style.height = Math.ceil(board._bh * k) + "px";
+}
+function renderConn() {
+  const conns = (S.system && S.system.connections) || [];
+  const n = (st) => conns.filter((c) => c.state === st).length;
+  setHTML($("conn-counts"), `<span><span class="px" style="color:${GRN}">${n("ok")}</span>${n("ok") === 1 ? "lista" : "listas"}</span><span><span class="px" style="color:${AMB}">${n("warn")}</span>por revisar</span><span><span class="px" style="color:${RED}">${n("bad") + n("off")}</span>por conectar</span>
+    <button class="btn" data-action="recheck" style="align-self:center;margin-left:6px">${ic("refresh", TXT, 14)}Revisar ahora</button>`);
+  const checked = conns.map((c) => c.checked).filter(Boolean).sort().pop();
+  setHTML($("legend"), `<span><svg width="34" height="8" aria-hidden="true"><path d="M0 4h34" stroke="${GRN}" stroke-width="2"/><rect x="14" y="1" width="6" height="6" fill="#eafff1"/></svg>conectada</span>
+    <span><svg width="34" height="8" aria-hidden="true"><path d="M0 4h34" stroke="${AMB}" stroke-width="2" stroke-dasharray="6 5"/></svg>por revisar</span>
+    <span><svg width="34" height="8" aria-hidden="true"><path d="M1 4h33" stroke="${RED}" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"/></svg>sin conectar</span>
+    ${checked ? `<span style="margin-left:auto;color:${DIM}">última revisión ${esc(checked)}</span>` : ""}`);
+  renderBoard();
+  // Fixes, worst first; identical fixes (the claude.ai connectors) share one card.
+  const order = { bad: 0, off: 1, warn: 2 };
+  const groups = [];
+  conns.filter((c) => c.state !== "ok").sort((a, b) => order[a.state] - order[b.state]).forEach((c) => {
+    const key = (c.action ? c.action.id : c.name) + "|" + c.text;
+    const g = groups.find((x) => x.key === key);
+    if (g) g.list.push(c); else groups.push({ key, list: [c] });
+  });
+  const card = (g) => {
+    const c = g.list[0], col = SC[c.state] || DIM, many = g.list.length > 1;
+    const title = g.list.map((x) => esc(x.name)).join(", ");
+    const steps = (c.steps || []).map((s, i) => `<li><span class="px">${i + 1}</span><span>${esc(s)}</span></li>`).join("");
+    const copy = c.command ? `<div class="copy">${pm(AMB, 10)}<span class="code" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.command)}</span><button class="btn ghost" data-copy="${esc(c.command)}" aria-label="Copiar ${esc(c.command)}" style="height:26px;width:30px;padding:0">${ic("copy", MUT, 14)}</button></div>` : "";
+    const act = c.action ? `<div style="display:flex;gap:8px;margin-top:12px"><button class="btn${c.action.primary ? " pri" : ""}" data-action="${esc(c.action.id)}">${esc(c.action.label)}${/^Abrir (Google|claude)/.test(c.action.label) ? ic("out", c.action.primary ? "#1b1407" : TXT, 13, 2) : ""}</button></div>` : "";
+    return `<div class="act" id="act-${esc(c.name)}" data-names="${esc(g.list.map((x) => x.name).join("|"))}">
+      <div class="tile" style="${many ? "border:0" : ""}">${many ? "" : glyph(c.key, 18, true, false)}</div>
+      <div style="min-width:0">${many ? `<div style="display:flex;gap:8px;margin:-2px 0 8px">${g.list.map((x) => glyph(x.key, 16, true, false)).join("")}</div>` : ""}
+        <div style="display:flex;align-items:center;gap:10px"><span style="font-size:15px;font-weight:600">${title}</span><span class="m" style="margin-left:auto;display:inline-flex;align-items:center;gap:7px;font-size:11.5px;color:${col};white-space:nowrap">${led(col)}${esc(c.text)}</span></div>
+        ${c.account ? `<p class="m dim" style="margin-top:4px;font-size:11.5px">${esc(c.account)}</p>` : ""}
+        ${steps ? `<ol class="steps">${steps}</ol>` : ""}${copy}${act}
+      </div></div>`;
+  };
+  setHTML($("conn-side"), `<div class="cap">Para conectar<span class="r">${groups.length} ${groups.length === 1 ? "pendiente" : "pendientes"}</span></div>` +
+    (groups.map(card).join("") || `<div class="empty">Todo conectado.</div>`));
+}
+
+// ---------- sistema ----------
+const SVC_NAME = { whatsapp: "WhatsApp", claude: "Claude Code", mcp: "Servidor MCP", whisper: "Whisper", voice: "Voz", bar: "Barra", git: "Guardia de git", ntfy: "Alertas" };
+const SVC_UNIT = { whatsapp: "mensajes", claude: "herramientas", mcp: "llamadas" };
+function renderSystem() {
+  const b = S.bridge, sys = S.system || {}, t = S.today || {}, res = sys.resources || {};
+  const svcs = sys.services || [];
+  const issues = svcs.filter((s) => s.state === "warn" || s.state === "bad").length, on = svcs.filter((s) => s.state !== "off").length;
+  setHTML($("sys-sub"), `Mark en línea desde hace ${sys.started ? dur((nowMs() - new Date(sys.started)) / 1000) : "un momento"}. ${on - issues} de ${on} servicios sin problemas.`);
+  const five = win("five_hour"), week = win("seven_day");
+  const sig = (label, big, unit, bar, note, col = TXT) => `<div class="sig"><div class="cap">${label}</div><div class="v"><span class="px" style="color:${col}">${big}</span><span class="m dim" style="font-size:12px">${unit}</span></div><div style="margin-top:16px">${bar}</div><div class="m dim" style="margin-top:10px;font-size:11.5px">${note}</div></div>`;
+  const pts = (res.claude || []).filter((v) => v > 0), last = pts.length ? Math.round(pts[pts.length - 1]) : 0, mark = Math.round(res.mark || 0);
+  let mem = "";
+  if (pts.length) {
+    const max = Math.max(...pts), series = (res.claude || []).slice(-48);
+    mem = `<svg aria-hidden="true" width="${series.length * 6 - 1}" height="24" shape-rendering="crispEdges" style="display:block">${series.map((v, i) => { const h = v > 0 ? Math.max(2, Math.round(v / max * 24 / 2) * 2) : 0; return h ? `<rect x="${i * 6}" y="${24 - h}" width="5" height="${h}" fill="${LIT.claude}" opacity="${i === series.length - 1 ? 1 : 0.6}"/>` : `<rect x="${i * 6}" y="22" width="5" height="2" fill="#24211d"/>`; }).join("")}</svg>`;
+  }
+  setHTML($("band"),
+    (five ? sig("Límite de 5 h", pct(five), "%", cells(pct(five), 40, 5, 12, 2, pct(five) > 80 ? RED : AMB), resets(five) || "ventana de 5 horas", AMB) : sig("Límite de 5 h", '<span class="m" style="font-size:15px">sin datos</span>', "", cells(0, 40, 5, 12, 2), "se conoce con el próximo turno", DIM)) +
+    (week ? sig("Semana", pct(week), "%", cells(pct(week), 40, 5, 12, 2, "#cfc9bd"), resets(week) || "de tu plan semanal") : sig("Semana", '<span class="m" style="font-size:15px">sin datos</span>', "", cells(0, 40, 5, 12, 2), "se conoce con el próximo turno", DIM)) +
+    sig("Hoy", t.turns || 0, `turnos, $${(t.cost || 0).toFixed(2)}`, hoursBar(t.hours || []), t.avgSecs ? "promedio " + dur(t.avgSecs) + " por turno" : "sin turnos todavía") +
+    `<div class="sig"><div class="cap">Memoria</div><div class="v" style="gap:18px"><span style="display:flex;align-items:baseline;gap:8px"><span class="px">${mark || "?"}</span><span class="m dim" style="font-size:12px">MB mark</span></span><span style="display:flex;align-items:baseline;gap:8px"><span class="px" style="color:${pts.length ? LIT.claude : DIM}">${last || "0"}</span><span class="m dim" style="font-size:12px">MB claude</span></span></div>
+      <div style="margin-top:12px;min-height:24px">${mem}</div><div class="m dim" style="margin-top:8px;font-size:11.5px">${pts.length ? `claude, últimos ${Math.min(48, (res.claude || []).length)} min` : "Claude no está corriendo ahora"}</div></div>`);
+  const rows = svcs.map((s) => {
+    const key = s.key || s.name, col = s.state === "ok" ? GRN : SC[s.state] || OFF;
+    const word = { ok: "activo", warn: "atención", bad: "falla", off: "apagado" }[s.state] || s.state;
+    const spark = s.spark && s.spark.length ? s.spark : null, sum = spark ? spark.reduce((a, v) => a + v, 0) : 0;
+    const icon = key === "claude" || key === "whatsapp" || key === "git" || key === "ntfy" ? glyph(key, 18, s.state !== "off" && s.state !== "bad") : glyph(key, 18, s.state !== "off", false, s.state === "warn" ? AMB : null);
+    const metric = spark ? `${sum}<small>${SVC_UNIT[key] || "eventos"} en 1 h</small>` : s.since ? `${esc(s.since)}<small>en línea</small>` : "";
+    const ex = (s.state === "warn" || s.state === "bad") && (s.action || key === "bar") ? `<div class="ex"><span style="color:${s.state === "bad" ? "#f2b0b0" : "#e9cf9f"}">${key === "bar" && s.state === "warn" ? "La barra funciona, pero sin el atajo registrado responde un poco más lento." : esc(s.detail)}</span>${s.action ? `<button class="btn${s.action.primary ? " pri" : ""}" data-action="${esc(s.action.id)}" style="margin-left:auto;height:30px">${esc(s.action.label)}</button>` : ""}</div>` : "";
+    return `<div class="svc ${s.state === "warn" || s.state === "bad" ? s.state : ""}"><span class="m" style="display:inline-flex;align-items:center;gap:10px;font-size:12px;color:${col}">${led(col, s.state !== "off")}${word}</span>
+      <span class="nm">${icon}${esc(SVC_NAME[key] || s.name)}</span><span class="dt">${esc(s.detail)}${s.since && spark ? `<br><span class="dim" style="font-size:11px">en línea ${esc(s.since)}</span>` : ""}</span>
+      <span class="hm" style="padding-right:24px">${spark ? heat(spark.slice(-60), key === "mcp" ? "#cfc9bd" : LIT[key] || "#cfc9bd", 5, 18, 2, true) : `<span class="m dim" style="font-size:11.5px">sin registro de actividad</span>`}</span><span class="me">${metric}</span>${ex}</div>`;
+  }).join("");
+  setHTML($("svc"), `<div class="svc head cap"><span>Estado</span><span>Servicio</span><span>Detalle</span><span class="hm" style="display:flex;justify-content:space-between;max-width:442px;padding-right:24px"><span>hace 60 min</span><span>ahora</span></span><span style="text-align:right">Medida</span></div>` + rows);
+  const slots = Array.from({ length: b.maxBadCodes || 3 }, (_, i) => `<span style="width:26px;height:26px;display:inline-block;${i < b.badCodes ? `background:${RED};box-shadow:0 0 10px ${RED}88` : "border:1.5px dashed #4a463f"}"></span>`).join("");
+  const killBtn = b.paused ? "" : `<button class="btn no" data-kill>${ic("power", "#f4a3a3", 14, 2)}${killArmed > Date.now() ? "Confirmar: detener todo" : "Detener todo"}</button>`;
+  setHTML($("sec"), `
+    <div><span style="filter:drop-shadow(0 0 8px ${b.totp ? "rgba(127,212,155,.45)" : "rgba(240,128,128,.4)"})">${ic("shield", b.totp ? GRN : RED, 26, 1.6)}</span><div><div class="t">${b.totp ? "Autenticador activo" : "Sin autenticador"}</div><p>${b.totp ? "Las acciones críticas piden un código de 6 dígitos." : "Configura TOTP para aprobar acciones críticas."}${b.tainted ? "<br>Hay contenido externo en la sesión; las aprobaciones llevan aviso." : ""}</p></div></div>
+    <div><div style="display:flex;gap:6px;margin-top:2px">${slots}</div><div><div class="t">${b.badCodes} de ${b.maxBadCodes} códigos fallidos</div><p>Al llegar a ${b.maxBadCodes}, Mark se detiene solo.</p></div></div>
+    <div style="background:radial-gradient(380px 140px at 20% 50%,rgba(240,128,128,.07),rgba(240,128,128,0) 70%)"><span class="switch${b.paused ? " down" : ""}" aria-hidden="true"><i></i><b></b></span>
+      <div style="flex:1;min-width:0"><div class="t">${b.paused ? "Mark está detenido" : "Interruptor armado"}</div><p class="m" style="font-size:12px">${b.paused ? "Manda /start con tu código por WhatsApp para reanudar" : "/kill desde WhatsApp o este botón lo detiene todo"}</p></div>${killBtn}</div>`);
+}
+function hoursBar(hours) {
+  const now = new Date(nowMs()).getHours(), vals = hours.slice(0, now + 1), max = Math.max(1, ...vals);
+  return `<svg aria-hidden="true" width="${Math.max(1, vals.length) * 9 - 2}" height="12" shape-rendering="crispEdges" style="display:block">${vals.map((v, i) => `<rect x="${i * 9}" width="7" height="12" fill="${v ? (i === now ? AMB : "#cfc9bd") : "#24211d"}"${v && i !== now ? ` opacity="${(0.35 + 0.65 * v / max).toFixed(2)}"` : ""}/>`).join("")}</svg>`;
 }
 
 // ---------- splash ----------
 function renderSplash() {
   const svcs = (S.system && S.system.services) || [];
-  const allOk = svcs.every((s) => s.state === "ok" || s.state === "off");
-  $("splash-status").innerHTML = `<span style="width:7px;height:7px;border-radius:4px;background:${allOk ? GREEN : AMBER};box-shadow:0 0 0 3px ${allOk ? "rgba(111,207,151,.15)" : "rgba(232,184,106,.15)"}"></span>${allOk ? "SYSTEM ONLINE. ALL GOOD." : "SYSTEM ONLINE. REVISA LOS AVISOS."}`;
-  $("splash-rows").innerHTML = svcs.map((s) => `<div style="display:grid;grid-template-columns:20px 150px minmax(0,1fr);column-gap:12px;align-items:center;padding:9px 16px;border-top:1px solid #18181b">${ic({ ok: "ok", warn: "warn", bad: "x", off: "x" }[s.state], { ok: GREEN, warn: AMBER, bad: RED, off: "#4a4a52" }[s.state])}<span>${esc(s.name)}</span><span class="dim" style="font-family:var(--sans)">${esc(s.detail)}</span></div>`).join("").replace("border-top:1px solid #18181b", "");
-  if (!splashDone) { splashDone = true; setTimeout(() => $("splash").classList.add("gone"), 1700); }
-}
-$("splash").onclick = () => $("splash").classList.add("gone");
-
-// ---------- hilo ----------
-function renderSide() {
-  const b = S.bridge;
-  $("projects").innerHTML = Object.entries(b.projects || {}).sort().map(([name, dir]) => {
-    const on = name === b.project;
-    return `<div class="proj ${on ? "on" : ""}" title="${esc(dir)}">${ic("folder", on ? AMBER : "#5a5a62")}${esc(name)}</div>`;
+  const ready = svcs.filter((s) => s.state === "ok").length, total = svcs.filter((s) => s.state !== "off").length;
+  const rows = svcs.map((s) => {
+    const key = s.key || s.name, col = s.state === "ok" ? GRN : SC[s.state] || OFF;
+    const word = { ok: "listo", warn: "aviso", bad: "falla", off: "apagado" }[s.state] || s.state;
+    return `<div class="bl"><span style="display:inline-flex;align-items:center;gap:8px;color:${col}">${led(col, s.state !== "off")}${word}</span>${glyph(key, 15, s.state !== "off", false)}<span>${esc(SVC_NAME[key] || s.name)}</span><span style="${s.state === "warn" ? "color:#e9cf9f" : ""}">${esc(s.detail)}</span><span class="dim">${esc(s.since || "")}</span></div>`;
   }).join("");
-  const today = new Date().toDateString(), count = { WhatsApp: 0, Barra: 0, "Voz en la PC": 0 };
-  RUNS.forEach((r) => { if (new Date(r.started).toDateString() === today) count[origin(r).src]++; });
-  $("origins").innerHTML = [["wa", "WhatsApp"], ["bar", "Barra"], ["mic", "Voz en la PC"]].map(([i, n]) => `<div style="display:flex;align-items:center;gap:10px;padding:6px 10px;color:#8b8b94">${ic(i, "#5a5a62")}${n}<span class="mono" style="margin-left:auto;font-size:11px;color:#5a5a62">${count[n] || ""}</span></div>`).join("");
-  $("side-foot").innerHTML = `<div style="display:flex;align-items:center;gap:8px">${ic("user")}${esc(b.account)}</div><div style="display:flex;align-items:center;gap:8px">${ic("shield", b.totp ? GREEN : RED)}${b.totp ? "TOTP activo" : "Sin TOTP"}<span class="k" style="margin-left:auto">/kill</span></div>`;
-  $("composer-chips").innerHTML = `<span class="chip">${ic("folder")}${esc(b.project)}</span><span class="chip">${ic("user")}${esc(b.account)}</span><span class="chip">${b.session ? "sesión " + esc(b.session.slice(0, 8)) : "sesión nueva"}</span>`;
+  setHTML($("boot"), `<div style="display:flex;align-items:center;gap:14px;margin-bottom:12px"><span class="cap">Arranque</span><span style="flex:1;min-width:0;overflow:hidden">${cells(total ? ready / total * 100 : 0, 64, 6, 8, 2, AMB)}</span><span class="m" style="font-size:12px">${ready} de ${total} listos</span></div><div style="border-top:1px solid var(--line);padding-top:8px">${rows}</div>`);
 }
-
-function runBlock(r) {
-  const o = origin(r), running = r.status === "running";
-  const secs = ((r.finished ? new Date(r.finished) : new Date(S.now)) - new Date(r.started)) / 1000;
-  const status = running
-    ? `<span class="chip warn">${ic("spin", "spin")}Trabajando</span><button class="btn" data-stop style="height:24px;padding:0 8px;font-size:12px">${ic("stop")}Detener</button>`
-    : r.status === "ok" ? `<span class="chip ok">${ic("check")}Listo</span>` : r.status === "killed" ? `<span class="chip">${ic("stop")}Detenido</span>` : `<span class="chip bad">${ic("x")}Error</span>`;
-  const shown = (r.tools || []).slice(-8);
-  const tools = shown.map((t, i) => `<div class="tool"><span style="color:#34343a">${i === shown.length - 1 ? "└" : "├"}</span><span style="color:#c4c4cc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(toolName(t.tool))}</span><span class="cmd">${esc(toolText(t))}</span>${running && i === shown.length - 1 ? ic("spin", "spin") : ic("check", GREEN)}</div>`).join("");
-  const more = r.tools && r.tools.length > 8 ? `<div style="color:#5a5a62;font-size:11px;padding-left:28px">y ${r.tools.length - 8} antes</div>` : "";
-  const rep = replies(r);
-  const kind = o.kind + (r.tools && r.tools.length ? `, ${r.tools.length} ${r.tools.length === 1 ? "herramienta" : "herramientas"}` : "") + (rep.length && !running ? (o.src === "WhatsApp" ? ", respondido por WhatsApp" : ", respondido en la PC") : "");
-  return `<article class="blk" style="${running ? "background:#0e0e10" : ""}">
-    <div class="when"><span style="color:#a1a1aa">${hm(r.started)}</span><span style="display:flex;align-items:center;gap:6px">${ic(o.icon)}${o.src === "Voz en la PC" ? "voz" : o.src.toLowerCase()}</span></div>
-    <div style="display:flex;flex-direction:column;gap:10px;min-width:0">
-      <div style="display:flex;align-items:flex-start;gap:12px"><span style="color:#f4f4f5;font-size:15px;white-space:pre-wrap;min-width:0">${esc(cleanPrompt(r.prompt) || "(sin texto)")}</span><span style="margin-left:auto;display:flex;align-items:center;gap:12px;font:12px var(--mono);color:#6b6b74;flex:none">${dur(secs)}${status}</span></div>
-      <div style="font:12px var(--mono);color:#6b6b74">${kind}</div>
-      ${tools ? `<div class="well">${more}${tools}</div>` : ""}
-      ${rep.length ? `<div class="md" style="line-height:1.65;color:#d4d4d8">${rep.map(md).join("<br>")}${running ? '<span class="caret"></span>' : ""}</div>` : running ? '<div><span class="caret"></span></div>' : ""}
-      ${r.error ? `<div style="color:${RED};font-size:13px">${esc(r.error)}</div>` : ""}
-    </div></article>`;
-}
-
-function pendingBlock(p) {
-  const left = (icon, label, color) => `<div class="when" style="color:${color}"><span>${hm(p.created)}</span><span style="display:flex;align-items:center;gap:6px">${ic(icon)}${label}</span></div>`;
-  const left2 = `<span class="chip">${ic("clock")}${dur((new Date(p.expires) - new Date(S.now)) / 1000)}</span>`;
-  if (p.kind === "question") {
-    const opts = (p.options || []).map((o, i) => `<button class="chip info" data-reply="${i + 1}" style="cursor:pointer;height:28px">${esc(o)}</button>`).join("");
-    return `<article class="blk" style="background:rgba(130,170,255,.03);border-top:1px solid rgba(130,170,255,.2);border-bottom-color:rgba(130,170,255,.2);margin-top:-1px">
-      ${left("q", "pregunta", "#9fb0cc")}
-      <div style="display:flex;flex-direction:column;gap:12px">
-        <div style="display:flex;align-items:center;gap:12px"><span style="color:#f4f4f5;font-size:15px">${esc(p.question)}</span><span style="margin-left:auto">${left2}</span></div>
-        ${opts ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${opts}</div>` : ""}
-        <form data-answer style="display:flex;gap:8px;max-width:640px"><input class="plain" style="border:1px solid #232327;border-radius:8px;padding:0 10px;height:32px" placeholder="Escribe tu respuesta"><button class="btn">Responder</button></form>
-      </div></article>`;
-  }
-  const crit = p.needTotp;
-  return `<article class="blk" style="background:rgba(232,184,106,.035);border-top:1px solid rgba(232,184,106,.22);border-bottom-color:rgba(232,184,106,.22);margin-top:-1px">
-    ${left("lock", "aprobación", "#b8a27c")}
-    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:18px">
-      <div style="flex:1 1 320px;display:flex;flex-direction:column;gap:8px;min-width:0">
-        <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip warn">${crit ? "Crítica" : "Confirmar"}</span>${crit ? '<span class="chip warn">Requiere código</span>' : ""}${left2}</div>
-        <code class="mono" style="font-size:14px;color:#f4f4f5;white-space:pre-wrap;word-break:break-all">${esc(p.detail)}</code>
-        <span style="font-size:13px;color:#8b8b94">${esc(p.reason)}</span>
-      </div>
-      ${crit ? `<div class="otp" data-otp="${p.id}">${"<input inputmode=numeric maxlength=1>".repeat(6)}</div>` : ""}
-      <div style="display:flex;gap:8px"><button class="btn pri" data-approve="${p.id}" data-crit="${crit ? 1 : ""}">Aprobar</button><button class="btn" data-reply="no ${p.id}" style="background:transparent">Rechazar</button></div>
-    </div></article>`;
-}
-
-function renderThread() {
-  const el = $("thread"), atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
-  const blocks = RUNS.slice().reverse().map(runBlock);
-  (S.bridge.pending || []).forEach((p) => blocks.push(pendingBlock(p)));
-  if (!blocks.length) blocks.push('<div class="empty" style="padding:60px">Todavía no hay tareas. Escríbele a Mark por WhatsApp o aquí abajo.</div>');
-  const otpVals = {};
-  el.querySelectorAll("[data-otp]").forEach((o) => (otpVals[o.dataset.otp] = [...o.querySelectorAll("input")].map((i) => i.value)));
-  const focused = document.activeElement && el.contains(document.activeElement);
-  if (focused) return; // don't redraw under the owner's fingers
-  el.innerHTML = blocks.join("");
-  el.querySelectorAll("[data-otp]").forEach((o) => { const v = otpVals[o.dataset.otp]; if (v) o.querySelectorAll("input").forEach((i, k) => (i.value = v[k] || "")); });
-  if (atBottom) el.scrollTop = el.scrollHeight;
-}
-
-function renderHiloAside() {
-  const b = S.bridge, sys = S.system || {}, t = S.today || {};
-  const win = (k) => (b.rate && b.rate.Windows && b.rate.Windows[k]) || null;
-  const five = win("five_hour"), week = win("seven_day");
-  const bar = (label, w, color) => w ? `<div style="display:flex;justify-content:space-between;color:#8b8b94"><span>${label}</span><span style="color:${color}">${Math.round(w.Utilization * 100)}%</span></div><div class="bar6"><div style="width:${Math.min(100, w.Utilization * 100)}%;background:${color}"></div></div>` : "";
-  const svcs = (sys.services || []).filter((s) => s.state !== "off").slice(0, 6).map((s) => `<div style="display:flex;align-items:center;gap:8px">${ic({ ok: "ok", warn: "warn", bad: "x" }[s.state], { ok: GREEN, warn: AMBER, bad: RED }[s.state])}${esc(s.name)}<span style="margin-left:auto;color:#4a4a52">${spark((s.spark || []).slice(-10))}</span></div>`).join("");
-  const badConn = (sys.connections || []).filter((c) => c.state === "bad").length;
-  const open = NOTES.filter((n) => !n.done).slice(0, 5).map((n) => `<label style="display:flex;align-items:center;gap:10px;color:#d4d4d8"><input type="checkbox" class="cb" data-done="${n.id}">${esc(n.text)}</label>`).join("");
-  $("hilo-aside").innerHTML = `
-    <section style="display:flex;flex-direction:column;gap:10px"><div class="cap">Hoy</div>
-      <div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 28px var(--sans);color:#f4f4f5">${t.turns || 0}</span><span style="color:#6b6b74">turnos</span><span style="margin-left:auto;font:600 20px var(--sans)">$${(t.cost || 0).toFixed(2)}</span></div>
-      ${bar("Límite de 5 h", five, five && five.Utilization > .8 ? RED : AMBER)}${bar("Semana", week, "#a1a1aa")}</section>
-    <section style="display:flex;flex-direction:column;gap:9px"><div class="cap">Servicios</div>${svcs}
-      ${badConn ? `<a data-goto="sistema" style="display:flex;align-items:center;gap:6px">${badConn} ${badConn === 1 ? "conexión por resolver" : "conexiones por resolver"}${ic("out")}</a>` : ""}</section>
-    <section style="display:flex;flex-direction:column;gap:10px;font:13px var(--sans)"><div class="cap">Pendientes</div>${open || '<div style="color:#6b6b74">Nada pendiente.</div>'}
-      <a data-goto="pendientes" style="display:flex;align-items:center;gap:6px;font-size:12px">${ic("idea")}Pendientes e ideas</a></section>`;
-}
-
-// ---------- pendientes ----------
-function renderNotes() {
-  const counts = { all: NOTES.length, todo: NOTES.filter((n) => n.kind === "todo" && !n.done).length, idea: NOTES.filter((n) => n.kind === "idea" && !n.done).length, done: NOTES.filter((n) => n.done).length };
-  const f = (id, name) => `<button class="chip" data-filter="${id}" style="height:28px;padding:0 12px;cursor:pointer;${noteFilter === id ? "background:#ededef;color:#0b0b0c;border-color:#ededef" : ""}">${name}<span style="opacity:.55">${counts[id]}</span></button>`;
-  $("note-filters").innerHTML = f("all", "Todo") + f("todo", "Pendientes") + f("idea", "Ideas") + f("done", "Hechos");
-  let list = NOTES.filter((n) => noteFilter === "all" || (noteFilter === "done" ? n.done : n.kind === noteFilter && !n.done));
-  const groups = [];
-  if (noteFilter === "all") {
-    groups.push(["Pendientes", list.filter((n) => n.kind === "todo" && !n.done)], ["Ideas", list.filter((n) => n.kind === "idea" && !n.done)], ["Hechos", list.filter((n) => n.done).slice(0, 10)]);
-  } else groups.push([{ todo: "Pendientes", idea: "Ideas", done: "Hechos" }[noteFilter], list]);
-  if (noteSel === null && list.length) noteSel = list[0].id;
-  const src = { whatsapp: ["wa", "whatsapp"], voice: ["mic", "voz"], bar: ["bar", "barra"], console: ["term", "ventana"], claude: ["model", "claude"] };
-  const item = (n) => {
-    const s = src[n.source] || ["wa", n.source];
-    const lead = n.kind === "idea" && !n.done ? `<span style="width:16px;height:16px;display:flex;align-items:center;justify-content:center;color:${BLUE}">${ic("idea")}</span>` : `<input type="checkbox" class="cb" data-done="${n.id}" ${n.done ? "checked" : ""} aria-label="Hecho">`;
-    const tags = (n.urgent ? `<span class="chip bad">${ic("flag")}urgente</span>` : "") + n.tags.map((t) => `<span class="chip">#${esc(t)}</span>`).join("") + (n.kind === "idea" ? '<span class="chip info">idea</span>' : "");
-    return `<div class="note ${n.id === noteSel ? "sel" : ""}" data-sel="${n.id}">${lead}<span style="min-width:0;${n.done ? "color:#5a5a62;text-decoration:line-through" : ""}">${esc(n.text)}</span><span style="display:flex;gap:6px">${tags}<span class="chip" style="color:#8b8b94">${ic(s[0])}${s[1]}</span></span><span class="mono dimmer" style="font-size:12px;text-align:right">${dayLabel(n.time) === "hoy" ? hm(n.time) : dayLabel(n.time)}</span></div>`;
-  };
-  $("note-list").innerHTML = groups.filter((g) => g[1].length).map(([name, ns]) => `<section style="display:flex;flex-direction:column"><div style="display:flex;align-items:center;gap:10px;padding:0 12px 8px"><span class="cap">${name}</span><span style="flex:1;height:1px;background:#17171a"></span></div>${ns.map(item).join("")}</section>`).join("") || '<div class="empty">Sin notas. Escribe abajo o manda "anota …" por WhatsApp.</div>';
-  renderNoteDetail();
-}
-
-function renderNoteDetail() {
-  const n = NOTES.find((x) => x.id === noteSel);
-  if (!n) { $("note-detail").innerHTML = '<div class="empty">Elige una nota.</div>'; return; }
-  const srcName = { whatsapp: "WhatsApp", voice: "Nota de voz", bar: "Barra", console: "Esta ventana", claude: "Claude" }[n.source] || n.source;
-  $("note-detail").innerHTML = `
-    <div style="display:flex;flex-direction:column;gap:12px"><div style="display:flex;gap:6px;flex-wrap:wrap">${n.urgent ? `<span class="chip bad">${ic("flag")}urgente</span>` : ""}${n.kind === "idea" ? '<span class="chip info">idea</span>' : ""}<span class="chip">${ic("clock")}${n.done ? "hecho hace " + ago(n.doneAt) : "abierto hace " + ago(n.time)}</span></div>
-      <h1 style="margin:0;font-size:21px;font-weight:600;line-height:1.3">${esc(n.text)}</h1></div>
-    <section style="display:flex;flex-direction:column;gap:10px;padding-top:18px;border-top:1px solid #18181b">
-      <div style="display:flex;align-items:center;gap:8px"><span class="cap">Origen</span><span style="margin-left:auto;font:12px var(--mono);color:#6b6b74">${srcName}, ${dayLabel(n.time)} ${hm(n.time)}</span></div>
-      <p style="margin:0;color:#c4c4cc;line-height:1.6;font-family:var(--mono);font-size:13px">${esc(n.origin || n.text)}</p></section>
-    <div style="display:flex;flex-direction:column;gap:8px;padding-top:18px;border-top:1px solid #18181b">
-      ${n.done ? "" : `<button class="btn pri" data-ask="${n.id}" style="height:40px;justify-content:space-between;padding:0 14px">Pedirle a Mark que lo haga${ic("send")}</button>`}
-      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
-        <button class="btn" data-toggle="${n.id}" style="height:36px">${ic("check")}${n.done ? "Reabrir" : "Marcar hecho"}</button>
-        <button class="btn" data-del="${n.id}" style="height:36px">${ic("trash")}Eliminar</button></div></div>`;
-}
-
-// ---------- sistema ----------
-function renderSystem() {
-  const b = S.bridge, sys = S.system || {}, t = S.today || {}, res = sys.resources || {};
-  const pts = res.claude || [];
-  const max = Math.max(1, ...pts), min = Math.min(...pts.filter((v) => v > 0), max);
-  const rows = 4, cols = 40, series = pts.slice(-cols);
-  let chart = "";
-  for (let r = rows - 1; r >= 0; r--) {
-    let line = "";
-    series.forEach((v) => { const h = v ? ((v - min * 0.9) / (max - min * 0.9 || 1)) * rows : 0; line += h >= r + 1 ? "⣿" : h > r ? braille[Math.max(1, Math.round((h - r) * 6))] : " "; });
-    chart += `<span style="color:#4a4a52">${r === rows - 1 ? String(Math.round(max)).padStart(4) : r === 0 ? String(Math.round(min)).padStart(4) : "    "} ${r === 0 ? "┼" : "┤"}</span>${line}\n`;
-  }
-  $("sys-res").innerHTML = `<div style="display:flex;align-items:center;gap:8px">${ic("cpu", "#6b6b74")}<span class="cap">Memoria de Claude</span><span class="chip" style="margin-left:auto;height:20px">60 min</span></div>
-    ${series.some((v) => v) ? `<pre style="line-height:1.1;color:#d4d4d8;font-size:12px">${chart}</pre>` : '<div class="dimmer" style="padding:18px 0">Claude no está corriendo ahora; se abre con el próximo mensaje.</div>'}
-    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-top:10px;border-top:1px solid #19191c">
-      <div style="display:flex;flex-direction:column;gap:3px"><span class="dimmer">RAM claude</span><span style="font-size:15px">${pts.length && pts[pts.length - 1] ? Math.round(pts[pts.length - 1]) + " MB" : "—"}</span></div>
-      <div style="display:flex;flex-direction:column;gap:3px"><span class="dimmer">RAM mark</span><span style="font-size:15px">${res.mark ? Math.round(res.mark) + " MB" : "—"}</span></div>
-      <div style="display:flex;flex-direction:column;gap:3px"><span class="dimmer">En línea</span><span style="font-size:15px">${sys.started ? dur((new Date(S.now) - new Date(sys.started)) / 1000) : "—"}</span></div></div>`;
-  const win = (k) => (b.rate && b.rate.Windows && b.rate.Windows[k]) || null;
-  const lim = (label, w, color) => { if (!w) return ""; const p = Math.round(w.Utilization * 100); const reset = w.ResetsAt && !w.ResetsAt.startsWith("0001") ? "renueva " + (dayLabel(w.ResetsAt) === "hoy" ? hm(w.ResetsAt) : dayLabel(w.ResetsAt)) : ""; return `<div style="display:flex;flex-direction:column;gap:7px"><div style="display:flex;align-items:baseline;gap:8px"><span style="color:#a1a1aa">${label}</span><span style="margin-left:auto;color:${color};font-weight:500">${p}%</span><span class="dimmer">${reset}</span></div><div class="bar6"><div style="width:${Math.min(100, p)}%;background:${color}"></div></div></div>`; };
-  $("sys-lim").innerHTML = `<div style="display:flex;align-items:center;gap:8px">${ic("clock", "#6b6b74")}<span class="cap">Límites</span><span class="chip" style="margin-left:auto;height:20px">${ic("user")}${esc(b.account)}</span></div>
-    ${lim("Ventana de 5 h", win("five_hour"), AMBER)}${lim("Semana", win("seven_day"), "#d4d4d8")}
-    ${!win("five_hour") ? '<div class="dimmer">Claude Code los reporta en cada turno.</div>' : ""}
-    <div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:2px"><span class="chip">${t.turns || 0} turnos hoy</span><span class="chip">$${(t.cost || 0).toFixed(2)}</span>${t.avgSecs ? `<span class="chip">${dur(t.avgSecs)} promedio</span>` : ""}</div>`;
-  const appr = (b.pending || []).filter((p) => p.kind === "approval").map((p) => `<div style="display:flex;align-items:center;gap:8px">${ic("lock", AMBER)}<a data-goto="hilo">${esc(p.detail.split("\n")[0].slice(0, 46))}</a></div>`).join("");
-  $("sys-sec").innerHTML = `<div style="display:flex;align-items:center;gap:8px">${ic("shield", "#6b6b74")}<span class="cap">Seguridad</span></div>
-    <div style="display:flex;align-items:center"><span style="color:#a1a1aa">App autenticadora</span><span style="margin-left:auto">${b.totp ? `<span class="chip ok">${ic("check")}activa</span>` : `<span class="chip bad">${ic("key")}sin configurar</span>`}</span></div>
-    <div style="display:flex;align-items:center"><span style="color:#a1a1aa">Códigos fallidos</span><span style="margin-left:auto">${b.badCodes} de ${b.maxBadCodes}</span></div>
-    <div style="display:flex;align-items:center"><span style="color:#a1a1aa">Estado</span><span style="margin-left:auto">${b.paused ? `<span class="chip bad">${ic("stop")}detenido</span>` : `<span class="chip ok">${ic("check")}activo</span>`}</span></div>
-    <div style="display:flex;align-items:center"><span style="color:#a1a1aa">Contenido externo en la sesión</span><span style="margin-left:auto">${b.tainted ? '<span class="chip warn">sí, aprobaciones con aviso</span>' : "no"}</span></div>
-    <div style="display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid #19191c">${appr || '<span class="dimmer">Sin aprobaciones pendientes.</span>'}</div>`;
-
-  const SC = "96px 140px minmax(0,1fr) 200px 110px";
-  const svcs = sys.services || [];
-  $("svc-sum").innerHTML = summary(svcs);
-  $("svc").innerHTML = `<div style="display:grid;grid-template-columns:${SC};column-gap:14px;padding:0 12px"><span class="cap" style="padding:8px 0">Estado</span><span class="cap" style="padding:8px 0">Servicio</span><span class="cap" style="padding:8px 0">Detalle</span><span class="cap" style="padding:8px 0">Actividad 30 min</span><span class="cap" style="padding:8px 0;text-align:right">Desde</span></div>` +
-    svcs.map((s) => { const hl = s.state === "warn" ? "background:rgba(232,184,106,.06)" : s.state === "bad" ? "background:rgba(240,113,120,.05)" : "";
-      return `<div class="row ${hl ? "hl" : ""}" style="grid-template-columns:${SC};min-height:40px;${hl}"><div>${stateChip(s.state, { ok: "ok", warn: "aviso", bad: "falla", off: "apagado" }[s.state])}</div><div style="color:#ededef">${esc(s.name)}</div><div class="dim" style="display:flex;gap:10px;align-items:center">${esc(s.detail)}${s.action ? `<a data-action="${esc(s.action.id)}">${esc(s.action.label)}</a>` : ""}</div><div style="color:#4a4a52;letter-spacing:.5px">${spark(s.spark)}</div><div style="text-align:right;color:#a1a1aa">${esc(s.since || "—")}</div></div>`; }).join("");
-  const CC = "200px 170px 180px minmax(0,1fr) 160px";
-  const conns = sys.connections || [];
-  $("conn-sum").innerHTML = summary(conns);
-  $("conn").innerHTML = `<div style="display:grid;grid-template-columns:${CC};column-gap:14px;padding:0 12px"><span class="cap" style="padding:8px 0">Proveedor</span><span class="cap" style="padding:8px 0">Cuenta</span><span class="cap" style="padding:8px 0">Método</span><span class="cap" style="padding:8px 0">Estado</span><span class="cap" style="padding:8px 0;text-align:right">Acción</span></div>` +
-    conns.map((c) => { const hl = c.state === "bad" ? "background:rgba(240,113,120,.05)" : c.state === "warn" ? "background:rgba(232,184,106,.06)" : "";
-      return `<div class="row ${hl ? "hl" : ""}" style="grid-template-columns:${CC};min-height:48px;${hl}"><div style="display:flex;align-items:center;gap:10px"><span style="width:26px;height:26px;border-radius:7px;background:#18181b;border:1px solid #26262b;display:flex;align-items:center;justify-content:center;color:#a1a1aa">${ic(c.icon || "link")}</span>${esc(c.name)}</div><div style="color:${c.account ? "#ededef" : "#4a4a52"}">${esc(c.account || "sin cuenta")}</div><div class="dim">${esc(c.method)}</div><div>${stateChip(c.state, c.text)}</div><div style="display:flex;justify-content:flex-end">${c.action ? `<button class="btn ${c.action.primary ? "pri" : ""}" data-action="${esc(c.action.id)}" style="height:28px;font-size:12px">${esc(c.action.label)}</button>` : ""}</div></div>`; }).join("");
-}
-function summary(list) {
-  const n = (st) => list.filter((x) => x.state === st).length;
-  return (n("ok") ? `<span class="chip ok">${n("ok")} bien</span>` : "") + (n("warn") ? `<span class="chip warn">${n("warn")} por revisar</span>` : "") + (n("bad") ? `<span class="chip bad">${n("bad")} por resolver</span>` : "") + (n("off") ? `<span class="chip">${n("off")} sin configurar</span>` : "");
-}
+function hideSplash() { $("splash").classList.add("gone"); clearTimeout(splashTimer); }
+function showSplash() { $("splash").classList.remove("gone"); if (S) renderSplash(); }
 
 // ---------- data ----------
+async function api(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: { "X-Mark": "1", "Content-Type": "application/json", ...(opts.headers || {}) } });
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+const post = (p, body) => api(p, { method: "POST", body: JSON.stringify(body || {}) });
 async function loadState() {
   try { S = await api("/api/state"); } catch (e) { return; }
-  renderTop(); renderSide(); renderHiloAside(); renderSystem(); renderThread();
-  if (!splashDone || !$("splash").classList.contains("gone")) renderSplash();
+  renderFrame(); renderHiloAside(); renderThread(); renderConn(); renderSystem();
+  if (!$("splash").classList.contains("gone")) renderSplash();
 }
-async function loadThread() { try { RUNS = await api("/api/thread?limit=25"); if (S) { renderThread(); renderSide(); } } catch (e) {} }
-async function loadNotes() { try { NOTES = await api("/api/notes"); renderNotes(); if (S) { renderHiloAside(); renderTop(); } } catch (e) {} }
+async function loadThread() { try { RUNS = (await api("/api/thread?limit=25")) || []; if (S) renderThread(); } catch (e) {} }
+async function loadNotes() { try { NOTES = (await api("/api/notes")) || []; renderNotes(); if (S) renderFrame(); } catch (e) {} }
 
 // ---------- events ----------
-function show(view) {
-  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.dataset.view === view));
-  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", v.id === "v-" + view));
-  $("splash").classList.add("gone");
+const VIEWS = ["hilo", "pendientes", "conexiones", "sistema"];
+function show(v) {
+  if (!VIEWS.includes(v)) v = "hilo";
+  view = v;
+  document.querySelectorAll(".view").forEach((el) => el.classList.toggle("on", el.id === "v-" + v));
+  if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v);
+  hideSplash();
+  if (S) renderFrame();
+  if (v === "conexiones") fitBoard();
+  if (v === "pendientes") renderTimeline();
+  if (v === "hilo") { const t = $("thread"); t.scrollTop = t.scrollHeight; }
 }
-document.querySelectorAll(".tab").forEach((t) => (t.onclick = () => show(t.dataset.view)));
+async function sendText(text) {
+  await post("/api/send", { text }).catch(() => {});
+  setTimeout(loadThread, 400); setTimeout(loadNotes, 800);
+}
 document.addEventListener("keydown", (e) => {
-  if (e.target.tagName === "INPUT") return;
-  if (e.key === "1") show("hilo"); else if (e.key === "2") show("pendientes"); else if (e.key === "3") show("sistema");
+  if (!$("splash").classList.contains("gone") && (e.key === "Enter" || e.key === "Escape")) { e.preventDefault(); return hideSplash(); }
+  if (e.ctrlKey && !e.altKey && (e.key === "k" || e.key === "K")) { e.preventDefault(); hideSplash(); return $("cmd-in").focus(); }
+  if (e.altKey && !e.ctrlKey && /^[1-4]$/.test(e.key)) { e.preventDefault(); return show(VIEWS[+e.key - 1]); }
 });
-$("composer").onsubmit = async (e) => {
-  e.preventDefault();
-  const v = $("composer-in").value.trim(); if (!v) return;
-  $("composer-in").value = "";
-  await post("/api/send", { text: v }).catch(() => {});
-  setTimeout(loadThread, 400); setTimeout(loadNotes, 600);
-};
+$("cmd").onsubmit = (e) => { e.preventDefault(); const v = $("cmd-in").value.trim(); if (!v) return; $("cmd-in").value = ""; $("cmd-in").blur(); show("hilo"); sendText(v); };
+$("composer").onsubmit = (e) => { e.preventDefault(); const v = $("composer-in").value.trim(); if (!v) return; $("composer-in").value = ""; sendText(v); };
 $("note-form").onsubmit = async (e) => {
   e.preventDefault();
   const v = $("note-in").value.trim(); if (!v) return;
   $("note-in").value = "";
   const n = await post("/api/notes", { text: v }).catch(() => null);
-  if (n) noteSel = n.id;
+  if (n && n.kind === "todo") noteSel = n.id;
   loadNotes();
 };
+document.addEventListener("change", async (e) => {
+  const id = e.target.dataset && e.target.dataset.done;
+  if (!id) return;
+  await post("/api/notes/" + id, { done: e.target.checked }).catch(() => {});
+  loadNotes();
+});
+async function copyText(text, btn) {
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) { const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+  btn.innerHTML = ic("check", GRN, 14, 2.2);
+  setTimeout(() => (btn.innerHTML = ic("copy", MUT, 14)), 1400);
+}
 document.addEventListener("click", async (e) => {
-  const el = e.target.closest("[data-goto],[data-stop],[data-reply],[data-approve],[data-filter],[data-sel],[data-done],[data-toggle],[data-del],[data-ask],[data-action]");
+  const el = e.target.closest("[data-goto],[data-stop],[data-reply],[data-approve],[data-sel],[data-del],[data-ask],[data-action],[data-copy],[data-kill],[data-enter],[data-splash],[data-conn]");
   if (!el) return;
   const d = el.dataset;
-  if (d.goto) return show(d.goto);
-  if ("stop" in d) { await post("/api/stop"); return loadState(); }
-  if (d.reply) { await post("/api/reply", { text: d.reply }); return loadState(); }
+  if (d.goto) { e.preventDefault(); return show(d.goto); }
+  if ("enter" in d) return show(view);
+  if ("splash" in d) return showSplash();
+  if ("stop" in d) { await post("/api/stop").catch(() => {}); return loadState(); }
+  if (d.reply) { await post("/api/reply", { text: d.reply }).catch(() => {}); return loadState(); }
   if (d.approve) {
     let text = "si " + d.approve;
-    if (d.crit) { const o = document.querySelector(`[data-otp="${d.approve}"]`); text = [...o.querySelectorAll("input")].map((i) => i.value).join(""); if (text.length !== 6) { o.querySelector("input").focus(); return; } }
-    await post("/api/reply", { text }); return loadState();
+    if (d.crit) {
+      const o = document.querySelector(`[data-otp="${d.approve}"]`);
+      text = [...o.querySelectorAll("input")].map((i) => i.value).join("");
+      if (text.length !== 6) { (o.querySelector("input:placeholder-shown") || [...o.querySelectorAll("input")].find((i) => !i.value) || o.querySelector("input")).focus(); return; }
+    }
+    el.disabled = true;
+    document.activeElement && document.activeElement.blur();
+    await post("/api/reply", { text }).catch(() => {});
+    return loadState();
   }
-  if (d.filter) { noteFilter = d.filter; noteSel = null; return renderNotes(); }
-  if (d.done) { e.stopPropagation(); await post("/api/notes/" + d.done, { done: el.checked }); return loadNotes(); }
   if (d.sel) { noteSel = +d.sel; return renderNotes(); }
-  if (d.toggle) { const n = NOTES.find((x) => x.id === +d.toggle); await post("/api/notes/" + d.toggle, { done: !n.done }); return loadNotes(); }
-  if (d.del) { await api("/api/notes/" + d.del, { method: "DELETE" }); noteSel = null; return loadNotes(); }
-  if (d.ask) { const n = NOTES.find((x) => x.id === +d.ask); await post("/api/send", { text: "Ayúdame con este pendiente (nota #" + n.id + "): " + n.text }); show("hilo"); return setTimeout(loadThread, 400); }
+  if (d.del) { await api("/api/notes/" + d.del, { method: "DELETE" }).catch(() => {}); return loadNotes(); }
+  if (d.ask) {
+    const n = NOTES.find((x) => x.id === +d.ask); if (!n) return;
+    show("hilo");
+    return sendText("Ayúdame con este pendiente (nota #" + n.id + "): " + n.text);
+  }
+  if (d.copy) return copyText(d.copy, el);
   if (d.action) { el.disabled = true; await post("/api/action/" + d.action).catch(() => {}); el.disabled = false; return loadState(); }
+  if ("kill" in d) {
+    if (killArmed < Date.now()) { killArmed = Date.now() + 4000; renderSystem(); setTimeout(() => S && renderSystem(), 4100); return; }
+    killArmed = 0;
+    await post("/api/kill").catch(() => {});
+    return loadState();
+  }
+  if (d.conn) {
+    const card = [...document.querySelectorAll("#conn-side .act")].find((a) => a.dataset.names.split("|").includes(d.conn));
+    if (card) { card.scrollIntoView({ behavior: "smooth", block: "start" }); card.classList.remove("flash"); void card.offsetWidth; card.classList.add("flash"); }
+  }
 });
 document.addEventListener("submit", async (e) => {
   if (!e.target.matches("[data-answer]")) return;
   e.preventDefault();
   const v = e.target.querySelector("input").value.trim(); if (!v) return;
-  await post("/api/reply", { text: v }); loadState();
+  document.activeElement.blur();
+  await post("/api/reply", { text: v }).catch(() => {});
+  loadState();
 });
+// One digit per box: advance on type, go back on Backspace, spread a pasted code, send when full.
+function otpFull(box) { if ([...box.querySelectorAll("input")].every((i) => i.value)) document.querySelector(`[data-approve="${box.dataset.otp}"]`).click(); }
 document.addEventListener("input", (e) => {
   const box = e.target.closest(".otp"); if (!box) return;
-  e.target.value = e.target.value.replace(/\D/g, "").slice(-1);
-  if (e.target.value && e.target.nextElementSibling) e.target.nextElementSibling.focus();
-  if ([...box.querySelectorAll("input")].every((i) => i.value)) document.querySelector(`[data-approve="${box.dataset.otp}"]`).click();
+  const digits = e.target.value.replace(/\D/g, "");
+  if (digits.length > 1) {
+    const ins = [...box.querySelectorAll("input")];
+    let k = ins.indexOf(e.target);
+    for (const ch of digits) { if (k >= ins.length) break; ins[k++].value = ch; }
+    (ins[Math.min(k, ins.length - 1)]).focus();
+  } else {
+    e.target.value = digits;
+    if (digits && e.target.nextElementSibling) e.target.nextElementSibling.focus();
+  }
+  otpFull(box);
 });
+document.addEventListener("keydown", (e) => {
+  const box = e.target.closest && e.target.closest(".otp");
+  if (box && e.key === "Backspace" && !e.target.value && e.target.previousElementSibling) { e.target.previousElementSibling.focus(); e.target.previousElementSibling.value = ""; e.preventDefault(); }
+});
+document.addEventListener("paste", (e) => {
+  const box = e.target.closest && e.target.closest(".otp"); if (!box) return;
+  const digits = (e.clipboardData.getData("text") || "").replace(/\D/g, "").slice(0, 6);
+  if (!digits) return;
+  e.preventDefault();
+  box.querySelectorAll("input").forEach((i, k) => (i.value = digits[k] || ""));
+  otpFull(box);
+});
+window.addEventListener("resize", () => { fitBoard(); renderTimeline(); });
 
-if (["hilo", "pendientes", "sistema"].includes(location.hash.slice(1))) { splashDone = true; show(location.hash.slice(1)); }
+// ---------- start ----------
+$("wm").innerHTML = wordmark(15, TXT, "#7a5a26", 1);
+$("home").innerHTML = monogram(16, "#0b0a09");
+$("splash-wm").innerHTML = wordmark(150, "#f6f1e7", "#c98f3a", 2, ["rgba(232,184,106,.30)", 26]);
+document.querySelectorAll(".pm").forEach((el) => (el.innerHTML = pm(AMB, el.closest(".howto") ? 10 : 11)));
+const first = location.hash.slice(1);
+if (VIEWS.includes(first)) show(first);
+else { show("hilo"); showSplash(); splashTimer = setTimeout(hideSplash, 4000); }
 loadNotes(); loadThread(); loadState();
 setInterval(loadState, 2000); setInterval(loadThread, 3000); setInterval(loadNotes, 6000);
 </script>
