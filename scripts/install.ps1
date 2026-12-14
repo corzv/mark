@@ -30,10 +30,12 @@ Register-ScheduledTask -TaskName "Mark" -Action $action -Trigger $trigger -Setti
 $lnk = Join-Path ([Environment]::GetFolderPath("Programs")) "Mark.lnk"
 $sh = New-Object -ComObject WScript.Shell
 $sc = $sh.CreateShortcut($lnk)
-$sc.TargetPath = Join-Path $bin "mark.exe"
-$sc.Arguments = "console"
+# conhost --headless keeps the console out of sight; the window is WebView2.
+$sc.TargetPath = "$env:WINDIR\System32\conhost.exe"
+$sc.Arguments = "--headless `"$(Join-Path $bin 'mark.exe')`" console"
+$sc.IconLocation = "$(Join-Path $bin 'mark.exe'),0"
 $sc.WorkingDirectory = Join-Path $HOME ".mark"
-$sc.Description = "Mark: status and live activity"
+$sc.Description = "Mark: thread, to-dos and system status"
 $sc.Save()
 
 Start-ScheduledTask -TaskName "Mark"

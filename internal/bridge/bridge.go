@@ -290,7 +290,7 @@ func (b *Bridge) startProcLocked() ([]string, error) {
 
 func (b *Bridge) beginTurnLocked(origin string) {
 	sessionID, _ := b.Store.Get(sessionKey(b.account, b.project))
-	runID, err := b.Store.StartRun(b.account, b.project, sessionID, "")
+	runID, err := b.Store.StartRun(b.account, b.project, sessionID, "", origin)
 	if err != nil {
 		b.Log.Error("start run", "err", err)
 	}

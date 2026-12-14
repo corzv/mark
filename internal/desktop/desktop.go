@@ -456,3 +456,7 @@ func Open(target string) error {
 	}
 	return openDefault(abs)
 }
+
+// HotkeyRegistered reports whether Mark owns the hotkey (else it polls the keys,
+// and the app that owns it also gets them).
+func (d *Desktop) HotkeyRegistered() bool { return d.bar != nil && d.bar.HasHotkey() }

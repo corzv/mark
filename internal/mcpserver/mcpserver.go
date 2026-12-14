@@ -32,6 +32,27 @@ var SafeTools = []string{
 	"mcp__mark__ask_user", "mcp__mark__send_file", "mcp__mark__send_voice", "mcp__mark__recent_messages",
 	"mcp__mark__show_on_screen", "mcp__mark__list_secrets", "mcp__mark__write_secret_env",
 	"mcp__mark__gmail_search", "mcp__mark__gmail_read", "mcp__mark__gmail_draft",
+	"mcp__mark__notes_list", "mcp__mark__notes_add", "mcp__mark__notes_done",
+}
+
+// Notes is the owner's list of to-dos and ideas; hosts that keep one implement it.
+type Notes interface {
+	NotesList(ctx context.Context, includeDone bool) (string, error)
+	NoteAdd(ctx context.Context, text string) (string, error)
+	NoteDone(ctx context.Context, id int64, done bool) (string, error)
+}
+
+type notesListIn struct {
+	IncludeDone bool `json:"include_done,omitempty" jsonschema:"also list notes already done"`
+}
+
+type noteAddIn struct {
+	Text string `json:"text" jsonschema:"the to-do or idea; #idea marks an idea, #tag adds a tag, !urgente marks it urgent"`
+}
+
+type noteDoneIn struct {
+	ID   int64 `json:"id" jsonschema:"note id from notes_list"`
+	Done *bool `json:"done,omitempty" jsonschema:"false reopens it; default true"`
 }
 
 // Mail is the Gmail client (nil when Gmail is not configured).
@@ -190,6 +211,28 @@ func (s *Server) Serve(host Host, mail Mail) {
 		}
 		return result(strings.Join(names, "\n"), err)
 	})
+	if notes, ok := host.(Notes); ok {
+		mcp.AddTool(server, &mcp.Tool{
+			Name: "notes_list",
+			Description: "List the owner's to-dos and ideas (what they jot down with \"anota …\" on WhatsApp or in Mark's window). " +
+				"Use it when they ask what is pending.",
+		}, func(ctx context.Context, _ *mcp.CallToolRequest, in notesListIn) (*mcp.CallToolResult, any, error) {
+			return result(notes.NotesList(ctx, in.IncludeDone))
+		})
+		mcp.AddTool(server, &mcp.Tool{
+			Name:        "notes_add",
+			Description: "Save a to-do or idea on the owner's list.",
+		}, func(ctx context.Context, _ *mcp.CallToolRequest, in noteAddIn) (*mcp.CallToolResult, any, error) {
+			return result(notes.NoteAdd(ctx, in.Text))
+		})
+		mcp.AddTool(server, &mcp.Tool{
+			Name:        "notes_done",
+			Description: "Mark a to-do done (or open again with done=false) once it is really finished.",
+		}, func(ctx context.Context, _ *mcp.CallToolRequest, in noteDoneIn) (*mcp.CallToolResult, any, error) {
+			done := in.Done == nil || *in.Done
+			return result(notes.NoteDone(ctx, in.ID, done))
+		})
+	}
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "write_secret_env",
 		Description: "Write a stored secret into an env file of the current project (KEY=value), without the value " +

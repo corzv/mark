@@ -179,7 +179,9 @@ func run(configPath string, log *slog.Logger) error {
 	defer client.Close()
 	status := console.Status{PID: os.Getpid(), StartedAt: time.Now(), WhatsApp: "connecting"}
 	_ = console.WriteStatus(cfg.DataDir, status)
+	waState := &waTracker{state: "connecting", since: time.Now()}
 	client.OnState = func(s string) {
+		waState.set(s)
 		status.WhatsApp = s
 		if err := console.WriteStatus(cfg.DataDir, status); err != nil {
 			log.Warn("write status", "err", err)
@@ -243,6 +245,10 @@ func run(configPath string, log *slog.Logger) error {
 	}
 	defer br.Close()
 	mcpSrv.Serve(br, mail)
+	if err := startWindow(ctx, windowDeps{cfg: cfg, store: st, bridge: br, desk: desk, tr: tr, sp: sp, vault: vault,
+		wa: waState, mcpURL: mcpSrv.URL(), started: time.Now(), log: log}); err != nil {
+		log.Warn("window server not started", "err", err)
+	}
 
 	client.OnStale = br.HandleStale
 	if err := client.Start(ctx, br.HandleIncoming, br.Announce); err != nil {
@@ -361,6 +367,11 @@ func runConsole(configPath string) error {
 	cfg, err := loadConfig(configPath)
 	if err != nil {
 		return err
+	}
+	if err := console.RunWindow(cfg); err == nil {
+		return nil
+	} else {
+		fmt.Fprintln(os.Stderr, "window unavailable, using the terminal view:", err)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

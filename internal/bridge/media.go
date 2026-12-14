@@ -58,6 +58,9 @@ func (b *Bridge) handleText(text string) {
 		b.handleCommand(text)
 		return
 	}
+	if b.tryNote(text, "whatsapp", b.reply) {
+		return
+	}
 	if b.tryResolve(text) {
 		return
 	}
@@ -84,6 +87,9 @@ func (b *Bridge) handleVoiceNote(path string) {
 		return
 	}
 	b.reply("🎙️ _" + claude.Truncate(text, 500) + "_")
+	if b.tryNote(text, "voice", b.reply) {
+		return
+	}
 	if b.tryResolve(text) {
 		return
 	}
@@ -282,6 +288,16 @@ func (b *Bridge) HandleDesktop(text string) {
 	if code := spokenCode(text); code != "" && b.tryResolve(code) {
 		return
 	}
+	if b.tryNote(text, "voice", func(s string) {
+		if b.Desk != nil {
+			b.Desk.Post("note", s, nil)
+		}
+		if b.Speech != nil {
+			b.Speech.Say(strings.TrimLeft(s, "📝💡 "))
+		}
+	}) {
+		return
+	}
 	if b.tryResolve(text) {
 		return
 	}
@@ -299,6 +315,9 @@ func (b *Bridge) HandleBar(text string) {
 		return
 	}
 	_ = b.Store.LogMessage("in", "[barra PC] "+text)
+	if b.Desk != nil && b.tryNote(text, "bar", func(s string) { b.Desk.Post("note", s, nil) }) {
+		return
+	}
 	if b.tryResolve(text) {
 		return
 	}

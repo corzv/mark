@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite" // pure-Go SQLite driver, registered as "sqlite"
@@ -69,7 +70,12 @@ func Open(path string) (*Store, error) {
 		return nil, fmt.Errorf("open store: %w", err)
 	}
 	db.SetMaxOpenConns(1) // SQLite: one writer; keeps ordering simple
-	if _, err := db.Exec(schema); err != nil {
+	if _, err := db.Exec(schema + notesSchema); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("migrate store: %w", err)
+	}
+	// runs.origin came later: where the owner started the task (whatsapp, bar, desktop).
+	if _, err := db.Exec(`ALTER TABLE runs ADD COLUMN origin TEXT NOT NULL DEFAULT ''`); err != nil && !strings.Contains(err.Error(), "duplicate column") {
 		db.Close()
 		return nil, fmt.Errorf("migrate store: %w", err)
 	}
@@ -116,9 +122,9 @@ func (s *Store) LogMessage(direction, body string) error {
 }
 
 // StartRun records the start of a Claude run and returns its id.
-func (s *Store) StartRun(account, project, sessionID, prompt string) (int64, error) {
-	res, err := s.db.Exec(`INSERT INTO runs(started_at, account, project, session_id, prompt) VALUES(?, ?, ?, ?, ?)`,
-		time.Now().Unix(), account, project, sessionID, prompt)
+func (s *Store) StartRun(account, project, sessionID, prompt, origin string) (int64, error) {
+	res, err := s.db.Exec(`INSERT INTO runs(started_at, account, project, session_id, prompt, origin) VALUES(?, ?, ?, ?, ?, ?)`,
+		time.Now().Unix(), account, project, sessionID, prompt, origin)
 	if err != nil {
 		return 0, err
 	}

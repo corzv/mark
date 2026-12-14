@@ -15,10 +15,10 @@ if (-not $mutex.WaitOne(0)) {
 }
 Remove-Item $stopFlag -ErrorAction SilentlyContinue
 
-# Open Mark's window once per logon (banner, status, live activity). Closing it
-# doesn't stop Mark: it only reads Mark's files.
+# Open Mark's window once per logon. Closing it doesn't stop Mark. Its console is
+# hidden: the window itself is a WebView2 window that shows on its own.
 if ($env:MARK_NO_CONSOLE -ne "1") {
-    Start-Process -FilePath $exe -ArgumentList "console" -WorkingDirectory $dir
+    Start-Process -FilePath $exe -ArgumentList "console" -WorkingDirectory $dir -WindowStyle Hidden
 }
 
 $delay = 5

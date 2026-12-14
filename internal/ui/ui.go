@@ -1,0 +1,276 @@
+// Package ui serves Mark's window: one page and a small JSON API on 127.0.0.1.
+// The window (mark console) finds the address and token in run/ui.json.
+package ui
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	_ "embed"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"mark/internal/bridge"
+	"mark/internal/store"
+)
+
+//go:embed index.html
+var indexHTML []byte
+
+// Bridge is what the window can ask of Mark.
+type Bridge interface {
+	Snapshot() bridge.Snapshot
+	Resolve(text string) bool
+	HandleBar(text string)
+	StopTask() bool
+	AddNote(raw string) (store.Note, error)
+}
+
+// Server is the window's backend.
+type Server struct {
+	Bridge  Bridge
+	Store   *store.Store
+	System  func() any              // services, connections, resources
+	Actions map[string]func() error // fixes the window can trigger, by id
+	Log     *slog.Logger
+
+	token string
+	addr  string
+	srv   *http.Server
+}
+
+// Info is what run/ui.json holds.
+type Info struct {
+	URL   string `json:"url"`
+	Token string `json:"token"`
+	PID   int    `json:"pid"`
+}
+
+// InfoPath is where the running Mark leaves its window address.
+func InfoPath(dataDir string) string { return filepath.Join(dataDir, "run", "ui.json") }
+
+// ReadInfo reads the window address of the running Mark.
+func ReadInfo(dataDir string) (Info, error) {
+	var in Info
+	b, err := os.ReadFile(InfoPath(dataDir))
+	if err != nil {
+		return in, err
+	}
+	err = json.Unmarshal(b, &in)
+	return in, err
+}
+
+// Start listens on a random local port and writes run/ui.json.
+func (s *Server) Start(ctx context.Context, dataDir string) error {
+	buf := make([]byte, 24)
+	if _, err := rand.Read(buf); err != nil {
+		return err
+	}
+	s.token = hex.EncodeToString(buf)
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return err
+	}
+	s.addr = ln.Addr().String()
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /{$}", s.index)
+	mux.HandleFunc("GET /api/state", s.state)
+	mux.HandleFunc("GET /api/thread", s.thread)
+	mux.HandleFunc("GET /api/notes", s.notes)
+	mux.HandleFunc("POST /api/notes", s.addNote)
+	mux.HandleFunc("POST /api/notes/{id}", s.updateNote)
+	mux.HandleFunc("DELETE /api/notes/{id}", s.deleteNote)
+	mux.HandleFunc("POST /api/send", s.send)
+	mux.HandleFunc("POST /api/reply", s.reply)
+	mux.HandleFunc("POST /api/stop", s.stop)
+	mux.HandleFunc("POST /api/action/{id}", s.action)
+	s.srv = &http.Server{Handler: s.guard(mux), ReadHeaderTimeout: 10 * time.Second}
+	go func() {
+		if err := s.srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			s.Log.Error("ui server", "err", err)
+		}
+	}()
+	go func() { <-ctx.Done(); _ = s.srv.Close() }()
+
+	info, _ := json.Marshal(Info{URL: "http://" + s.addr, Token: s.token, PID: os.Getpid()})
+	path := InfoPath(dataDir)
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	if err := os.WriteFile(path, info, 0o600); err != nil {
+		return err
+	}
+	s.Log.Info("window server listening", "addr", s.addr)
+	return nil
+}
+
+const cookieName = "mark_ui"
+
+// guard lets in only this host name and the owner's token: the token arrives once
+// as ?t=… on the first load and is then kept in a same-site cookie.
+func (s *Server) guard(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Host != s.addr { // DNS rebinding
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		ok := false
+		if t := r.URL.Query().Get("t"); t != "" && r.Method == http.MethodGet && r.URL.Path == "/" {
+			if subtle.ConstantTimeCompare([]byte(t), []byte(s.token)) == 1 {
+				http.SetCookie(w, &http.Cookie{Name: cookieName, Value: s.token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
+				ok = true
+			}
+		}
+		if c, err := r.Cookie(cookieName); err == nil && subtle.ConstantTimeCompare([]byte(c.Value), []byte(s.token)) == 1 {
+			ok = true
+		}
+		if !ok {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		if r.Method != http.MethodGet && r.Header.Get("X-Mark") != "1" {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) index(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:")
+	_, _ = w.Write(indexHTML)
+}
+
+func writeJSON(w http.ResponseWriter, v any, err error) {
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func startOfDay(t time.Time) time.Time {
+	y, m, d := t.Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, t.Location())
+}
+
+func (s *Server) state(w http.ResponseWriter, _ *http.Request) {
+	today, err := s.Store.StatsSince(startOfDay(time.Now()))
+	var system any
+	if s.System != nil {
+		system = s.System()
+	}
+	writeJSON(w, map[string]any{"now": time.Now(), "bridge": s.Bridge.Snapshot(), "system": system, "today": today}, err)
+}
+
+func (s *Server) thread(w http.ResponseWriter, r *http.Request) {
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	if limit <= 0 || limit > 200 {
+		limit = 30
+	}
+	runs, err := s.Store.RecentRuns(limit)
+	writeJSON(w, runs, err)
+}
+
+func (s *Server) notes(w http.ResponseWriter, _ *http.Request) {
+	notes, err := s.Store.Notes(true, 500)
+	if notes == nil {
+		notes = []store.Note{}
+	}
+	writeJSON(w, notes, err)
+}
+
+type textIn struct {
+	Text string `json:"text"`
+}
+
+func readText(r *http.Request) (string, error) {
+	var in textIn
+	if err := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 64<<10)).Decode(&in); err != nil {
+		return "", err
+	}
+	in.Text = strings.TrimSpace(in.Text)
+	if in.Text == "" {
+		return "", errors.New("empty text")
+	}
+	return in.Text, nil
+}
+
+func (s *Server) addNote(w http.ResponseWriter, r *http.Request) {
+	text, err := readText(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	n, err := s.Bridge.AddNote(text)
+	writeJSON(w, n, err)
+}
+
+func (s *Server) updateNote(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		http.Error(w, "bad id", http.StatusBadRequest)
+		return
+	}
+	var in struct {
+		Done bool `json:"done"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 4<<10)).Decode(&in); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true}, s.Store.SetNoteDone(id, in.Done))
+}
+
+func (s *Server) deleteNote(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		http.Error(w, "bad id", http.StatusBadRequest)
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true}, s.Store.DeleteNote(id))
+}
+
+func (s *Server) send(w http.ResponseWriter, r *http.Request) {
+	text, err := readText(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	go s.Bridge.HandleBar(text)
+	writeJSON(w, map[string]bool{"ok": true}, nil)
+}
+
+func (s *Server) reply(w http.ResponseWriter, r *http.Request) {
+	text, err := readText(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": s.Bridge.Resolve(text)}, nil)
+}
+
+func (s *Server) stop(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, map[string]bool{"ok": s.Bridge.StopTask()}, nil)
+}
+
+func (s *Server) action(w http.ResponseWriter, r *http.Request) {
+	f, ok := s.Actions[r.PathValue("id")]
+	if !ok {
+		http.Error(w, "unknown action", http.StatusNotFound)
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true}, f())
+}

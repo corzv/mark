@@ -37,6 +37,8 @@ Mark keeps one Claude Code process alive per account and project. Your messages 
 | **Questions** | When Claude needs a decision, you get a WhatsApp poll. Tap an option, or answer with text. |
 | **Media** | Voice notes are transcribed on your GPU with whisper.cpp (about 4 s). Claude opens the images, documents and stickers you send (animated ones as a strip of frames, so it gets the joke), and sends files back. Replies are text unless you ask for audio. |
 | **Your team** | Mark writes to your contacts from its own number ("Hi Alex, I'm Mark, Sam's assistant…"), after your OK. Their answers are forwarded to you and reach Claude only as untrusted data. |
+| **Mark's window** | A desktop window (WebView2) instead of a terminal: the thread of every task with its tools and replies, approvals you can answer with your code, your to-dos and ideas, and the state of every service and connection with a button to fix what is missing. Closing it doesn't stop Mark. |
+| **To-dos and ideas** | Start a WhatsApp message or voice note with *anota*: Mark saves it without bothering Claude. `#idea` makes it an idea, `!urgente` flags it. Claude can list and close them too. |
 | **Mark at the PC** | Tap `Ctrl+Alt+M` for a floating bar: type, or press 🎙. Hold `Ctrl+Alt+M` to talk, release to send. What you ask at the PC is answered on the bar (spoken too if you talked), never on WhatsApp. Talk over it to interrupt. |
 | **Accounts** | Several Claude accounts (`/account`), one session per account and project (`/project`), resumed across restarts. |
 | **Connections** | GitHub, Supabase, Linear, Railway or any MCP server, configured per service *and* per account, plus built-in multi-account Gmail. |

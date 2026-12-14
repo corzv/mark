@@ -229,7 +229,15 @@ func (p *process) Kill() {
 }
 
 func (p *process) Done() <-chan struct{} { return p.done }
-func (p *process) Err() error            { <-p.done; return p.err }
+
+// PID is the Claude Code process id.
+func (p *process) PID() int {
+	if p.cmd.Process == nil {
+		return 0
+	}
+	return p.cmd.Process.Pid
+}
+func (p *process) Err() error { <-p.done; return p.err }
 
 func (p *process) read(stdout io.Reader, stderr *tailBuffer, onEvent func(Event)) {
 	start := time.Now()
