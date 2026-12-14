@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="brand/mark-logo-dark.png">
-    <img src="brand/mark-logo.png" alt="Mark — personal assistant // system online" width="460">
+    <img src="brand/mark-logo.png" alt="MARK, in pixel letters with an amber shadow: personal assistant" width="460">
   </picture>
 </p>
 
@@ -10,6 +10,10 @@
 - **No server, no Meta API.** Everything runs on the PC. Nothing listens on the internet.
 - **Short replies, like a teammate.** Several short messages instead of a wall of text, with progress as it works.
 - **You stay in control.** Risky actions wait for your "yes". Critical ones need your authenticator code, and `/kill` stops everything.
+
+<p align="center">
+  <img src="docs/screenshots/hilo.png" alt="Mark's window, the thread: tasks with their tools and replies, and a critical approval waiting for the authenticator code" width="100%">
+</p>
 
 *Leer en español: [README.es.md](docs/README.es.md)*
 
@@ -98,11 +102,45 @@ mark gmail-auth personal          # connect a Gmail account (one per alias)
 mark secret set github_personal   # store a token for a connection
 ```
 
-When Mark starts it opens its own window: the banner, what it is connected to, and a live feed of what you ask and what it does. Close it whenever you like; Mark keeps running in the background. Reopen it from the Start menu (**Mark**) or with `mark console`.
+When Mark starts it opens its own window. Close it whenever you like; Mark keeps running in the background. Reopen it from the Start menu (**Mark**) or with `mark console`.
+
+## Mark's window
+
+A native window (WebView2) with four views. Switch with the status line at the bottom or `Alt+1` to `Alt+4`, and press `Ctrl+K` to ask Mark something from any view.
+
+- **Thread.** Every task with where it came from (WhatsApp, voice, the bar), the tools it ran and what Mark answered. Approvals and questions show up in place: type your code or pick an option.
+- **To-dos.** What you saved with *anota*, urgent first, plus your ideas.
+- **Connections.** A circuit board of everything Mark can use. Each trace is a real check, redone every 5 minutes; what is missing comes with its steps and the command to fix it.
+- **System.** Each service with its last hour of activity, Claude's limits, today's turns and cost, memory, and the kill switch.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/splash.png" alt="Start screen: the MARK wordmark and every service coming up"></td>
+    <td width="50%"><img src="docs/screenshots/conexiones.png" alt="Connections: a circuit board linking GitHub, Vercel, Gmail and more to Mark, with the steps to fix what is missing"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Start</sub></td>
+    <td align="center"><sub>Connections</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/screenshots/sistema.png" alt="System: Claude limits, today's usage, memory and every service with its last hour of activity"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><sub>System</sub></td>
+  </tr>
+</table>
+
+The window keeps to its layout when resized: wide screens center the content, and it won't shrink below what fits. Screenshots use made-up data.
+
+### Identity
+
+Mark looks like a terminal that grew up: a pixel wordmark cut from the *ANSI Shadow* figlet font, extruded in amber over warm black. Text is set in [Geist and Geist Mono](https://vercel.com/font), headings and numbers in [Silkscreen](https://fonts.google.com/specimen/Silkscreen); all three are under the SIL Open Font License and ship inside the binary. Color carries meaning only: amber for Mark and what is running, green for ready, red for what needs you, blue for questions. Service logos are the real ones.
 
 <p align="center">
-  <img src="docs/console.png" alt="Mark's console window: ASCII banner, status and live activity" width="760">
+  <img src="brand/mark-icon.png" alt="Mark's app icon: a dark keycap with a pixel M and an amber light" width="96">
 </p>
+
+The app icon is a keycap with the pixel M, for the key you hold to talk. The 16 and 24 px versions are drawn by hand so the M stays sharp in the taskbar. Files are in [brand/](brand) and [assets/mark.ico](assets/mark.ico).
 
 Mark runs when you log in to Windows, under a supervisor that restarts it if it ever exits. It is not a Windows service on purpose: services have no desktop, so the hotkey, the speakers and browser automation wouldn't work. Logs live in `~/.mark/mark.log` and `~/.mark/supervisor.log`. To stop it, run `~/.mark/bin/stop-mark.ps1`; to start it again, `Start-ScheduledTask -TaskName Mark`.
 

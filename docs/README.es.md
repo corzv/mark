@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../brand/mark-logo-dark.png">
-    <img src="../brand/mark-logo.png" alt="Mark — asistente personal // system online" width="460">
+    <img src="../brand/mark-logo.png" alt="MARK en letras de pixel con sombra ámbar: asistente personal" width="460">
   </picture>
 </p>
 
@@ -10,6 +10,10 @@
 - **Sin servidor y sin la API de Meta.** Todo corre en la PC. Nada escucha en internet.
 - **Respuestas cortas, como un compañero.** Varios mensajes breves en lugar de un bloque de texto, con avances mientras trabaja.
 - **Tú mandas.** Lo riesgoso espera tu "si", lo crítico pide el código de tu app autenticadora y `/kill` detiene todo.
+
+<p align="center">
+  <img src="screenshots/hilo.png" alt="La ventana de Mark, el hilo: tareas con sus herramientas y respuestas, y una aprobación crítica esperando el código del autenticador" width="100%">
+</p>
 
 *Read in English: [README.md](../README.md)*
 
@@ -98,11 +102,45 @@ mark gmail-auth personal          # conecta una cuenta de Gmail (una por alias)
 mark secret set github_personal   # guarda el token de una conexión
 ```
 
-Al arrancar, Mark abre su propia ventana: el banner, a qué está conectado y lo que le pides y lo que hace, en vivo. Ciérrala cuando quieras; Mark sigue corriendo en segundo plano. Para volver a abrirla, búscala como **Mark** en el menú Inicio o ejecuta `mark console`.
+Al arrancar, Mark abre su propia ventana. Ciérrala cuando quieras; Mark sigue corriendo en segundo plano. Para volver a abrirla, búscala como **Mark** en el menú Inicio o ejecuta `mark console`.
+
+## La ventana de Mark
+
+Una ventana nativa (WebView2) con cuatro vistas. Cambias entre ellas con la línea de estado de abajo o con `Alt+1` a `Alt+4`, y `Ctrl+K` le pide algo a Mark desde cualquier vista.
+
+- **Hilo.** Cada tarea con su origen (WhatsApp, voz, la barra), las herramientas que usó y lo que Mark respondió. Las aprobaciones y preguntas aparecen ahí mismo: escribes tu código o eliges una opción.
+- **Pendientes.** Lo que guardaste con *anota*, lo urgente primero, y tus ideas.
+- **Conexiones.** Una placa de circuito con todo lo que Mark puede usar. Cada pista es una revisión real que se repite cada 5 minutos; lo que falta trae sus pasos y el comando para resolverlo.
+- **Sistema.** Cada servicio con su última hora de actividad, los límites de Claude, los turnos y el costo de hoy, la memoria y el botón para detener todo.
+
+<table>
+  <tr>
+    <td width="50%"><img src="screenshots/splash.png" alt="Pantalla de inicio: el wordmark MARK y cada servicio arrancando"></td>
+    <td width="50%"><img src="screenshots/conexiones.png" alt="Conexiones: una placa de circuito que une GitHub, Vercel, Gmail y más con Mark, con los pasos para resolver lo que falta"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Inicio</sub></td>
+    <td align="center"><sub>Conexiones</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="screenshots/sistema.png" alt="Sistema: límites de Claude, uso de hoy, memoria y cada servicio con su última hora de actividad"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><sub>Sistema</sub></td>
+  </tr>
+</table>
+
+La ventana conserva su diseño al cambiar de tamaño: en pantallas anchas centra el contenido y no se achica más de lo que cabe. Las capturas usan datos inventados.
+
+### Identidad
+
+Mark se ve como una terminal que creció: un wordmark de pixel sacado de la fuente figlet *ANSI Shadow*, con sombra ámbar sobre negro cálido. El texto usa [Geist y Geist Mono](https://vercel.com/font), y los títulos y cifras, [Silkscreen](https://fonts.google.com/specimen/Silkscreen); las tres tienen licencia SIL Open Font y van dentro del ejecutable. El color solo comunica: ámbar para Mark y lo que está en curso, verde para lo listo, rojo para lo que te necesita y azul para las preguntas. Los logos de los servicios son los reales.
 
 <p align="center">
-  <img src="console.png" alt="La ventana de Mark: banner ASCII, estado y actividad en vivo" width="760">
+  <img src="../brand/mark-icon.png" alt="El ícono de Mark: una tecla oscura con una M de pixel y una luz ámbar" width="96">
 </p>
+
+El ícono de la app es una tecla con la M de pixel, por la tecla que mantienes para hablar. Las versiones de 16 y 24 px están dibujadas a mano para que la M se vea nítida en la barra de tareas. Los archivos están en [brand/](../brand) y [assets/mark.ico](../assets/mark.ico).
 
 Mark arranca al iniciar sesión en Windows, bajo un supervisor que lo reinicia si se cierra. A propósito no es un servicio de Windows: los servicios no tienen escritorio, y sin él no funcionarían la tecla de voz, las bocinas ni la automatización del navegador. Los registros están en `~/.mark/mark.log` y `~/.mark/supervisor.log`. Para detenerlo usa `~/.mark/bin/stop-mark.ps1`, y para volver a iniciarlo, `Start-ScheduledTask -TaskName Mark`.
 
