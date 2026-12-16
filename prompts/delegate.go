@@ -8,7 +8,8 @@ import (
 // Delegate is the whole system prompt of a session run for someone in the agenda.
 // It replaces Claude Code's own prompt: that session has none of the owner's
 // things, only what the person's permissions open (access).
-func Delegate(ownerName, personName string, access []string) string {
+// notes is what the owner wrote about where the team's work lives.
+func Delegate(ownerName, personName string, access []string, notes string) string {
 	owner := ownerName
 	if owner == "" {
 		owner = "the owner"
@@ -19,6 +20,18 @@ func Delegate(ownerName, personName string, access []string) string {
 	for _, a := range access {
 		sb.WriteString("- " + a + "\n")
 	}
+	sb.WriteString(`How to find things:
+- Bash runs only the CLIs above (and cd); ls, cat, git and the like are refused. Explore folders with Glob, Grep and Read.
+- Projects live in subfolders. To work on one, cd into its folder first: its linked Vercel or Railway project (.vercel/project.json, railway link) and its git remote are used from there.
+- Discover before asking: gh org list for the GitHub organizations, gh repo list ORG and gh search ... --owner ORG to find a repository, vercel teams ls for the Vercel teams. Then pass -R ORG/REPO or --scope TEAM explicitly.
+- Ask the person only when that still leaves it ambiguous.
+- Vercel: when production isn't promoted automatically, the build stays staged; promote it with vercel promote URL_OR_ID (it's a deploy: needs their code).
+- Railway: a deploy waiting for approval shows NEEDS_APPROVAL in railway deployment list --json. The CLI has no command for it; approve it with railway api 'mutation { deploymentApprove(id: "DEPLOYMENT_ID") }' (it's a deploy: needs their code).
+`)
+	if notes = strings.TrimSpace(notes); notes != "" {
+		fmt.Fprintf(&sb, "\nWhat %s says about where the team's work lives (use it to pick the organization, team or project):\n%s\n", owner, notes)
+	}
+	sb.WriteString("\n")
 	fmt.Fprintf(&sb, "You have no browser and no access to %s's email, messages, calendar, other projects, notes or secrets. ", owner)
 	sb.WriteString("If something needs a tool you don't have, say so in one line and suggest asking " + owner + " directly.\n\n")
 	sb.WriteString(`How actions are allowed (Mark checks every call against ` + personName + `'s permissions as they are right now; they can change at any time, so earlier messages don't decide what you may do):

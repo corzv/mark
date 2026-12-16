@@ -122,6 +122,12 @@ func TestDecideCommand(t *testing.T) {
 		{"vercel domains add x.com", OwnerOnly},
 		{"vercel dev", OwnerOnly},
 		{"cd " + filepath.ToSlash(proj), Free},
+		{"gh org list", Free},
+		{"gh search repos teamup", OwnerOnly},
+		{"gh search repos teamup --owner acme", Free},
+		{"gh search repos x --owner=me", OwnerOnly},
+		{"vercel teams ls", Free},
+		{"vercel teams invite bob@x.com", OwnerOnly},
 	}
 	for _, c := range cases {
 		if d := s.DecideCommand(c.cmd, proj, env); d.Level != c.want {
@@ -145,7 +151,14 @@ func TestDecideCommand(t *testing.T) {
 
 func TestGenericAndMCP(t *testing.T) {
 	cases := map[string]Level{"railway status": Free, "railway logs": Free, "railway up": PersonCode, "railway run bash": OwnerOnly,
-		"railway variables": OwnerOnly, "supabase db push": PersonCode, "supabase db reset": OwnerOnly, "supabase projects list": Free}
+		"railway variables": OwnerOnly, "railway list": Free, "railway deployment list --json": Free, "railway deployment ls -s api": Free,
+		"railway redeploy -y": PersonCode, "railway deployment redeploy -s api": PersonCode, "railway up --new": OwnerOnly,
+		`railway api 'mutation { deploymentApprove(id: "3f2a-91") }'`:           PersonCode,
+		`railway api 'mutation { projectDelete(id: "3f2a-91") }'`:               OwnerOnly,
+		`railway api 'query { variables(projectId: "x", environmentId: "y") }'`: OwnerOnly,
+		`railway api -f approve.graphql`:                                        OwnerOnly,
+		"railway api search deployment":                                         Free,
+		"supabase db push":                                                      PersonCode, "supabase db reset": OwnerOnly, "supabase projects list": Free}
 	s := Set{Home: t.TempDir(), CLIs: []string{"railway", "supabase"}}
 	for cmd, want := range cases {
 		if d := s.DecideCommand(cmd, s.Home, Env{}); d.Level != want {

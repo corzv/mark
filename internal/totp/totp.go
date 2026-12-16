@@ -53,6 +53,28 @@ func (v *Verifier) Verify(code string) bool {
 	return v.verifyAt(code, time.Now())
 }
 
+// Reused reports whether code is right but was already accepted (a second action
+// within the same 30 seconds): not a wrong code, just a spent one.
+func (v *Verifier) Reused(code string) bool {
+	code = strings.TrimSpace(code)
+	now := time.Now()
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	for _, skew := range []int64{0, -1} {
+		t := now.Add(time.Duration(skew*period) * time.Second)
+		if t.Unix()/period > v.lastStep {
+			continue
+		}
+		ok, err := totp.ValidateCustom(code, v.secret, t, totp.ValidateOpts{
+			Period: period, Skew: 0, Digits: otp.DigitsSix, Algorithm: otp.AlgorithmSHA1,
+		})
+		if err == nil && ok {
+			return true
+		}
+	}
+	return false
+}
+
 func (v *Verifier) verifyAt(code string, now time.Time) bool {
 	code = strings.TrimSpace(code)
 	if len(code) != 6 {

@@ -64,6 +64,12 @@ permissions:
 #   - ~/dev/acme
 #   - ~/Downloads
 
+# Tells Mark, when it works for people in the agenda, where the team's work
+# lives, so it picks the right organization or team without guessing.
+# team_notes: |
+#   GitHub: almost everything goes to the acme organization.
+#   Vercel: the projects are in the acme team.
+
 # Keeps every Claude session off credentials (SSH, cloud CLIs, browser profiles,
 # Windows credential stores, Mark's data) and asks before your personal folders.
 # Configured projects are always fine.

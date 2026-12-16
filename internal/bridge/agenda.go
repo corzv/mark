@@ -41,6 +41,10 @@ func (b *Bridge) requireCode(say func(string), args []string, usage string) ([]s
 		return nil, false
 	}
 	if !v.Verify(args[len(args)-1]) {
+		if v.Reused(args[len(args)-1]) {
+			say("Ese código ya se usó: espera el siguiente de tu app (cambia cada 30 s).")
+			return nil, false
+		}
 		b.badCodeTo(say)
 		return nil, false
 	}
@@ -449,6 +453,9 @@ func (b *Bridge) VerifyCode(code string) error {
 		return errors.New("esto da acceso: falta tu código de la app autenticadora")
 	}
 	if !v.Verify(code) {
+		if v.Reused(code) {
+			return errors.New("ese código ya se usó: espera el siguiente de tu app (cambia cada 30 s)")
+		}
 		msg := "❌ Código inválido."
 		b.badCodeTo(func(s string) { msg = s })
 		return errors.New(msg)

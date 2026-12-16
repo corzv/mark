@@ -97,7 +97,10 @@ type Config struct {
 	Projects    map[string]string        `yaml:"projects"`
 	// TeamFolders are the folders the owner can share with people in the agenda
 	// (each one is a checkbox in their permissions). Default: the projects.
-	TeamFolders    []string    `yaml:"team_folders"`
+	TeamFolders []string `yaml:"team_folders"`
+	// TeamNotes tells Mark, in sessions for people in the agenda, where the
+	// team's work lives (GitHub organizations, Vercel teams...).
+	TeamNotes      string      `yaml:"team_notes"`
 	DefaultProject string      `yaml:"default_project"`
 	Chat           Chat        `yaml:"chat"`
 	Permissions    Permissions `yaml:"permissions"`

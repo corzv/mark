@@ -99,6 +99,8 @@ func (s Set) DecideCommand(cmd, cwd string, env Env) Decision {
 		return decideGH(args, cwd, env)
 	case "vercel":
 		return decideVercel(args, cwd, env)
+	case "railway":
+		return decideRailway(args)
 	}
 	return decideGeneric(words[0], args)
 }
@@ -159,8 +161,24 @@ func decideGH(args []string, cwd string, env Env) Decision {
 	}
 	me := strings.ToLower(env.Owner.GitHub)
 	group := args[0]
-	if group == "api" {
+	switch group {
+	case "api":
 		return decideGHAPI(args[1:], me)
+	case "org":
+		if len(args) > 1 && args[1] == "list" {
+			return free("ver las organizaciones")
+		}
+		return owner("gh org solo para listar: gh org list")
+	case "search":
+		// Searching everything would show the owner's personal private repos.
+		o, ok := flagValue(args, "--owner", "")
+		switch {
+		case !ok:
+			return owner("busca dentro de una organización: gh search " + strings.Join(args[1:min(len(args), 2)], "") + " … --owner ORG (gh org list muestra cuáles hay)")
+		case strings.ToLower(o) == me:
+			return owner("los repos personales de " + env.Owner.GitHub + " son solo suyos")
+		}
+		return free("buscar en una organización")
 	}
 	acts, ok := ghActions[group]
 	if !ok {
@@ -184,7 +202,7 @@ func decideGH(args []string, cwd string, env Env) Decision {
 		switch action {
 		case "list":
 			if pos == "" {
-				return owner("di de qué organización: gh repo list ORG")
+				return owner("di de qué organización: gh repo list ORG (gh org list muestra cuáles hay)")
 			}
 			if strings.ToLower(pos) == me {
 				return owner("los repos personales de " + env.Owner.GitHub + " son solo suyos")
@@ -287,6 +305,8 @@ func decideVercel(args []string, cwd string, env Env) Decision {
 	case (sub == "project" || sub == "projects" || sub == "env" || sub == "domains" || sub == "domain" || sub == "alias" || sub == "aliases") &&
 		len(pos) > 1 && (pos[1] == "ls" || pos[1] == "list"):
 		lv = Free
+	case (sub == "teams" || sub == "team") && len(pos) > 1 && (pos[1] == "ls" || pos[1] == "list"):
+		return free("ver los equipos")
 	case sub == "deploy" || sub == "redeploy" || sub == "promote" || sub == "rollback" || (sub == "alias" && len(pos) > 1 && pos[1] == "set"):
 		lv = PersonCode
 	default:
@@ -308,7 +328,7 @@ func decideVercel(args []string, cwd string, env Env) Decision {
 			team, known = env.VercelTeamOf(cwd)
 		}
 		if !known {
-			return owner("indica el equipo con --scope EQUIPO")
+			return owner("indica el equipo con --scope EQUIPO (vercel teams ls muestra cuáles hay), o entra con cd a la carpeta de un proyecto ya vinculado")
 		}
 		if !team {
 			return owner("este proyecto es de la cuenta personal del dueño")
@@ -328,6 +348,58 @@ var (
 	genericFree = map[string]bool{"status": true, "list": true, "ls": true, "logs": true, "whoami": true, "help": true,
 		"version": true, "projects": true, "inspect": true}
 )
+
+// railwayApprove is the one GraphQL call people may make: Railway's CLI has no
+// command to approve a deploy that waits for approval (NEEDS_APPROVAL).
+var railwayApprove = regexp.MustCompile(`^\s*mutation\s*(\w+\s*)?\{\s*deploymentApprove\s*\(\s*id\s*:\s*"[\w-]+"\s*\)\s*\}\s*$`)
+
+func decideRailway(args []string) Decision {
+	var pos []string
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if strings.HasPrefix(a, "-") {
+			if !strings.Contains(a, "=") && slices.Contains([]string{"-s", "--service", "-e", "--environment", "-p", "--project",
+				"--limit", "-m", "--message", "-w", "--workspace", "--commit", "--name", "-f", "--file", "--var", "--raw-var",
+				"--variables", "--operation-name"}, a) {
+				i++ // skip its value
+			}
+			continue
+		}
+		pos = append(pos, a)
+	}
+	if len(pos) == 0 {
+		return decideGeneric("railway", args)
+	}
+	sub := strings.ToLower(pos[0])
+	if sub == "deployment" || sub == "deployments" {
+		if len(pos) < 2 {
+			return owner("escribe el comando completo: railway deployment list|up|redeploy")
+		}
+		sub = strings.ToLower(pos[1])
+		if sub == "ls" || sub == "list" {
+			return free("ver los deploys")
+		}
+		pos = pos[1:]
+	}
+	switch sub {
+	case "api":
+		if len(pos) > 1 && (pos[1] == "search" || pos[1] == "describe" || pos[1] == "schema") {
+			return free("ver el esquema de la API")
+		}
+		if len(pos) == 2 && !hasFlag(args, "-f", "--file", "--variables", "--var", "--raw-var") && railwayApprove.MatchString(pos[1]) {
+			return code("aprobar un deploy")
+		}
+		return owner(`railway api solo para aprobar un deploy: railway api 'mutation { deploymentApprove(id: "ID") }'`)
+	case "up", "deploy", "redeploy", "restart":
+		if hasFlag(args, "--new", "-w", "--workspace", "--name") {
+			return owner("crear proyectos en Railway solo lo hace el dueño")
+		}
+		return code("deploy")
+	case "metrics":
+		return free("consulta")
+	}
+	return decideGeneric("railway", args)
+}
 
 func decideGeneric(cli string, args []string) Decision {
 	var pos []string

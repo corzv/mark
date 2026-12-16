@@ -264,7 +264,7 @@ func (b *Bridge) startDelegateLocked(p store.Person) (*dsession, []string, error
 		SessionID:            sid,
 		ConfigDir:            b.defaultAccountDir(),
 		WorkDir:              workDir,
-		SystemPrompt:         prompts.Delegate(b.cfg.OwnerName, p.Name, describeAccess(set, conns)),
+		SystemPrompt:         prompts.Delegate(b.cfg.OwnerName, p.Name, describeAccess(set, conns), b.cfg.TeamNotes),
 		Model:                b.cfg.Claude.Model,
 		MCPConfig:            mcpConfig,
 		PermissionPromptTool: mcpserver.ApproveTool,
@@ -302,7 +302,7 @@ func describeAccess(set grants.Set, conns []string) []string {
 	}
 	for _, c := range set.CLIs {
 		info := grants.CLIByKey(c)
-		out = append(out, fmt.Sprintf("the %s (%s), through the Bash tool: one plain %s command per call, no chaining, pipes, redirections or $(...); cd into an allowed folder first if needed", info.Name, c, c))
+		out = append(out, fmt.Sprintf("the %s (%s), through the Bash tool: one plain %s command per call, no chaining, pipes, redirections or $(...)", info.Name, c, c))
 	}
 	for _, c := range conns {
 		out = append(out, "the MCP connection "+c)
