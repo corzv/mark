@@ -572,3 +572,19 @@ func (ix Index) Save(path string) error {
 	}
 	return os.Rename(tmp, path)
 }
+
+// VercelTeams lists the teams that have a Vercel project with this name.
+func (ix Index) VercelTeams(project string) []string {
+	var out []string
+	for _, p := range ix.Projects {
+		for _, v := range p.Vercel {
+			if strings.EqualFold(v.Name, project) && !slices.Contains(out, v.Team) {
+				out = append(out, v.Team)
+			}
+		}
+	}
+	return out
+}
+
+// Hide keeps a command from opening a console window (Windows).
+func Hide(cmd *exec.Cmd) { hide(cmd) }

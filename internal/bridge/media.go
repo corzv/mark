@@ -27,6 +27,11 @@ func (b *Bridge) HandleIncoming(in wa.Incoming) {
 		b.handleContactMessage(in)
 		return
 	}
+	if in.Kind == wa.KindText && (isEnvCommand(in.Text) || looksLikeEnv(in.Text)) {
+		go b.forgetMessage(in)
+		b.ownerEnv(in.Text, originWhatsApp) // values: never logged or shown to Claude
+		return
+	}
 	_ = b.Store.LogMessage("in", redact(describe(in)))
 
 	switch in.Kind {
@@ -317,6 +322,10 @@ func (b *Bridge) HandleDesktop(text string) {
 	if text == "" {
 		return
 	}
+	if isEnvCommand(text) {
+		b.reply("Las variables no se dictan: mándalas con /env por WhatsApp o escríbelas en la barra.")
+		return
+	}
 	_ = b.Store.LogMessage("in", "[voz PC] "+text)
 	if code := spokenCode(text); code != "" && b.tryResolve(code) {
 		return
@@ -345,6 +354,10 @@ func (b *Bridge) HandleDesktop(text string) {
 func (b *Bridge) HandleBar(text string) {
 	text = strings.TrimSpace(text)
 	if text == "" {
+		return
+	}
+	if isEnvCommand(text) || looksLikeEnv(text) { // values: held by Mark, never logged as typed nor sent to Claude
+		b.ownerEnv(text, originBar)
 		return
 	}
 	if strings.HasPrefix(text, "/") && b.Desk != nil { // /clear, /status… from the bar answer in the bar

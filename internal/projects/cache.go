@@ -96,3 +96,10 @@ func (c *Cache) Find(query string, filter Filter) string {
 	}
 	return ix.Find(query, filter)
 }
+
+// VercelTeams looks up which teams have a Vercel project with this name.
+func (c *Cache) VercelTeams(project string) []string {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.ix.VercelTeams(project)
+}

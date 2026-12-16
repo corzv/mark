@@ -40,7 +40,7 @@ type Catalog interface {
 type Delegates interface {
 	// Open starts a person's MCP endpoint (only Mark's approve tool, answered by
 	// approve) and writes their --mcp-config with conns. close undoes both.
-	Open(personID int64, conns []string, approve mcpserver.ApproveFunc, find mcpserver.FindFunc) (mcpConfig string, warnings []string, close func(), err error)
+	Open(personID int64, conns []string, approve mcpserver.ApproveFunc, tools mcpserver.DelegateTools) (mcpConfig string, warnings []string, close func(), err error)
 	// RefreshCatalog asks a connection's server for its tools and annotations.
 	RefreshCatalog(ctx context.Context, conn string) error
 }
@@ -137,6 +137,10 @@ func (b *Bridge) grantsEnv() grants.Env {
 // handleDelegateMessage serves someone who may use Mark.
 func (b *Bridge) handleDelegateMessage(p store.Person, in wa.Incoming) {
 	text := strings.TrimSpace(in.Text)
+	if in.Kind == wa.KindText && (isEnvCommand(text) || looksLikeEnv(text)) {
+		b.personEnv(p, in) // values: never logged, mirrored or shown to Claude
+		return
+	}
 	if in.Kind == wa.KindText && isCode(text) {
 		_ = b.Store.LogContactMessage("in", p.Phone, p.Name, "[código del autenticador]")
 		b.mirror(p, true, "[código del autenticador]")
@@ -184,6 +188,7 @@ func (b *Bridge) ownerLabel() string {
 
 // delegateSubmit passes text to the person's session, starting it if needed.
 func (b *Bridge) delegateSubmit(p store.Person, text string) {
+	text = b.takeSessionNotes(p.ID) + text
 	b.dmu.Lock()
 	s := b.dsess[p.ID]
 	var warnings []string
@@ -245,7 +250,7 @@ func (b *Bridge) startDelegateLocked(p store.Person) (*dsession, []string, error
 	id := p.ID
 	mcpConfig, warnings, closeFn, err := b.Delegates.Open(id, conns, func(ctx context.Context, tool string, input map[string]any) (bool, map[string]any, string) {
 		return b.approveDelegate(ctx, id, tool, input)
-	}, b.personFinder(id))
+	}, b.personTools(id))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -569,7 +574,7 @@ func (b *Bridge) approveDelegate(ctx context.Context, id int64, tool string, inp
 		return false, nil, fmt.Sprintf("%s no longer has any permission. Tell them briefly that they need to ask %s, and stop.", p.Name, b.ownerLabel())
 	}
 	conn := access.Connection(tool)
-	if tool == mcpserver.FindProjectTool {
+	if tool == mcpserver.FindProjectTool || tool == mcpserver.EnvTool || tool == mcpserver.SetEnvTool { // set_env asks their code itself
 		return true, input, "" // it only reads, and answers with what they may see
 	}
 	if conn == "mark" {
@@ -682,6 +687,7 @@ func (b *Bridge) recordUse(p store.Person, denied, counted bool) string {
 
 // tripPerson suspends someone automatically and tells everyone who should know.
 func (b *Bridge) tripPerson(p store.Person, reason string) {
+	b.setCodeOK(p.ID, false)
 	if err := b.Store.Suspend(p.Name, "automático: "+reason); err != nil {
 		b.Log.Error("suspend person", "err", err)
 	}

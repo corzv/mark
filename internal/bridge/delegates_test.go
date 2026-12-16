@@ -28,7 +28,7 @@ type fakeDelegates struct {
 	closed  int
 }
 
-func (f *fakeDelegates) Open(id int64, conns []string, approve mcpserver.ApproveFunc, _ mcpserver.FindFunc) (string, []string, func(), error) {
+func (f *fakeDelegates) Open(id int64, conns []string, approve mcpserver.ApproveFunc, _ mcpserver.DelegateTools) (string, []string, func(), error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.approve[id] = approve

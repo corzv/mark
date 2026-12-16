@@ -180,8 +180,8 @@ func (d *delegateHost) only(names []string) []connections.Connection {
 	return out
 }
 
-func (d *delegateHost) Open(id int64, conns []string, approve mcpserver.ApproveFunc, find mcpserver.FindFunc) (string, []string, func(), error) {
-	entry, remove, err := d.srv.Delegate(approve, find)
+func (d *delegateHost) Open(id int64, conns []string, approve mcpserver.ApproveFunc, tools mcpserver.DelegateTools) (string, []string, func(), error) {
+	entry, remove, err := d.srv.Delegate(approve, tools)
 	if err != nil {
 		return "", nil, nil, err
 	}

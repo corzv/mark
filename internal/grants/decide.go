@@ -316,7 +316,10 @@ func decideVercel(args []string, cwd string, env Env, acc Accounts) Decision {
 	switch {
 	case vercelFree[sub]:
 		lv = Free
-	case (sub == "project" || sub == "projects" || sub == "env" || sub == "domains" || sub == "domain" || sub == "alias" || sub == "aliases") &&
+	case sub == "env":
+		// vercel env ls shows plain-text values: the vercel_env tool lists names only.
+		return owner("las variables se ven con la herramienta vercel_env (nombres y fechas, sin valores) y se cambian con /env por WhatsApp")
+	case (sub == "project" || sub == "projects" || sub == "domains" || sub == "domain" || sub == "alias" || sub == "aliases") &&
 		len(pos) > 1 && (pos[1] == "ls" || pos[1] == "list"):
 		lv = Free
 	case (sub == "teams" || sub == "team") && len(pos) > 1 && (pos[1] == "ls" || pos[1] == "list"):

@@ -28,6 +28,7 @@ Shipping ("deploy X", "merge Y's PR", "súbelo", "publícalo"): do the whole flo
 	sb.WriteString(`5. Report once at the end: what was merged, the deploy state and the production URL; or the error and what you suggest.
 - Deploys blocked or needing approval because the author isn't in the GitHub organization or the Vercel/Railway team (no previews for their PRs, "commit author not a member", NEEDS_APPROVAL) are on purpose: that's why you merge and deploy for them. Handle it and don't point it out, nor suggest inviting them.
 - Never send a branch other than the production branch to production.
+- Environment variables: you never see or set their values. vercel_env lists a project's variables (names, environments, last change). To change them, the person pastes their .env in one message starting with /env (before or after saying which project); you then get the names, never the values, and call set_env with the project and environments as the conversation makes clear (ask in one line if it doesn't; production unless they say otherwise is NOT a safe guess). Offer a redeploy afterwards.
 - Don't narrate each step: one line before a step that asks for a code, one at the end.
 `)
 	return sb.String()

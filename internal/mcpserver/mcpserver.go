@@ -33,7 +33,64 @@ var SafeTools = []string{
 	"mcp__mark__ask_user", "mcp__mark__send_file", "mcp__mark__send_voice", "mcp__mark__recent_messages",
 	"mcp__mark__show_on_screen", "mcp__mark__list_secrets", "mcp__mark__write_secret_env",
 	"mcp__mark__gmail_search", "mcp__mark__gmail_read", "mcp__mark__gmail_draft",
-	"mcp__mark__notes_list", "mcp__mark__notes_add", "mcp__mark__notes_done", FindProjectTool,
+	"mcp__mark__notes_list", "mcp__mark__notes_add", "mcp__mark__notes_done", FindProjectTool, EnvTool, SetEnvTool,
+}
+
+// SetEnvTool stores the variables someone pasted with /env (values Mark holds; Claude never sees them).
+const SetEnvTool = "mcp__mark__set_env"
+
+// SetEnvFunc applies the held /env values to a project's environments.
+type SetEnvFunc func(ctx context.Context, project string, environments []string) string
+
+// EnvSetter is implemented by hosts that hold pasted /env values.
+type EnvSetter interface {
+	SetEnv(ctx context.Context, project string, environments []string) string
+}
+
+type setEnvIn struct {
+	Project      string   `json:"project" jsonschema:"Vercel project name, or TEAM/PROJECT when the name exists in several teams"`
+	Environments []string `json:"environments" jsonschema:"production, preview and/or development"`
+}
+
+func addSetEnv(server *mcp.Server, set SetEnvFunc) {
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "set_env",
+		Description: "Store in Vercel the environment variables someone pasted with /env. Mark holds the values; you only pass where they go. " +
+			"Call it once the project and environments are clear from the conversation (ask if not). People in the agenda confirm with their authenticator code; the call waits.",
+	}, func(ctx context.Context, req *mcp.CallToolRequest, in setEnvIn) (*mcp.CallToolResult, any, error) {
+		defer keepAlive(ctx, req)()
+		return text(set(ctx, in.Project, in.Environments)), nil, nil
+	})
+}
+
+// EnvTool lists a Vercel project's variables (names, environments, last change; never values).
+const EnvTool = "mcp__mark__vercel_env"
+
+// EnvLister is implemented by hosts that can list Vercel variables.
+type EnvLister interface {
+	EnvNames(project string) string
+}
+
+// DelegateTools are the read-only tools a person's session gets besides approve.
+type DelegateTools struct {
+	Find   FindFunc   // find_project
+	Env    FindFunc   // vercel_env
+	SetEnv SetEnvFunc // set_env
+}
+
+type envIn struct {
+	Project string `json:"project" jsonschema:"Vercel project name, or TEAM/PROJECT when the name exists in several teams"`
+}
+
+func addEnv(server *mcp.Server, env FindFunc) {
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "vercel_env",
+		Description: "List a Vercel project's environment variables: name, environments, kind and when and by whom they were last changed. " +
+			"Never shows values. To change them, ask for the .env pasted in one message starting with /env, then call set_env.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+	}, func(_ context.Context, _ *mcp.CallToolRequest, in envIn) (*mcp.CallToolResult, any, error) {
+		return text(env(in.Project)), nil, nil
+	})
 }
 
 // FindProjectTool looks a project up in Mark's index; it only reads.
@@ -135,7 +192,7 @@ type ApproveFunc func(ctx context.Context, tool string, input map[string]any) (b
 // its own token, and only the approve tool, answered by approve. It returns the
 // mcpServers entry (named ServerName, so the permission tool keeps its name) and
 // a func that closes the endpoint. With find, the session also gets find_project.
-func (s *Server) Delegate(approve ApproveFunc, find FindFunc) (entry map[string]any, remove func(), err error) {
+func (s *Server) Delegate(approve ApproveFunc, tools DelegateTools) (entry map[string]any, remove func(), err error) {
 	buf := make([]byte, 32)
 	if _, err := rand.Read(buf); err != nil {
 		return nil, nil, err
@@ -143,8 +200,14 @@ func (s *Server) Delegate(approve ApproveFunc, find FindFunc) (entry map[string]
 	token := hex.EncodeToString(buf)
 	server := mcp.NewServer(&mcp.Implementation{Name: ServerName, Version: "0.3.0"}, nil)
 	addApprove(server, approve)
-	if find != nil {
-		addFind(server, find)
+	if tools.Find != nil {
+		addFind(server, tools.Find)
+	}
+	if tools.Env != nil {
+		addEnv(server, tools.Env)
+	}
+	if tools.SetEnv != nil {
+		addSetEnv(server, tools.SetEnv)
 	}
 	h := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, nil)
 	s.mu.Lock()
@@ -364,6 +427,12 @@ func (s *Server) Serve(host Host, mail Mail) {
 	addApprove(server, host.Approve)
 	if p, ok := host.(Projects); ok {
 		addFind(server, p.FindProject)
+	}
+	if e, ok := host.(EnvLister); ok {
+		addEnv(server, e.EnvNames)
+	}
+	if e, ok := host.(EnvSetter); ok {
+		addSetEnv(server, e.SetEnv)
 	}
 
 	mcp.AddTool(server, &mcp.Tool{

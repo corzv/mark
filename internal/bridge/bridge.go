@@ -142,9 +142,13 @@ type turn struct {
 
 // Bridge is Mark's core.
 type Bridge struct {
-	reposMu sync.Mutex
-	repos   map[string]int // folderRepos' last count
-	reposAt time.Time
+	notesMu   sync.Mutex
+	sessNotes map[int64][]string  // context for a session's next message (0: the owner's)
+	envPastes map[int64]envPaste  // pasted .env values waiting for set_env (0: the owner's)
+	codeOK    map[int64]time.Time // when each person last confirmed with their code (under dmu)
+	reposMu   sync.Mutex
+	repos     map[string]int // folderRepos' last count
+	reposAt   time.Time
 	Deps
 	cfg       *config.Config
 	root      context.Context
@@ -260,6 +264,7 @@ func (b *Bridge) submitFrom(text, origin string) {
 		b.out(origin, "error", "🔴 Estoy detenido. Envía /start para reanudar.")
 		return
 	}
+	text = b.takeSessionNotes(0) + text
 	var warnings []string
 	if b.proc == nil {
 		var err error
@@ -630,4 +635,26 @@ func errString(err error) string {
 		return "terminó sin error"
 	}
 	return err.Error()
+}
+
+// addSessionNote leaves context for a session (person id, 0 for the owner's) that
+// goes in front of its next message: what Mark did on its own, without a turn.
+func (b *Bridge) addSessionNote(id int64, note string) {
+	b.notesMu.Lock()
+	defer b.notesMu.Unlock()
+	if b.sessNotes == nil {
+		b.sessNotes = map[int64][]string{}
+	}
+	b.sessNotes[id] = append(b.sessNotes[id], note)
+}
+
+func (b *Bridge) takeSessionNotes(id int64) string {
+	b.notesMu.Lock()
+	defer b.notesMu.Unlock()
+	notes := b.sessNotes[id]
+	delete(b.sessNotes, id)
+	if len(notes) == 0 {
+		return ""
+	}
+	return "[Mark, before this message: " + strings.Join(notes, " ") + "]\n\n"
 }

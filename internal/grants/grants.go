@@ -337,8 +337,8 @@ func (s Set) Scope(tool string, input map[string]any, cwd string) (Verdict, stri
 	switch {
 	case strings.HasPrefix(tool, "mcp__"):
 		conn, _, _ := strings.Cut(strings.TrimPrefix(tool, "mcp__"), "__")
-		if tool == "mcp__mark__find_project" {
-			return Pass, "" // Mark's project index, filtered for the person
+		if tool == "mcp__mark__find_project" || tool == "mcp__mark__vercel_env" || tool == "mcp__mark__set_env" {
+			return Pass, "" // read-only tools of Mark's, filtered for the person
 		}
 		if conn == "mark" || slices.Contains(s.Conns, conn) {
 			return Ask, ""

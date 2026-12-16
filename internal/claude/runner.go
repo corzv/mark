@@ -18,6 +18,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 )
 
@@ -145,23 +146,43 @@ func ResolvePath(configured string) (string, error) {
 // Start launches a session process. onEvent is called from a single goroutine.
 // Cancelling ctx kills the process tree.
 func (r *Runner) Start(ctx context.Context, req Request, onEvent func(Event)) (Process, error) {
-	cmd := exec.Command(r.path, buildArgs(req)...)
-	cmd.Dir = req.WorkDir
-	cmd.Env = append(buildEnv(req.ConfigDir), req.ExtraEnv...)
-	setProcAttr(cmd)
-
-	stdin, err := cmd.StdinPipe()
-	if err != nil {
-		return nil, err
-	}
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		return nil, err
-	}
-	stderr := &tailBuffer{max: 8 << 10}
-	cmd.Stderr = stderr
-	if err := cmd.Start(); err != nil {
-		return nil, fmt.Errorf("start claude: %w", err)
+	var (
+		cmd    *exec.Cmd
+		stdin  io.WriteCloser
+		stdout io.ReadCloser
+		stderr *tailBuffer
+	)
+	// Claude Code updates itself by replacing its executable; caught halfway it
+	// can't start for a few seconds. Wait it out instead of failing the message.
+	for try := 0; ; try++ {
+		cmd = exec.Command(r.path, buildArgs(req)...)
+		cmd.Dir = req.WorkDir
+		cmd.Env = append(buildEnv(req.ConfigDir), req.ExtraEnv...)
+		setProcAttr(cmd)
+		var err error
+		if stdin, err = cmd.StdinPipe(); err != nil {
+			return nil, err
+		}
+		if stdout, err = cmd.StdoutPipe(); err != nil {
+			return nil, err
+		}
+		stderr = &tailBuffer{max: 8 << 10}
+		cmd.Stderr = stderr
+		err = cmd.Start()
+		if err == nil {
+			break
+		}
+		if try >= StartRetries || !beingReplaced(err) {
+			return nil, fmt.Errorf("start claude: %w", err)
+		}
+		if r.log != nil {
+			r.log.Warn("claude code is being updated; trying again", "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(StartRetryWait):
+		}
 	}
 
 	p := &process{cmd: cmd, stdin: stdin, done: make(chan struct{}), log: r.log}
@@ -483,4 +504,27 @@ func (t *tailBuffer) String() string {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return string(t.buf)
+}
+
+// StartRetries and StartRetryWait bound the wait for an update of Claude Code.
+var (
+	StartRetries   = 8
+	StartRetryWait = 3 * time.Second
+)
+
+// beingReplaced reports whether starting failed because the executable is half
+// written or locked (Windows: bad format, wrong machine type, in use, missing).
+func beingReplaced(err error) bool {
+	if runtime.GOOS != "windows" {
+		return false
+	}
+	var errno syscall.Errno
+	if !errors.As(err, &errno) {
+		return false
+	}
+	switch errno {
+	case 2, 5, 32, 193, 216: // file not found, access denied, sharing violation, bad exe format, machine type mismatch
+		return true
+	}
+	return false
 }

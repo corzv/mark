@@ -12,6 +12,7 @@ import (
 // ProjectIndex is Mark's map of projects (projects.Cache).
 type ProjectIndex interface {
 	Find(query string, filter projects.Filter) string
+	VercelTeams(project string) []string
 }
 
 const noIndex = "Mark has no project index here. Look the project up with gh / vercel / railway."
@@ -75,4 +76,10 @@ func personView(set grants.Set, owner grants.Owner) projects.Filter {
 		}
 		return p, true
 	}
+}
+
+// personTools are the read-only tools of someone's session, answered with what
+// their permissions open at each call.
+func (b *Bridge) personTools(id int64) mcpserver.DelegateTools {
+	return mcpserver.DelegateTools{Find: b.personFinder(id), Env: b.personEnvNames(id), SetEnv: b.personSetEnv(id)}
 }

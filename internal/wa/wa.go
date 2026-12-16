@@ -21,7 +21,9 @@ import (
 
 	"github.com/mdp/qrterminal/v3"
 	"go.mau.fi/whatsmeow"
+	"go.mau.fi/whatsmeow/appstate"
 	"go.mau.fi/whatsmeow/proto/waE2E"
+	"go.mau.fi/whatsmeow/proto/waSyncAction"
 	"go.mau.fi/whatsmeow/store/sqlstore"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
@@ -50,6 +52,7 @@ const (
 // Incoming is a direct message to Mark.
 type Incoming struct {
 	ID       string
+	Chat     string // the chat it arrived in (for deleting it later)
 	Kind     Kind
 	FromMe   bool   // false for everyone but the owner… see Owner
 	Owner    bool   // sent by the owner
@@ -465,7 +468,7 @@ func (c *Client) onMessage(v *events.Message) {
 		return
 	}
 	in := Incoming{
-		ID: v.Info.ID, Time: v.Info.Timestamp, FromName: v.Info.PushName,
+		ID: v.Info.ID, Chat: v.Info.Chat.String(), Time: v.Info.Timestamp, FromName: v.Info.PushName,
 		Owner: c.matchOwner(ctx, src.Sender) || c.matchOwner(ctx, src.SenderAlt),
 		From:  c.phoneOf(ctx, src),
 	}
@@ -623,6 +626,26 @@ func (c *Client) phoneOfJID(ctx context.Context, jid types.JID) string {
 		}
 	}
 	return ""
+}
+
+// DeleteForMe removes a message someone sent from Mark's side of the chat (Mark's
+// phone and linked devices); it stays in theirs, since only they can delete it there.
+func (c *Client) DeleteForMe(ctx context.Context, chat, id string, sent time.Time) error {
+	jid, err := types.ParseJID(chat)
+	if err != nil {
+		return err
+	}
+	ts := sent.Unix()
+	return c.cli.SendAppState(ctx, appstate.PatchInfo{
+		Type: appstate.WAPatchRegularHigh,
+		Mutations: []appstate.MutationInfo{{
+			Index:   []string{appstate.IndexDeleteMessageForMe, jid.String(), id, "0", "0"},
+			Version: 3,
+			Value: &waSyncAction.SyncActionValue{DeleteMessageForMeAction: &waSyncAction.DeleteMessageForMeAction{
+				DeleteMedia: proto.Bool(true), MessageTimestamp: &ts,
+			}},
+		}},
+	})
 }
 
 // ErrNoPicture: the person has no profile picture, or doesn't show it to Mark's number.

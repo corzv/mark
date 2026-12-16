@@ -29,7 +29,8 @@ Los permisos y el onboarding se dan desde la agenda en la ventana de Mark.
 /resume NOMBRE|todos [código] · se lo devuelve
 /cut CONEXIÓN · apaga una conexión para todos (tú incluido)
 /uncut CONEXIÓN [código]
-/catalog [CONEXIÓN] · qué hace cada herramienta (con conexión: la vuelve a leer)`
+/catalog [CONEXIÓN] · qué hace cada herramienta (con conexión: la vuelve a leer)
+/env + tu .env pegado · Mark guarda los valores y Claude solo ve los nombres; dile a qué proyecto van`
 
 // requireCode checks the authenticator code at the end of args, when one is set
 // up. Giving access is as sensitive as using it. It returns args without the code.
@@ -202,6 +203,7 @@ func (b *Bridge) suspendCommand(say func(string), args []string) {
 			return
 		}
 		stopped := b.stopAllDelegates("killed")
+		b.clearAllCodes()
 		b.pending.RejectWhere("acceso suspendido", func(it *pending.Item) bool { return it.Person != "" })
 		b.Alerts.Send("Agenda suspendida", fmt.Sprintf("%d personas suspendidas, %d sesiones detenidas.", n, stopped), true)
 		say(fmt.Sprintf("🔴 Suspendí a todos (%d) y detuve %d sesiones. Solo tú le das órdenes a Mark.", n, stopped))
@@ -216,6 +218,7 @@ func (b *Bridge) suspendCommand(say func(string), args []string) {
 		return
 	}
 	b.stopDelegate(p.ID, "killed")
+	b.setCodeOK(p.ID, false)
 	b.Alerts.Send("Persona suspendida", p.Name+" (por ti).", true)
 	say(fmt.Sprintf("🔴 *%s* suspendido. Sus mensajes te llegan como de cualquier contacto.", p.Name))
 }

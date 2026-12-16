@@ -60,6 +60,40 @@ func (b *Bridge) personVerifier(id int64) *totp.Verifier {
 func (b *Bridge) forgetVerifier(id int64) {
 	b.dmu.Lock()
 	delete(b.pverif, id)
+	delete(b.codeOK, id)
+	b.dmu.Unlock()
+}
+
+// recentCode reports whether someone confirmed with their code within the grace
+// window: right after proving it's them, the next sensitive steps of the same
+// work (env, then the redeploy) don't ask again.
+func (b *Bridge) recentCode(id int64) bool {
+	grace := b.cfg.Permissions.CodeGrace
+	if grace == 0 {
+		grace = 10 * time.Minute
+	}
+	b.dmu.Lock()
+	defer b.dmu.Unlock()
+	at, ok := b.codeOK[id]
+	return ok && grace > 0 && time.Since(at) < grace
+}
+
+func (b *Bridge) setCodeOK(id int64, ok bool) {
+	b.dmu.Lock()
+	defer b.dmu.Unlock()
+	if !ok {
+		delete(b.codeOK, id)
+		return
+	}
+	if b.codeOK == nil {
+		b.codeOK = map[int64]time.Time{}
+	}
+	b.codeOK[id] = time.Now()
+}
+
+func (b *Bridge) clearAllCodes() {
+	b.dmu.Lock()
+	b.codeOK = nil
 	b.dmu.Unlock()
 }
 
@@ -100,6 +134,10 @@ func (b *Bridge) personCode(p store.Person, code string) {
 func (b *Bridge) askPersonCode(ctx context.Context, p store.Person, input map[string]any, detail, reason string) (bool, map[string]any, string) {
 	auth, _ := b.Store.PersonAuth(p.ID)
 	v := b.personVerifier(p.ID)
+	if auth.State == store.AuthActive && v != nil && b.recentCode(p.ID) {
+		b.reply(fmt.Sprintf("ℹ️ *%s* · %s (confirmó con su código hace poco)\n%s", p.Name, reason, detail))
+		return true, input, ""
+	}
 	if auth.State != store.AuthActive || v == nil {
 		return false, nil, fmt.Sprintf("This needs %s's authenticator code, and their authenticator isn't active. Tell them to activate it with the QR from the onboarding, or to ask %s to send it again. Don't try another way.", p.Name, b.ownerLabel())
 	}
@@ -124,6 +162,7 @@ func (b *Bridge) askPersonCode(ctx context.Context, p store.Person, input map[st
 		select {
 		case code := <-ch:
 			if v.Verify(code) {
+				b.setCodeOK(p.ID, true)
 				b.reply(fmt.Sprintf("ℹ️ *%s* confirmó con su código · %s\n%s", p.Name, reason, detail))
 				return true, input, ""
 			}

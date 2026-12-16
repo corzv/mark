@@ -119,7 +119,7 @@ func TestDecideCommand(t *testing.T) {
 		{"vercel deploy --scope acme", PersonCode},
 		{"vercel rm my-app --yes", OwnerOnly},
 		{"vercel env pull", OwnerOnly},
-		{"vercel env ls", Free},
+		{"vercel env ls", OwnerOnly}, // values may show: vercel_env lists names
 		{"vercel domains add x.com", OwnerOnly},
 		{"vercel dev", OwnerOnly},
 		{"cd " + filepath.ToSlash(proj), Free},

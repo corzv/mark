@@ -101,6 +101,9 @@ func (b *Bridge) runCommand(say func(string), text string) {
 		b.uncutCommand(say, args)
 	case "/catalog":
 		b.catalogCommand(say, args)
+	case "/env":
+		say("Le pasé a tu sesión los nombres de las variables; los valores se quedan con Mark.")
+		go b.ownerEnv(text, originBar)
 	default:
 		say("No conozco " + cmd + ". Envía /help.")
 	}
@@ -358,6 +361,12 @@ func (b *Bridge) Command(text string) []string {
 // redactCommand keeps secrets and codes out of the message log.
 func redactCommand(text string) string {
 	f := strings.Fields(text)
+	if strings.EqualFold(f[0], "/env") {
+		if vars, _, err := parsePaste(text); err == nil {
+			return "/env [" + envNames(vars) + ": valores ocultos]"
+		}
+		return "/env [valores ocultos]"
+	}
 	if strings.EqualFold(f[0], "/secret") && len(f) > 2 {
 		return strings.Join(f[:2], " ") + " ***"
 	}

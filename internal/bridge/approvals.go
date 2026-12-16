@@ -276,6 +276,7 @@ func (b *Bridge) kill(reason string) {
 	_ = b.Store.Set(keyPaused, "1")
 	b.dropProc(true, "killed")
 	b.stopAllDelegates("killed")
+	b.clearAllCodes()
 	b.pending.RejectAll("Mark detenido")
 	b.Log.Warn("kill switch activated", "reason", reason)
 	b.Alerts.Send("Mark detenido", "Kill switch: "+reason, true)

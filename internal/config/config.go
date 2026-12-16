@@ -49,6 +49,10 @@ type Permissions struct {
 	Default policy.Level  `yaml:"default"` // level when no rule matches (default: allow)
 	Timeout time.Duration `yaml:"timeout"` // unanswered approvals are denied after this
 	Rules   []policy.Rule `yaml:"rules"`   // evaluated before the built-in rules
+	// CodeGrace: after someone in the agenda confirms with their authenticator,
+	// their next sensitive actions within this window don't ask again (default
+	// 10m; negative asks every time).
+	CodeGrace time.Duration `yaml:"code_grace"`
 }
 
 // Alerts configures notifications outside WhatsApp.
@@ -221,6 +225,9 @@ func (c *Config) normalize() error {
 	}
 	if c.Permissions.Default == "" {
 		c.Permissions.Default = policy.Allow
+	}
+	if c.Permissions.CodeGrace == 0 {
+		c.Permissions.CodeGrace = 10 * time.Minute
 	}
 	if c.Permissions.Timeout <= 0 {
 		c.Permissions.Timeout = 10 * time.Minute

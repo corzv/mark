@@ -60,7 +60,7 @@ func TestDelegateEndpointOnlyApproves(t *testing.T) {
 	entry, remove, err := srv.Delegate(func(_ context.Context, tool string, in map[string]any) (bool, map[string]any, string) {
 		asked = append(asked, tool)
 		return false, nil, "not for you"
-	}, nil)
+	}, DelegateTools{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestDelegateEndpointOnlyApproves(t *testing.T) {
 	// With a finder, find_project is there too, answered with the person's view.
 	entry2, remove2, err := srv.Delegate(func(context.Context, string, map[string]any) (bool, map[string]any, string) {
 		return false, nil, ""
-	}, func(q string) string { return "found " + q })
+	}, DelegateTools{Find: func(q string) string { return "found " + q }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +148,7 @@ func TestSmokeIsolatedDelegate(t *testing.T) {
 			return false, nil, "Not allowed for Sam's role. Tell them it needs the owner."
 		}
 		return true, in, ""
-	}, nil)
+	}, DelegateTools{})
 	if err != nil {
 		t.Fatal(err)
 	}
