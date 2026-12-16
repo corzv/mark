@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -70,7 +71,7 @@ func Open(path string) (*Store, error) {
 		return nil, fmt.Errorf("open store: %w", err)
 	}
 	db.SetMaxOpenConns(1) // SQLite: one writer; keeps ordering simple
-	if _, err := db.Exec(schema + notesSchema + peopleSchema); err != nil {
+	if _, err := db.Exec(schema + notesSchema + peopleSchema + grantsSchema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("migrate store: %w", err)
 	}
@@ -79,8 +80,28 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("migrate store: %w", err)
 	}
+	// people.onboarded_at came with per-person permissions.
+	if _, err := db.Exec(`ALTER TABLE people ADD COLUMN onboarded_at INTEGER NOT NULL DEFAULT 0`); err != nil && !strings.Contains(err.Error(), "duplicate column") {
+		db.Close()
+		return nil, fmt.Errorf("migrate store: %w", err)
+	}
 	// Runs left as "running" belong to a previous process that died.
 	if _, err := db.Exec(`UPDATE runs SET status = 'error', error = 'mark restarted' WHERE status = 'running'`); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return &Store{db: db}, nil
+}
+
+// OpenReadOnly opens the database without migrating or touching it, for Mark's
+// hook, which runs while Mark itself has it open.
+func OpenReadOnly(path string) (*Store, error) {
+	db, err := sql.Open("sqlite", "file:"+filepath.ToSlash(path)+"?mode=ro&_pragma=busy_timeout(5000)")
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+	if err := db.Ping(); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -129,6 +150,12 @@ func (s *Store) StartRun(account, project, sessionID, prompt, origin string) (in
 		return 0, err
 	}
 	return res.LastInsertId()
+}
+
+// SetRunPrompt updates a running turn's prompt, so the window shows it while Claude works.
+func (s *Store) SetRunPrompt(id int64, prompt string) error {
+	_, err := s.db.Exec(`UPDATE runs SET prompt = ? WHERE id = ?`, prompt, id)
+	return err
 }
 
 // FinishRun records the outcome of a Claude run (a turn) and the full prompt it received.

@@ -15,18 +15,20 @@ import (
 	"mark/internal/catalog"
 	"mark/internal/chat"
 	"mark/internal/claude"
+	"mark/internal/grants"
 	"mark/internal/mcpserver"
-	"mark/internal/pending"
+	"mark/internal/policy"
 	"mark/internal/store"
 	"mark/internal/wa"
 	"mark/prompts"
 )
 
-// People in the agenda talk to Mark directly. Each one gets an isolated Claude
-// session: no built-in tools, none of the owner's settings, files, mail or
-// secrets, and only the MCP connections of their role. Every tool call goes
-// through approveDelegate, which applies the role (package access) and asks the
-// owner when the role says so.
+// People in the agenda talk to Mark directly once the owner gave them permissions
+// and sent them the onboarding. Each one gets an isolated Claude session: none of
+// the owner's settings, files, mail or secrets, only the built-in tools and MCP
+// connections their permissions open (package grants). The permissions are read
+// again on every tool call, by Mark's hook and by approveDelegate, so a change
+// applies at once, whatever the session remembers.
 
 // Catalog tells what a connection's tools do (package catalog).
 type Catalog interface {
@@ -47,6 +49,8 @@ const (
 	maxDelegateSessions = 4
 	maxDenials          = 5
 	denialWindow        = 10 * time.Minute
+	maxActionsPerHour   = 30
+	maxPersonCodeTries  = 3
 	// CutPrefix marks a connection switched off for everyone (kv key cut:<name>).
 	CutPrefix = "cut:"
 )
@@ -62,6 +66,8 @@ type dsession struct {
 	runID    int64
 	prompt   []string
 	idle     *time.Timer
+	cwd      string // where its terminal is (cd moves it)
+	stale    bool   // permissions changed mid-task: restart once it finishes
 }
 
 type usage struct{ acts, denials []time.Time }
@@ -89,8 +95,54 @@ func (b *Bridge) personFor(phone string) (store.Person, bool) {
 	return p, err == nil
 }
 
-// handleDelegateMessage serves someone in the agenda.
+// personHome is a person's own working folder.
+func (b *Bridge) personHome(id int64) string {
+	return filepath.Join(b.cfg.DataDir, "people", strconv.FormatInt(id, 10))
+}
+
+// grantList reads someone's permissions as stored.
+func (b *Bridge) grantList(id int64) []grants.Grant {
+	raw, err := b.Store.Grants(id)
+	if err != nil {
+		b.Log.Error("read grants", "err", err)
+		return nil
+	}
+	out := make([]grants.Grant, 0, len(raw))
+	for _, r := range raw {
+		if g, err := grants.Parse(r); err == nil {
+			out = append(out, g)
+		}
+	}
+	return out
+}
+
+// accessOf is what someone may use right now.
+func (b *Bridge) accessOf(p store.Person) grants.Set {
+	return grants.Resolve(b.grantList(p.ID), b.cfg.FolderOptions(), b.personHome(p.ID))
+}
+
+// canUseMark reports whether someone gives Mark orders (instead of having their
+// messages forwarded to the owner).
+func (b *Bridge) canUseMark(p store.Person) bool {
+	return !p.Suspended && !p.Onboarded.IsZero() && !b.accessOf(p).Empty()
+}
+
+func (b *Bridge) grantsEnv() grants.Env {
+	if b.GrantsEnv != nil {
+		return b.GrantsEnv()
+	}
+	return grants.DefaultEnv(grants.Owner{})
+}
+
+// handleDelegateMessage serves someone who may use Mark.
 func (b *Bridge) handleDelegateMessage(p store.Person, in wa.Incoming) {
+	text := strings.TrimSpace(in.Text)
+	if in.Kind == wa.KindText && isCode(text) {
+		_ = b.Store.LogContactMessage("in", p.Phone, p.Name, "[código del autenticador]")
+		b.mirror(p, true, "[código del autenticador]")
+		b.personCode(p, text)
+		return
+	}
 	body := in.Text
 	if in.Kind != wa.KindText {
 		body = strings.TrimSpace("[" + mediaLabel(in.Kind) + "] " + in.Text)
@@ -99,13 +151,8 @@ func (b *Bridge) handleDelegateMessage(p store.Person, in wa.Incoming) {
 		return
 	}
 	_ = b.Store.LogContactMessage("in", p.Phone, p.Name, body)
+	b.mirror(p, true, body)
 
-	role := b.cfg.Role(p.Role)
-	if role == nil {
-		b.Log.Warn("person has an unknown role; forwarding as a contact message", "role", p.Role)
-		b.reply(fmt.Sprintf("💬 *%s* (rol %q no existe en la config):\n%s", p.Name, p.Role, claude.Truncate(body, 1500)))
-		return
-	}
 	b.mu.Lock()
 	paused := b.paused
 	b.mu.Unlock()
@@ -117,7 +164,6 @@ func (b *Bridge) handleDelegateMessage(p store.Person, in wa.Incoming) {
 		b.sendToPerson(p, "Por ahora solo entiendo mensajes de texto.")
 		return
 	}
-	text := strings.TrimSpace(in.Text)
 	if strings.EqualFold(text, "/stop") {
 		if b.stopDelegate(p.ID, "killed") {
 			b.sendToPerson(p, "⏹️ Cancelado.")
@@ -126,7 +172,7 @@ func (b *Bridge) handleDelegateMessage(p store.Person, in wa.Incoming) {
 		}
 		return
 	}
-	b.delegateSubmit(p, role, text)
+	b.delegateSubmit(p, text)
 }
 
 func (b *Bridge) ownerLabel() string {
@@ -137,7 +183,7 @@ func (b *Bridge) ownerLabel() string {
 }
 
 // delegateSubmit passes text to the person's session, starting it if needed.
-func (b *Bridge) delegateSubmit(p store.Person, role *access.Role, text string) {
+func (b *Bridge) delegateSubmit(p store.Person, text string) {
 	b.dmu.Lock()
 	s := b.dsess[p.ID]
 	var warnings []string
@@ -148,7 +194,7 @@ func (b *Bridge) delegateSubmit(p store.Person, role *access.Role, text string) 
 			return
 		}
 		var err error
-		if s, warnings, err = b.startDelegateLocked(p, role); err != nil {
+		if s, warnings, err = b.startDelegateLocked(p); err != nil {
 			b.dmu.Unlock()
 			b.Log.Error("start delegate session", "person", p.Name, "err", err)
 			b.sendToPerson(p, "⚠️ No pude iniciar tu sesión. Ya le avisé a "+b.ownerLabel()+".")
@@ -166,6 +212,9 @@ func (b *Bridge) delegateSubmit(p store.Person, role *access.Role, text string) 
 		s.runID = runID
 	}
 	s.prompt = append(s.prompt, text)
+	if s.runID != 0 {
+		_ = b.Store.SetRunPrompt(s.runID, strings.Join(s.prompt, "\n\n"))
+	}
 	if s.idle != nil {
 		s.idle.Stop()
 		s.idle = nil
@@ -182,9 +231,13 @@ func (b *Bridge) delegateSubmit(p store.Person, role *access.Role, text string) 
 	}
 }
 
-func (b *Bridge) startDelegateLocked(p store.Person, role *access.Role) (*dsession, []string, error) {
+func (b *Bridge) startDelegateLocked(p store.Person) (*dsession, []string, error) {
+	set := b.accessOf(p)
+	if set.Empty() {
+		return nil, nil, errors.New("no tiene permisos")
+	}
 	var conns []string
-	for _, c := range role.Connections {
+	for _, c := range set.Conns {
 		if !b.isCut(c) {
 			conns = append(conns, c)
 		}
@@ -196,10 +249,14 @@ func (b *Bridge) startDelegateLocked(p store.Person, role *access.Role) (*dsessi
 	if err != nil {
 		return nil, nil, err
 	}
-	workDir := filepath.Join(b.cfg.DataDir, "people", strconv.FormatInt(id, 10))
+	workDir := b.personHome(id)
 	if err := os.MkdirAll(workDir, 0o700); err != nil {
 		closeFn()
 		return nil, nil, err
+	}
+	settings := b.HookSettings
+	if b.PersonHook != nil {
+		settings = b.PersonHook(id)
 	}
 	key := delegateKey(id)
 	sid, _ := b.Store.Get(key)
@@ -207,12 +264,14 @@ func (b *Bridge) startDelegateLocked(p store.Person, role *access.Role) (*dsessi
 		SessionID:            sid,
 		ConfigDir:            b.defaultAccountDir(),
 		WorkDir:              workDir,
-		SystemPrompt:         prompts.Delegate(b.cfg.OwnerName, p.Name, p.Role, role.Description, conns),
+		SystemPrompt:         prompts.Delegate(b.cfg.OwnerName, p.Name, describeAccess(set, conns)),
 		Model:                b.cfg.Claude.Model,
 		MCPConfig:            mcpConfig,
 		PermissionPromptTool: mcpserver.ApproveTool,
 		Isolated:             true,
-		Settings:             b.HookSettings,
+		Tools:                set.Tools(),
+		AddDirs:              set.Dirs(),
+		Settings:             settings,
 		ExtraEnv:             b.ExtraEnv,
 	}
 	b.dgen++
@@ -222,11 +281,33 @@ func (b *Bridge) startDelegateLocked(p store.Person, role *access.Role) (*dsessi
 		closeFn()
 		return nil, nil, err
 	}
-	s := &dsession{person: p, proc: proc, gen: gen, close: closeFn, key: key}
+	s := &dsession{person: p, proc: proc, gen: gen, close: closeFn, key: key, cwd: workDir}
 	b.dsess[id] = s
-	b.Log.Info("delegate session started", "person", p.Name, "role", p.Role, "resume", sid != "")
+	raw, _ := b.Store.Grants(id)
+	b.Log.Info("delegate session started", "person", p.Name, "access", strings.Join(raw, ","), "resume", sid != "")
 	go b.watchDelegate(id, gen, proc, sid != "")
 	return s, warnings, nil
+}
+
+// describeAccess tells Claude, in the person's session, what it can use.
+func describeAccess(set grants.Set, conns []string) []string {
+	var out []string
+	names := make([]string, 0, len(set.Folders))
+	for n := range set.Folders {
+		names = append(names, n)
+	}
+	slices.Sort(names)
+	for _, n := range names {
+		out = append(out, fmt.Sprintf("the files in %s and its subfolders (read and edit; nothing outside it)", filepath.ToSlash(set.Folders[n])))
+	}
+	for _, c := range set.CLIs {
+		info := grants.CLIByKey(c)
+		out = append(out, fmt.Sprintf("the %s (%s), through the Bash tool: one plain %s command per call, no chaining, pipes, redirections or $(...); cd into an allowed folder first if needed", info.Name, c, c))
+	}
+	for _, c := range conns {
+		out = append(out, "the MCP connection "+c)
+	}
+	return out
 }
 
 func (b *Bridge) onDelegateEvent(id int64, gen int, ev claude.Event) {
@@ -255,9 +336,11 @@ func (b *Bridge) onDelegateEvent(id int64, gen int, ev claude.Event) {
 		b.dmu.Unlock()
 		b.sendToPerson(p, ev.Text)
 	case claude.EventResult:
-		p, key, sent, runID, prompt := s.person, s.key, s.sentText, s.runID, strings.Join(s.prompt, "\n\n")
+		p, key, sent, runID, prompt, stale := s.person, s.key, s.sentText, s.runID, strings.Join(s.prompt, "\n\n"), s.stale
 		s.busy, s.runID, s.prompt = false, 0, nil
-		b.armDelegateIdleLocked(id, gen)
+		if !stale {
+			b.armDelegateIdleLocked(id, gen)
+		}
 		b.dmu.Unlock()
 		res := ev.Result
 		if res.SessionID != "" {
@@ -273,6 +356,9 @@ func (b *Bridge) onDelegateEvent(id int64, gen int, ev claude.Event) {
 		}
 		if runID != 0 {
 			_ = b.Store.FinishRun(runID, prompt, status, res.SessionID, res.CostUSD, errText)
+		}
+		if stale { // its permissions changed: the next message starts with the new ones
+			b.stopDelegate(id, "ok")
 		}
 	default:
 		b.dmu.Unlock()
@@ -322,9 +408,9 @@ func (b *Bridge) watchDelegate(id int64, gen int, proc claude.Process, resumed b
 		if s.runID != 0 {
 			_ = b.Store.FinishRun(s.runID, strings.Join(s.prompt, "\n\n"), "error", "", 0, err.Error())
 		}
-		if role := b.cfg.Role(s.person.Role); role != nil && s.busy {
+		if p, err := b.Store.PersonByPhone(s.person.Phone); err == nil && b.canUseMark(p) && s.busy {
 			for _, m := range s.prompt {
-				b.delegateSubmit(s.person, role, m)
+				b.delegateSubmit(p, m)
 			}
 		}
 	case s.busy:
@@ -348,6 +434,21 @@ func (b *Bridge) stopDelegate(id int64, status string) bool {
 	return s.busy
 }
 
+// refreshDelegate makes someone's next message start a session with their
+// permissions as they are now. A task in progress finishes first: its tool calls
+// already follow the new permissions, which are read on every call.
+func (b *Bridge) refreshDelegate(id int64) {
+	b.dmu.Lock()
+	s := b.dsess[id]
+	if s != nil && s.busy {
+		s.stale = true
+		b.dmu.Unlock()
+		return
+	}
+	b.dmu.Unlock()
+	b.stopDelegate(id, "ok")
+}
+
 // stopAllDelegates kills every session run for someone in the agenda.
 func (b *Bridge) stopAllDelegates(status string) int {
 	b.dmu.Lock()
@@ -363,12 +464,12 @@ func (b *Bridge) stopAllDelegates(status string) int {
 	return len(all)
 }
 
-// stopDelegatesUsing kills the sessions whose role reaches conn.
+// stopDelegatesUsing kills the sessions of people who may use conn.
 func (b *Bridge) stopDelegatesUsing(conn string) int {
 	b.dmu.Lock()
 	var hit []*dsession
 	for id, s := range b.dsess {
-		if r := b.cfg.Role(s.person.Role); r == nil || r.Uses(conn) {
+		if slices.Contains(b.accessOf(s.person).Conns, conn) {
 			hit = append(hit, s)
 			delete(b.dsess, id)
 		}
@@ -392,8 +493,24 @@ func (b *Bridge) endDelegate(s *dsession, status string) {
 	}
 }
 
-// sendToPerson writes to someone in the agenda, split like any chat reply.
+// mirror copies a person's conversation with Mark to the owner's chat, so the
+// owner sees everything said on their behalf.
+func (b *Bridge) mirror(p store.Person, in bool, text string) {
+	text = claude.Truncate(strings.TrimSpace(text), 1500)
+	if text == "" {
+		return
+	}
+	if in {
+		b.reply(fmt.Sprintf("💬 *%s* → Mark:\n%s", p.Name, text))
+	} else {
+		b.reply(fmt.Sprintf("↩️ Mark → *%s*:\n%s", p.Name, text))
+	}
+}
+
+// sendToPerson writes to someone in the agenda, split like any chat reply, and
+// mirrors it to the owner.
 func (b *Bridge) sendToPerson(p store.Person, text string) {
+	defer b.mirror(p, false, text)
 	parts := chat.Split(chat.Format(text), b.cfg.Chat.MaxMessageChars, b.cfg.Chat.MaxMessages)
 	b.sendMu.Lock()
 	defer b.sendMu.Unlock()
@@ -412,10 +529,15 @@ func (b *Bridge) sendToPerson(p store.Person, text string) {
 	}
 }
 
-// approveDelegate decides a tool call made in someone's session.
+// approveDelegate decides a tool call made in someone's session, with their
+// permissions as they are at this moment.
 func (b *Bridge) approveDelegate(ctx context.Context, id int64, tool string, input map[string]any) (bool, map[string]any, string) {
 	b.dmu.Lock()
 	s := b.dsess[id]
+	cwd := ""
+	if s != nil {
+		cwd = s.cwd
+	}
 	b.dmu.Unlock()
 	if s == nil {
 		return false, nil, "This session was stopped. Do nothing else."
@@ -426,86 +548,89 @@ func (b *Bridge) approveDelegate(ctx context.Context, id int64, tool string, inp
 	if paused {
 		return false, nil, "Mark is stopped. Do nothing else."
 	}
-	// Re-read the agenda on every call: a suspension takes effect immediately.
 	p, err := b.Store.PersonByPhone(s.person.Phone)
 	if err != nil || p.Suspended {
 		return false, nil, "This person's access was suspended. Tell them briefly and do nothing else."
 	}
-	role := b.cfg.Role(p.Role)
-	if role == nil {
-		return false, nil, "This person has no valid role. Do nothing else."
+	set := b.accessOf(p)
+	if p.Onboarded.IsZero() || set.Empty() {
+		return false, nil, fmt.Sprintf("%s no longer has any permission. Tell them briefly that they need to ask %s, and stop.", p.Name, b.ownerLabel())
 	}
-
-	var attrs access.Attrs
-	if b.Catalog != nil {
-		attrs = b.Catalog.Attrs(tool)
+	conn := access.Connection(tool)
+	if conn == "mark" {
+		return false, nil, "Not available in this session."
 	}
-	d := role.Decide(access.Request{
-		Tool: tool, Input: input, Attrs: attrs, Cut: b.isCut,
-		OwnerRule: b.Policy.Evaluate(tool, input, ""),
-	})
-	b.Log.Info("delegate approval", "person", p.Name, "role", p.Role, "tool", tool, "effect", d.Effect, "level", d.Level, "reason", d.Reason)
+	if conn != "" && b.isCut(conn) {
+		return false, nil, fmt.Sprintf("The connection %s was switched off by %s. Tell the person it isn't available now.", conn, b.ownerLabel())
+	}
+	effect := access.Write
+	switch {
+	case conn != "":
+		var attrs access.Attrs
+		if b.Catalog != nil {
+			attrs = b.Catalog.Attrs(tool)
+		}
+		effect = access.Classify(tool, attrs)
+	case tool == "Read" || tool == "Glob" || tool == "Grep":
+		effect = access.Read
+	}
+	d := set.Decide(tool, input, cwd, effect, b.grantsEnv())
+	own := b.Policy.Evaluate(tool, input, "")
+	b.Log.Info("delegate approval", "person", p.Name, "tool", tool, "level", d.Level.String(), "reason", d.Reason, "owner_rule", own.Level)
 
-	if reason := b.recordUse(p, role, d); reason != "" {
+	counted := d.Level != grants.Free || (tool != "Bash" && effect != access.Read)
+	if reason := b.recordUse(p, d.Level == grants.OwnerOnly || own.Level == policy.Deny, counted); reason != "" {
 		b.tripPerson(p, reason)
 		return false, nil, "Access suspended: " + reason + ". Tell the person briefly and stop."
 	}
 	detail := toolDetail(tool, input)
-	switch d.Level {
-	case access.Allow:
-		return true, input, ""
-	case access.Notify:
-		b.reply(fmt.Sprintf("ℹ️ *%s* (%s) · %s\n%s", p.Name, p.Role, d.Reason, detail))
-		return true, input, ""
-	case access.Deny:
-		return false, nil, fmt.Sprintf("Not allowed for %s's role (%s). Don't try another way; tell them it needs %s.", p.Name, d.Reason, b.ownerLabel())
+	switch {
+	case own.Level == policy.Deny:
+		return false, nil, fmt.Sprintf("Not allowed (%s). Don't try another way; tell them it needs %s.", orText(own.Reason, "owner's rule"), b.ownerLabel())
+	case d.Level == grants.OwnerOnly:
+		return false, nil, fmt.Sprintf("Not allowed for %s: %s. Only %s can do this. Don't try another way; tell them in one line.", p.Name, d.Reason, b.ownerLabel())
+	case d.Level == grants.PersonCode:
+		return b.askPersonCode(ctx, p, input, detail, d.Reason)
+	case own.Level == policy.Ask || own.Level == policy.TOTP:
+		// What the owner's rules make the owner confirm, the person confirms with
+		// their own code: they act on the owner's behalf, but without asking the owner.
+		return b.askPersonCode(ctx, p, input, detail, orText(own.Reason, d.Reason))
 	}
+	if tool == "Bash" {
+		b.followCD(id, input, cwd)
+	}
+	return true, input, ""
+}
 
-	needTOTP := d.Level == access.TOTP
-	if needTOTP && b.verifier() == nil {
-		b.reply(fmt.Sprintf("🔐 Bloqueé una acción crítica de *%s* (%s): no hay app autenticadora. En la PC ejecuta `mark totp-setup`.", p.Name, d.Reason))
-		return false, nil, "Blocked: it needs the owner's authenticator code, which is not set up. Tell the person it can't be done now."
+func orText(s, def string) string {
+	if strings.TrimSpace(s) == "" {
+		return def
 	}
-	item := b.pending.Add(&pending.Item{
-		Kind: pending.Approval, NeedTOTP: needTOTP, Tool: tool, Detail: detail, Reason: d.Reason, Person: p.Name,
-	})
-	var sb strings.Builder
-	fmt.Fprintf(&sb, "🔐 *Aprobación #%d* · *%s* (%s) · %s\n%s", item.ID, p.Name, p.Role, d.Reason, detail)
-	if needTOTP {
-		fmt.Fprintf(&sb, "\nResponde con tu código (o *no %d*).", item.ID)
-	} else {
-		fmt.Fprintf(&sb, "\nResponde *si %d* o *no %d*.", item.ID, item.ID)
-	}
-	b.reply(sb.String())
+	return s
+}
 
-	timer := time.NewTimer(b.cfg.Permissions.Timeout)
-	defer timer.Stop()
-	select {
-	case r := <-item.Wait():
-		if r.Approved {
-			if needTOTP {
-				b.Alerts.Send("Acción crítica aprobada", p.Name+": "+detail, true)
-			}
-			return true, input, ""
-		}
-		msg := b.ownerLabel() + " did not approve this action."
-		if r.Reason != "" {
-			msg += " (" + r.Reason + ")"
-		}
-		return false, nil, msg + " Tell the person; don't try another way."
-	case <-ctx.Done():
-		b.pending.Remove(item.ID)
-		return false, nil, "Approval cancelled."
-	case <-timer.C:
-		b.pending.Remove(item.ID)
-		b.reply(fmt.Sprintf("⌛ La aprobación #%d de *%s* expiró y la rechacé.", item.ID, p.Name))
-		return false, nil, b.ownerLabel() + " did not answer in time; the action was not done. Tell the person they can try later."
+// followCD keeps track of where someone's terminal is, to know whose repository a
+// command touches.
+func (b *Bridge) followCD(id int64, input map[string]any, cwd string) {
+	cmd, _ := input["command"].(string)
+	words, err := grants.Split(cmd)
+	if err != nil || len(words) != 2 || words[0] != "cd" {
+		return
 	}
+	dir := words[1]
+	if !filepath.IsAbs(dir) {
+		dir = filepath.Join(cwd, dir)
+	}
+	b.dmu.Lock()
+	if s := b.dsess[id]; s != nil {
+		s.cwd = filepath.Clean(dir)
+	}
+	b.dmu.Unlock()
 }
 
 // recordUse counts what someone asks for and returns why to suspend them, if they
 // crossed a limit: too many changes in an hour, or too many refusals in a row.
-func (b *Bridge) recordUse(p store.Person, role *access.Role, d access.Decision) string {
+func (b *Bridge) recordUse(p store.Person, denied, counted bool) string {
 	now := time.Now()
 	b.dmu.Lock()
 	defer b.dmu.Unlock()
@@ -523,18 +648,18 @@ func (b *Bridge) recordUse(p store.Person, role *access.Role, d access.Decision)
 	}
 	u.acts = prune(u.acts, time.Hour)
 	u.denials = prune(u.denials, denialWindow)
-	if d.Level == access.Deny {
+	if denied {
 		u.denials = append(u.denials, now)
 		if len(u.denials) >= maxDenials {
 			u.denials = nil
 			return fmt.Sprintf("%d intentos bloqueados en %s", maxDenials, human(denialWindow))
 		}
 	}
-	if d.Effect != access.Read {
+	if counted {
 		u.acts = append(u.acts, now)
-		if len(u.acts) > role.MaxActionsPerHour {
+		if len(u.acts) > maxActionsPerHour {
 			u.acts = nil
-			return fmt.Sprintf("más de %d cambios en una hora", role.MaxActionsPerHour)
+			return fmt.Sprintf("más de %d cambios en una hora", maxActionsPerHour)
 		}
 	}
 	return ""

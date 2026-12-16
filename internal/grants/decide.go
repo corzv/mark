@@ -1,0 +1,397 @@
+package grants
+
+import (
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+
+	"mark/internal/access"
+)
+
+// Level is how a call in scope is handled.
+type Level int
+
+const (
+	Free       Level = iota // runs right away
+	PersonCode              // the person confirms with their authenticator code
+	OwnerOnly               // only the owner may; refused
+)
+
+func (l Level) String() string {
+	switch l {
+	case Free:
+		return "libre"
+	case PersonCode:
+		return "con su código"
+	}
+	return "solo el dueño"
+}
+
+// Decision is the level of one call and why.
+type Decision struct {
+	Level  Level
+	Reason string
+}
+
+func free(r string) Decision  { return Decision{Free, r} }
+func code(r string) Decision  { return Decision{PersonCode, r} }
+func owner(r string) Decision { return Decision{OwnerOnly, r} }
+
+// Env tells whose things a command touches.
+type Env struct {
+	Owner Owner
+	// RepoOf returns "owner/repo" of the git repository at dir ("" if none).
+	RepoOf func(dir string) string
+	// VercelTeamOf reads .vercel/project.json at dir: whether the project belongs to
+	// a team, and whether that is known at all.
+	VercelTeamOf func(dir string) (team, known bool)
+}
+
+// DefaultEnv reads repositories and Vercel projects from disk.
+func DefaultEnv(o Owner) Env { return Env{Owner: o, RepoOf: gitRepo, VercelTeamOf: vercelTeam} }
+
+// Decide sets the level of a call the hook already let through.
+func (s Set) Decide(tool string, input map[string]any, cwd string, effect access.Effect, env Env) Decision {
+	if v, reason := s.Scope(tool, input, cwd); v == Deny {
+		return owner(reason)
+	}
+	switch {
+	case strings.HasPrefix(tool, "mcp__"):
+		return DecideMCP(tool, effect)
+	case tool == "Bash":
+		cmd, _ := input["command"].(string)
+		return s.DecideCommand(cmd, cwd, env)
+	}
+	return free("archivos de su carpeta")
+}
+
+var ownerOnlyVerbs = map[string]bool{"delete": true, "remove": true, "drop": true, "destroy": true, "purge": true, "revoke": true,
+	"transfer": true, "ban": true, "erase": true, "wipe": true, "truncate": true, "invite": true, "rename": true}
+
+// DecideMCP judges an MCP tool by what it does.
+func DecideMCP(tool string, effect access.Effect) Decision {
+	for _, w := range access.Words(access.ToolName(tool)) {
+		if ownerOnlyVerbs[w] {
+			return owner("borrar, renombrar o invitar solo lo hace el dueño")
+		}
+	}
+	if effect == access.Critical {
+		return code("acción sensible")
+	}
+	return free("uso normal")
+}
+
+// DecideCommand judges one CLI command.
+func (s Set) DecideCommand(cmd, cwd string, env Env) Decision {
+	words, reason := s.Command(cmd, cwd)
+	if reason != "" {
+		return owner(reason)
+	}
+	args := words[1:]
+	switch words[0] {
+	case "cd":
+		return free("cambiar de carpeta")
+	case "gh":
+		return decideGH(args, cwd, env)
+	case "vercel":
+		return decideVercel(args, cwd, env)
+	}
+	return decideGeneric(words[0], args)
+}
+
+// flagValue finds --name value, --name=value or -s value.
+func flagValue(args []string, long, short string) (string, bool) {
+	for i, a := range args {
+		if v, ok := strings.CutPrefix(a, long+"="); ok {
+			return v, true
+		}
+		if (a == long || (short != "" && a == short)) && i+1 < len(args) {
+			return args[i+1], true
+		}
+		if short != "" && len(a) > len(short) && strings.HasPrefix(a, short) && !strings.HasPrefix(a, "--") {
+			return a[len(short):], true
+		}
+	}
+	return "", false
+}
+
+func hasFlag(args []string, names ...string) bool {
+	for _, a := range args {
+		for _, n := range names {
+			if a == n || strings.HasPrefix(a, n+"=") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func ownerOf(repo string) string {
+	o, _, _ := strings.Cut(strings.Trim(repo, "/"), "/")
+	return strings.ToLower(o)
+}
+
+var ghActions = map[string]map[string]Level{
+	"pr": {"list": Free, "view": Free, "status": Free, "diff": Free, "checks": Free, "create": Free, "comment": Free,
+		"edit": Free, "close": Free, "reopen": Free, "checkout": Free, "ready": Free, "lock": Free, "unlock": Free,
+		"merge": PersonCode, "review": PersonCode, "update-branch": PersonCode, "revert": PersonCode},
+	"issue": {"list": Free, "view": Free, "status": Free, "create": Free, "comment": Free, "edit": Free, "close": Free,
+		"reopen": Free, "develop": Free, "pin": Free, "unpin": Free, "lock": Free, "unlock": Free},
+	"release":  {"list": Free, "view": Free, "download": Free, "create": PersonCode, "edit": PersonCode, "upload": PersonCode},
+	"run":      {"list": Free, "view": Free, "watch": Free, "download": Free, "rerun": PersonCode, "cancel": PersonCode},
+	"workflow": {"list": Free, "view": Free, "run": PersonCode, "enable": PersonCode, "disable": PersonCode},
+	"label":    {"list": Free, "create": Free, "edit": Free, "clone": Free},
+	"repo":     {"view": Free, "clone": Free, "list": Free, "set-default": Free, "create": PersonCode, "sync": PersonCode},
+}
+
+var ghReasons = map[Level]string{Free: "uso normal de GitHub", PersonCode: "merge, revisión, release o workflow", OwnerOnly: ""}
+
+func decideGH(args []string, cwd string, env Env) Decision {
+	if len(args) == 0 || args[0] == "help" || args[0] == "--version" || args[0] == "--help" {
+		return free("ayuda")
+	}
+	if env.Owner.GitHub == "" {
+		return owner("no sé cuál es la cuenta personal de GitHub del dueño (gh no tiene sesión)")
+	}
+	me := strings.ToLower(env.Owner.GitHub)
+	group := args[0]
+	if group == "api" {
+		return decideGHAPI(args[1:], me)
+	}
+	acts, ok := ghActions[group]
+	if !ok {
+		return owner("gh " + group + " solo lo usa el dueño")
+	}
+	if len(args) < 2 || strings.HasPrefix(args[1], "-") {
+		return owner("escribe el comando completo: gh " + group + " ACCIÓN")
+	}
+	action := args[1]
+	lv, ok := acts[action]
+	if !ok {
+		return owner("gh " + group + " " + action + " solo lo hace el dueño")
+	}
+	// Whose repository is it?
+	repo, _ := flagValue(args, "--repo", "-R")
+	if group == "repo" {
+		pos := ""
+		if len(args) > 2 && !strings.HasPrefix(args[2], "-") {
+			pos = args[2]
+		}
+		switch action {
+		case "list":
+			if pos == "" {
+				return owner("di de qué organización: gh repo list ORG")
+			}
+			if strings.ToLower(pos) == me {
+				return owner("los repos personales de " + env.Owner.GitHub + " son solo suyos")
+			}
+			return free("listar repos de una organización")
+		case "create":
+			if !strings.Contains(pos, "/") {
+				return owner("los repos se crean en una organización: gh repo create ORG/NOMBRE")
+			}
+			repo = pos
+		default:
+			if strings.Contains(pos, "/") {
+				repo = pos
+			}
+		}
+	}
+	if repo == "" && env.RepoOf != nil {
+		repo = env.RepoOf(cwd)
+	}
+	if repo == "" {
+		return owner("indica el repositorio con -R DUEÑO/REPO")
+	}
+	if ownerOf(repo) == me {
+		return owner("los repos personales de " + env.Owner.GitHub + " son solo suyos")
+	}
+	return Decision{lv, ghReasons[lv]}
+}
+
+var (
+	apiRepo      = regexp.MustCompile(`^(repos|orgs)/([^/]+)(/[^/]+)?(/.*)?$`)
+	apiOwnerOnly = regexp.MustCompile(`/(collaborators|invitations|members|memberships|teams|hooks|keys|secrets|variables|transfer|environments|rulesets|protection)(/|$)`)
+	apiCode      = regexp.MustCompile(`/(merge|reviews|releases|dispatches|deployments|rerun|cancel|git/refs|contents|merges)(/|$)`)
+	apiFreeWrite = regexp.MustCompile(`/(issues|comments|labels|pulls)(/\d+)?(/comments|/labels)?$`)
+)
+
+func decideGHAPI(args []string, me string) Decision {
+	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
+		return owner("gh api necesita una ruta")
+	}
+	path := strings.TrimPrefix(args[0], "/")
+	if path == "graphql" {
+		return owner("gh api graphql solo lo usa el dueño")
+	}
+	m := apiRepo.FindStringSubmatch(path)
+	if m == nil {
+		return owner("gh api solo para rutas repos/… u orgs/…")
+	}
+	if m[1] == "repos" && strings.ToLower(m[2]) == me {
+		return owner("los repos personales del dueño son solo suyos")
+	}
+	method, ok := flagValue(args, "--method", "-X")
+	if !ok {
+		method = "GET"
+		if hasFlag(args, "-f", "-F", "--field", "--raw-field", "--input") {
+			method = "POST"
+		}
+	}
+	method = strings.ToUpper(method)
+	switch {
+	case method == "GET":
+		return free("consulta")
+	case method == "DELETE", apiOwnerOnly.MatchString(path), m[1] == "orgs" && m[4] == "", m[1] == "repos" && m[4] == "" && method != "GET":
+		return owner("borrar, invitar o cambiar ajustes solo lo hace el dueño")
+	case apiCode.MatchString(path):
+		return code("merge, revisión, release o deploy")
+	case method == "POST" && apiFreeWrite.MatchString(path):
+		return free("issue, PR o comentario")
+	}
+	return code("cambio por la API de GitHub")
+}
+
+var vercelFree = map[string]bool{"ls": true, "list": true, "inspect": true, "logs": true, "whoami": true, "help": true}
+
+func decideVercel(args []string, cwd string, env Env) Decision {
+	var pos []string
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if strings.HasPrefix(a, "-") {
+			if !strings.Contains(a, "=") && slices.Contains([]string{"--scope", "-S", "--team", "-T", "--token", "-t", "--cwd", "-A", "--local-config", "-e", "--env", "-b", "--build-env", "-m", "--meta", "--target", "--archive", "--regions"}, a) {
+				i++ // skip its value
+			}
+			continue
+		}
+		pos = append(pos, a)
+	}
+	if hasFlag(args, "--version", "-v", "--help", "-h") && len(pos) == 0 {
+		return free("ayuda")
+	}
+	if hasFlag(args, "--cwd") {
+		return owner("usa la carpeta actual en vez de --cwd")
+	}
+	sub := "deploy"
+	if len(pos) > 0 {
+		sub = pos[0]
+	}
+	var lv Level
+	switch {
+	case vercelFree[sub]:
+		lv = Free
+	case (sub == "project" || sub == "projects" || sub == "env" || sub == "domains" || sub == "domain" || sub == "alias" || sub == "aliases") &&
+		len(pos) > 1 && (pos[1] == "ls" || pos[1] == "list"):
+		lv = Free
+	case sub == "deploy" || sub == "redeploy" || sub == "promote" || sub == "rollback" || (sub == "alias" && len(pos) > 1 && pos[1] == "set"):
+		lv = PersonCode
+	default:
+		return owner("vercel " + sub + " solo lo hace el dueño")
+	}
+	// Only teams: the owner's personal account is theirs.
+	scope, ok := flagValue(args, "--scope", "-S")
+	if !ok {
+		scope, ok = flagValue(args, "--team", "-T")
+	}
+	switch {
+	case ok && env.Owner.Vercel == "":
+		return owner("no sé cuál es la cuenta personal de Vercel del dueño")
+	case ok && strings.EqualFold(scope, env.Owner.Vercel):
+		return owner("la cuenta personal de Vercel del dueño es solo suya")
+	case !ok:
+		team, known := false, false
+		if env.VercelTeamOf != nil {
+			team, known = env.VercelTeamOf(cwd)
+		}
+		if !known {
+			return owner("indica el equipo con --scope EQUIPO")
+		}
+		if !team {
+			return owner("este proyecto es de la cuenta personal del dueño")
+		}
+	}
+	if lv == PersonCode {
+		return code("deploy")
+	}
+	return free("consulta de Vercel")
+}
+
+var (
+	genericDeny = map[string]bool{"run": true, "shell": true, "connect": true, "ssh": true, "login": true, "logout": true,
+		"link": true, "unlink": true, "init": true, "secrets": true, "env": true, "variables": true, "variable": true,
+		"vars": true, "delete": true, "remove": true, "rm": true, "reset": true, "drop": true, "destroy": true,
+		"down": true, "open": true, "dev": true, "start": true, "stop": true, "domain": true, "domains": true}
+	genericFree = map[string]bool{"status": true, "list": true, "ls": true, "logs": true, "whoami": true, "help": true,
+		"version": true, "projects": true, "inspect": true}
+)
+
+func decideGeneric(cli string, args []string) Decision {
+	var pos []string
+	for _, a := range args {
+		if !strings.HasPrefix(a, "-") {
+			pos = append(pos, strings.ToLower(a))
+		}
+	}
+	if len(pos) == 0 {
+		if hasFlag(args, "--version", "-v", "--help", "-h") {
+			return free("ayuda")
+		}
+		return owner("escribe el comando completo: " + cli + " ACCIÓN")
+	}
+	for _, w := range pos[:min(len(pos), 3)] {
+		if genericDeny[w] {
+			return owner(cli + " " + w + " solo lo hace el dueño")
+		}
+	}
+	if genericFree[pos[0]] && (len(pos) == 1 || pos[1] == "list" || pos[1] == "ls") {
+		return free("consulta")
+	}
+	return code("cambio con " + cli)
+}
+
+// gitRepo reads origin's owner/repo from the repository at dir.
+func gitRepo(dir string) string {
+	if dir == "" {
+		return ""
+	}
+	cmd := exec.Command("git", "-C", dir, "remote", "get-url", "origin")
+	hide(cmd)
+	out, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+	return RepoFromURL(strings.TrimSpace(string(out)))
+}
+
+var githubURL = regexp.MustCompile(`github\.com[:/]+([^/]+)/([^/]+?)(\.git)?/?$`)
+
+// RepoFromURL turns a GitHub remote URL into owner/repo.
+func RepoFromURL(u string) string {
+	m := githubURL.FindStringSubmatch(u)
+	if m == nil {
+		return ""
+	}
+	return m[1] + "/" + m[2]
+}
+
+// vercelTeam reads the project link Vercel leaves in .vercel/project.json, up the tree.
+func vercelTeam(dir string) (bool, bool) {
+	for d := dir; d != "" && d != filepath.Dir(d); d = filepath.Dir(d) {
+		raw, err := os.ReadFile(filepath.Join(d, ".vercel", "project.json"))
+		if err != nil {
+			continue
+		}
+		var p struct {
+			OrgID string `json:"orgId"`
+		}
+		if json.Unmarshal(raw, &p) != nil || p.OrgID == "" {
+			return false, false
+		}
+		return strings.HasPrefix(p.OrgID, "team_"), true
+	}
+	return false, false
+}

@@ -235,6 +235,74 @@ func (c *Client) SendTo(ctx context.Context, phone, text string) error {
 	return err
 }
 
+// jidFor resolves a phone number with WhatsApp (52 / 521 style differences).
+func (c *Client) jidFor(ctx context.Context, phone string) (types.JID, error) {
+	to := types.NewJID(phone, types.DefaultUserServer)
+	resp, err := c.cli.IsOnWhatsApp(ctx, []string{"+" + phone})
+	if err == nil && len(resp) > 0 {
+		if !resp[0].IsIn {
+			return to, fmt.Errorf("+%s is not on WhatsApp", phone)
+		}
+		to = resp[0].JID.ToNonAD()
+	}
+	return to, nil
+}
+
+// SendImageTo sends a PNG or JPEG to any phone number and returns the chat and
+// message id, so the message can be deleted for everyone later (Revoke).
+func (c *Client) SendImageTo(ctx context.Context, phone, path, caption string) (string, string, error) {
+	to, err := c.jidFor(ctx, phone)
+	if err != nil {
+		return "", "", err
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", "", err
+	}
+	mimeType := http.DetectContentType(data)
+	if mimeType != "image/png" && mimeType != "image/jpeg" {
+		return "", "", fmt.Errorf("%s is not a PNG or JPEG image", filepath.Base(path))
+	}
+	up, err := c.cli.Upload(ctx, data, whatsmeow.MediaImage)
+	if err != nil {
+		return "", "", err
+	}
+	resp, err := c.cli.SendMessage(ctx, to, &waE2E.Message{ImageMessage: &waE2E.ImageMessage{
+		Caption: proto.String(caption), Mimetype: proto.String(mimeType),
+		URL: proto.String(up.URL), DirectPath: proto.String(up.DirectPath), MediaKey: up.MediaKey,
+		FileEncSHA256: up.FileEncSHA256, FileSHA256: up.FileSHA256, FileLength: proto.Uint64(up.FileLength),
+	}})
+	if err != nil {
+		return "", "", err
+	}
+	return to.String(), resp.ID, nil
+}
+
+// SendTextTo sends a text to any phone number and returns the chat and message
+// id, so it can be deleted for everyone later (Revoke).
+func (c *Client) SendTextTo(ctx context.Context, phone, text string) (string, string, error) {
+	to, err := c.jidFor(ctx, phone)
+	if err != nil {
+		return "", "", err
+	}
+	resp, err := c.cli.SendMessage(ctx, to, &waE2E.Message{Conversation: proto.String(text)})
+	if err != nil {
+		return "", "", err
+	}
+	return to.String(), resp.ID, nil
+}
+
+// Revoke deletes one of Mark's messages for everyone in that chat. WhatsApp allows
+// it for about two and a half days after sending.
+func (c *Client) Revoke(ctx context.Context, chat, id string) error {
+	jid, err := types.ParseJID(chat)
+	if err != nil {
+		return err
+	}
+	_, err = c.cli.SendMessage(ctx, jid, c.cli.BuildRevoke(jid, types.EmptyJID, id))
+	return err
+}
+
 // SetTyping shows or hides "typing…" in the owner's chat.
 func (c *Client) SetTyping(ctx context.Context, typing bool) error {
 	state := types.ChatPresencePaused

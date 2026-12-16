@@ -5,12 +5,17 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
+
+	otptotp "github.com/pquerna/otp/totp"
 
 	"mark/internal/access"
 	"mark/internal/catalog"
 	"mark/internal/connections"
+	"mark/internal/grants"
 	"mark/internal/mcpserver"
-	"mark/internal/pending"
+	"mark/internal/secret"
+	"mark/internal/store"
 	"mark/internal/totp"
 	"mark/internal/wa"
 )
@@ -69,27 +74,44 @@ func (h *harness) freshCode(t *testing.T) string {
 	return h.code(t)
 }
 
+// samCode is a valid code of Sam's own authenticator, step steps from now.
+func (h *harness) samCode(t *testing.T, id int64, step int) string {
+	t.Helper()
+	sec, err := h.b.Vault.Get(personSecretName(id))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := otptotp.GenerateCode(sec, time.Now().Add(time.Duration(step)*30*time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
 func newTeamHarness(t *testing.T) *harness {
 	t.Helper()
 	h := newHarness(t)
 	h.b.cfg.DataDir = t.TempDir()
 	h.b.cfg.OwnerName = "Alex"
 	h.b.cfg.Connections = []connections.Connection{{Name: "admin", Type: "http", URL: "http://x"}, {Name: "github", Type: "http", URL: "http://y"}}
-	ops := &access.Role{Description: "operaciones", Connections: []string{"admin"}, Write: access.Notify}
-	if err := ops.Prepare("ops"); err != nil {
-		t.Fatal(err)
-	}
-	h.b.cfg.Roles = map[string]*access.Role{"ops": ops}
 	h.b.Delegates = &fakeDelegates{approve: map[int64]mcpserver.ApproveFunc{}, conns: map[int64][]string{}}
 	h.b.Catalog = fakeCatalog{}
+	v, err := secret.OpenVault(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.b.Vault = v
+	h.b.GrantsEnv = func() grants.Env {
+		return grants.Env{Owner: grants.Owner{GitHub: "alexgh", Vercel: "alexv"}, RepoOf: func(string) string { return "acme/web" }}
+	}
 	return h
 }
 
-// addSam puts Sam in the agenda with role ops and starts their session.
-func (h *harness) addSam(t *testing.T) int64 {
+// addSam puts Sam in the agenda, gives them grants and sends the onboarding.
+func (h *harness) addSam(t *testing.T, gs ...string) int64 {
 	t.Helper()
-	h.b.HandleIncoming(ownerText("/agenda add Sam +52 1 55 1234 5678 ops " + h.freshCode(t)))
-	h.waitMsg(t, "con rol *ops*")
+	h.b.HandleIncoming(ownerText("/agenda add Sam +52 1 55 1234 5678"))
+	h.waitMsg(t, "No le avisé nada")
 	p, err := h.b.Store.PersonByName("sam")
 	if err != nil {
 		t.Fatal(err)
@@ -97,82 +119,207 @@ func (h *harness) addSam(t *testing.T) int64 {
 	if p.Phone != "525512345678" {
 		t.Fatalf("phone not canonical: %s", p.Phone)
 	}
+	if len(gs) == 0 {
+		gs = []string{"mcp:admin"}
+	}
+	if err := h.b.SetGrants("Sam", gs, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.b.SendOnboarding("Sam", false, h.freshCode(t)); err != nil {
+		t.Fatal(err)
+	}
 	h.b.HandleIncoming(samText("crea la cuenta de Ana"))
 	h.waitMsg(t, "[to 525512345678] echo: crea la cuenta de Ana")
 	return p.ID
 }
 
-func TestAgendaNeedsCodeAndKnownRole(t *testing.T) {
+func TestAddingAContactTellsThemNothing(t *testing.T) {
 	h := newTeamHarness(t)
-	h.b.HandleIncoming(ownerText("/agenda add Sam 5215512345678 ops"))
-	h.waitMsg(t, "falta tu código")
-	h.b.HandleIncoming(ownerText("/agenda add Sam 5215512345678 admin " + h.freshCode(t)))
-	h.waitMsg(t, `no existe el rol "admin"`)
-	if people, _ := h.b.Store.People(); len(people) != 0 {
-		t.Fatalf("nobody should be added: %v", people)
+	h.b.HandleIncoming(ownerText("/agenda add Sam +52 1 55 1234 5678"))
+	h.waitMsg(t, "No le avisé nada")
+	if strings.Contains(h.msg.all(), "[to 525512345678]") {
+		t.Fatal("adding a contact wrote to them")
+	}
+	n := len(h.run.reqs)
+	h.b.HandleIncoming(samText("borra todo"))
+	h.waitMsg(t, "borra todo") // forwarded to the owner
+	if len(h.run.reqs) != n {
+		t.Fatal("a plain contact started a session")
+	}
+	// Permissions alone give nothing until the onboarding goes out.
+	if err := h.b.SetGrants("Sam", []string{"mcp:admin", "cli:gh"}, ""); err != nil {
+		t.Fatal(err)
+	}
+	h.b.HandleIncoming(samText("lista usuarios"))
+	h.waitMsg(t, "lista usuarios")
+	if len(h.run.reqs) != n || strings.Contains(h.msg.all(), "[to 525512345678]") {
+		t.Fatal("permissions reached Sam before the onboarding")
+	}
+	if err := h.b.SetGrants("Sam", []string{"mcp:nope"}, ""); err == nil {
+		t.Fatal("a grant for an unknown connection was saved")
+	}
+	if _, err := h.b.SavePerson("Ana López", "+52 55 8765 4321", ""); err != nil {
+		t.Fatal("names with spaces from the window:", err)
 	}
 }
 
-func TestDelegateSessionIsIsolated(t *testing.T) {
+func TestOnboarding(t *testing.T) {
 	h := newTeamHarness(t)
-	id := h.addSam(t)
+	h.b.cfg.TeamFolders = []string{h.b.cfg.DataDir}
+	h.b.HandleIncoming(ownerText("/agenda add Sam +52 1 55 1234 5678"))
+	h.waitMsg(t, "No le avisé nada")
+	if _, err := h.b.SendOnboarding("Sam", false, h.freshCode(t)); err == nil {
+		t.Fatal("onboarding without permissions")
+	}
+	if err := h.b.SetGrants("Sam", []string{"mcp:admin", "cli:gh", "files:" + t.TempDir()}, ""); err == nil {
+		t.Fatal("a folder that isn't shared was granted")
+	}
+	if err := h.b.SetGrants("Sam", []string{"mcp:admin", "cli:gh", "files:" + h.b.cfg.DataDir}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.b.SendOnboarding("Sam", false, ""); err == nil {
+		t.Fatal("onboarding without the owner's code")
+	}
+	if _, err := h.b.SendOnboarding("Sam", false, h.freshCode(t)); err != nil {
+		t.Fatal(err)
+	}
+	h.waitMsg(t, "Soy *Mark*, el asistente de Alex. Desde ahora puedes pedirme cosas")
+	h.waitMsg(t, "GitHub CLI")
+	h.waitMsg(t, "guardar este número en tus contactos (por ejemplo, *Mark Alex*)")
+	h.waitMsg(t, "[image to 525512345678]")
+	h.waitMsg(t, "va en el siguiente mensaje")
+	h.waitMsg(t, "[text to 525512345678] ")
+	if strings.Contains(h.msg.all(), "personal de Alex") || strings.Contains(h.msg.all(), "Borrar, renombrar") {
+		t.Fatal("old onboarding wording")
+	}
+	h.waitMsg(t, "carpeta *")
+	p, _ := h.b.Store.PersonByName("Sam")
+	if a, _ := h.b.Store.PersonAuth(p.ID); a.State != store.AuthPending || a.QRID != "qr-1,key-1" {
+		t.Fatalf("auth after onboarding: %+v", a)
+	}
 
+	h.b.HandleIncoming(samText("hola"))
+	h.waitMsg(t, "[to 525512345678] echo: hola")
 	h.run.mu.Lock()
 	req := h.run.reqs[len(h.run.reqs)-1]
 	h.run.mu.Unlock()
-	if !req.Isolated || req.PermissionPromptTool != mcpserver.ApproveTool {
+	if !req.Isolated || req.PermissionPromptTool != mcpserver.ApproveTool || req.AppendSystemPrompt != "" {
 		t.Fatalf("delegate session not isolated: %+v", req)
 	}
-	if req.WorkDir == h.b.cfg.Projects["mark"] || len(req.AddDirs) > 0 || req.AppendSystemPrompt != "" {
-		t.Fatalf("delegate session reaches the owner's things: %+v", req)
+	if !strings.Contains(strings.Join(req.Tools, ","), "Bash") || !strings.Contains(strings.Join(req.Tools, ","), "Edit") ||
+		len(req.AddDirs) != 1 || req.AddDirs[0] != h.b.cfg.DataDir {
+		t.Fatalf("tools %v, dirs %v", req.Tools, req.AddDirs)
 	}
-	if !strings.Contains(req.SystemPrompt, "Sam") || !strings.Contains(req.SystemPrompt, "admin") {
+	if !strings.Contains(req.SystemPrompt, "Sam") || !strings.Contains(req.SystemPrompt, "GitHub CLI") {
 		t.Fatalf("system prompt: %s", req.SystemPrompt)
 	}
-	if got := h.delegatesOf().conns[id]; len(got) != 1 || got[0] != "admin" {
-		t.Fatalf("connections: %v", got)
+
+	// Activation: a wrong code, then the right one, which deletes the QR.
+	h.b.HandleIncoming(samText("000000"))
+	h.waitMsg(t, "no coincide")
+	h.b.HandleIncoming(samText(h.samCode(t, p.ID, 0)))
+	h.waitMsg(t, "autenticador quedó activado")
+	h.waitMsg(t, "[revoke qr-1]")
+	h.waitMsg(t, "[revoke key-1]")
+	if a, _ := h.b.Store.PersonAuth(p.ID); a.State != store.AuthActive || a.QRID != "" {
+		t.Fatalf("auth after activation: %+v", a)
 	}
-	// Nothing of Sam's conversation went to the owner.
-	h.msg.mu.Lock()
-	defer h.msg.mu.Unlock()
-	for _, m := range h.msg.sent {
-		if !strings.HasPrefix(m, "[to ") && strings.Contains(m, "crea la cuenta") {
-			t.Fatalf("delegate chat leaked to the owner: %s", m)
-		}
+	// Codes never reach Claude, nor the owner's chat.
+	if strings.Contains(h.msg.all(), "echo: 000000") || strings.Contains(h.msg.all(), "→ Mark:\n000000") {
+		t.Fatal("a code leaked")
 	}
+	// The owner sees the whole conversation.
+	h.waitMsg(t, "💬 *Sam* → Mark:\nhola")
+	h.waitMsg(t, "↩️ Mark → *Sam*:\necho: hola")
+	h.waitMsg(t, "↩️ Mark → *Sam*:\n[QR y clave del autenticador]")
+
+	// Sending it again without renewing keeps the authenticator; renewing replaces it.
+	if _, err := h.b.SendOnboarding("Sam", false, h.freshCode(t)); err != nil {
+		t.Fatal(err)
+	}
+	h.waitMsg(t, "sigue siendo el mismo")
+	old := h.samCode(t, p.ID, 1)
+	if _, err := h.b.SendOnboarding("Sam", true, h.freshCode(t)); err != nil {
+		t.Fatal(err)
+	}
+	if a, _ := h.b.Store.PersonAuth(p.ID); a.State != store.AuthPending {
+		t.Fatalf("renewed auth: %+v", a)
+	}
+	h.b.HandleIncoming(samText(old))
+	h.waitMsg(t, "no coincide")
 }
 
-func TestDelegateApprovals(t *testing.T) {
+func TestPermissionChangesApplyAtOnce(t *testing.T) {
 	h := newTeamHarness(t)
-	id := h.addSam(t)
-
+	id := h.addSam(t, "mcp:admin", "cli:gh")
 	if !h.approveAs(id, "mcp__admin__list_users") {
 		t.Fatal("a read must run")
 	}
-	if !h.approveAs(id, "mcp__admin__create_user") {
-		t.Fatal("ops writes run (notify)")
+	if !h.call(id, "Bash", map[string]any{"command": "gh pr list"}) {
+		t.Fatal("gh pr list must run")
 	}
-	h.waitMsg(t, "ℹ️ *Sam* (ops)")
-	for _, tool := range []string{"Bash", "mcp__github__list_issues", "mcp__mark__send_message", "mcp__mark__list_secrets"} {
+	// Mid-task change: the live session keeps running, but its next call follows
+	// the new permissions.
+	h.b.dmu.Lock()
+	h.b.dsess[id].busy = true
+	h.b.dmu.Unlock()
+	if err := h.b.SetGrants("Sam", []string{"cli:gh"}, ""); err != nil {
+		t.Fatal("taking a permission away needs no code:", err)
+	}
+	if h.approveAs(id, "mcp__admin__list_users") {
+		t.Fatal("a removed permission still worked in the live session")
+	}
+	if !h.b.dsess[id].stale {
+		t.Fatal("the busy session must restart after its task")
+	}
+	if err := h.b.SetGrants("Sam", []string{"cli:gh", "mcp:admin"}, ""); err == nil {
+		t.Fatal("giving a permission after the onboarding needs the code")
+	}
+	if err := h.b.SetGrants("Sam", nil, ""); err != nil {
+		t.Fatal(err)
+	}
+	if h.call(id, "Bash", map[string]any{"command": "gh pr list"}) {
+		t.Fatal("no permissions left, yet a call ran")
+	}
+}
+
+func TestLevels(t *testing.T) {
+	h := newTeamHarness(t)
+	id := h.addSam(t, "mcp:admin", "cli:gh")
+	p, _ := h.b.Store.PersonByName("Sam")
+
+	for _, tool := range []string{"mcp__admin__delete_user", "mcp__github__list_issues", "mcp__mark__send_message", "WebFetch"} {
 		if h.approveAs(id, tool) {
 			t.Fatalf("%s must be denied", tool)
 		}
 	}
-
-	// Critical: the owner's authenticator code, and the owner's turns don't cancel it.
-	done := make(chan bool, 1)
-	go func() { done <- h.approveAs(id, "mcp__admin__delete_user") }()
-	h.waitMsg(t, "*Sam* (ops) · acción crítica")
-	h.b.HandleIncoming(ownerText("hola"))
-	h.waitMsg(t, "echo: hola")
-	if n := len(h.b.pending.List(pending.Approval)); n != 1 {
-		t.Fatalf("owner turn must not reject Sam's approval: %d open", n)
+	h.b.dmu.Lock()
+	delete(h.b.usage, id) // five refusals in a row suspend: tested on its own
+	h.b.dmu.Unlock()
+	for _, cmd := range []string{"gh repo delete acme/web", "gh pr list -R alexgh/private", "gh pr list && whoami"} {
+		if h.call(id, "Bash", map[string]any{"command": cmd}) {
+			t.Fatalf("%q must be denied", cmd)
+		}
 	}
-	h.b.HandleIncoming(ownerText("si"))
-	h.waitMsg(t, "necesito el código")
-	h.b.HandleIncoming(ownerText(h.freshCode(t)))
+	// Sensitive without an active authenticator: refused.
+	if h.call(id, "Bash", map[string]any{"command": "gh pr merge 3"}) {
+		t.Fatal("merge ran without Sam's authenticator")
+	}
+	h.b.HandleIncoming(samText(h.samCode(t, p.ID, 0)))
+	h.waitMsg(t, "autenticador quedó activado")
+
+	done := make(chan bool, 1)
+	go func() { done <- h.call(id, "Bash", map[string]any{"command": "gh pr merge 3"}) }()
+	h.waitMsg(t, "Para confirmar que eres tú")
+	h.b.HandleIncoming(samText("123456"))
+	h.waitMsg(t, "Código incorrecto (1/3)")
+	h.b.HandleIncoming(samText(h.samCode(t, p.ID, 1)))
 	if !<-done {
-		t.Fatal("approved with the code")
+		t.Fatal("merge with Sam's code must run")
+	}
+	h.waitMsg(t, "*Sam* confirmó con su código")
+	if strings.Contains(h.msg.all(), "Aprobación #") {
+		t.Fatal("Sam's code actions must not ask the owner")
 	}
 }
 
@@ -221,7 +368,7 @@ func TestRepeatedDenialsSuspend(t *testing.T) {
 	h := newTeamHarness(t)
 	id := h.addSam(t)
 	for range maxDenials {
-		h.approveAs(id, "Bash")
+		h.approveAs(id, "mcp__admin__delete_user")
 	}
 	h.waitMsg(t, "Suspendí a *Sam* automáticamente")
 	if p, _ := h.b.Store.PersonByName("Sam"); !p.Suspended {
@@ -229,30 +376,46 @@ func TestRepeatedDenialsSuspend(t *testing.T) {
 	}
 }
 
-func TestPlainContactGivesNoAccess(t *testing.T) {
+func TestFirstMessageIntroducesMark(t *testing.T) {
 	h := newTeamHarness(t)
-	h.b.HandleIncoming(ownerText("/agenda add Sam +52 1 55 1234 5678"))
-	h.waitMsg(t, "como contacto")
-	p, err := h.b.Store.PersonByName("Sam")
-	if err != nil || p.Role != "" || p.Phone != "525512345678" {
-		t.Fatalf("contact: %+v %v", p, err)
+	if _, err := h.b.SendMessage(context.Background(), "alex", "hola, ¿mañana a las 5?"); err == nil || !strings.Contains(err.Error(), "introducing yourself") {
+		t.Fatalf("first message without an introduction: %v", err)
 	}
-	n := len(h.run.reqs)
-	h.b.HandleIncoming(samText("borra todo"))
-	h.waitMsg(t, "borra todo") // forwarded to the owner
-	if len(h.run.reqs) != n {
-		t.Fatal("a plain contact started a session")
-	}
-	if _, err := h.b.SavePerson("Sam", p.Phone, "ops", ""); err == nil {
-		t.Fatal("gave a role without the code")
-	}
-	if _, err := h.b.SavePerson("Sam", p.Phone, "ops", h.freshCode(t)); err != nil {
+	if _, err := h.b.SendMessage(context.Background(), "alex", "Hola, soy Mark, el asistente de Alex. ¿Mañana a las 5?"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.b.SavePerson("Sam", p.Phone, "ninguno", ""); err != nil {
-		t.Fatal("taking a role away should not need the code:", err)
+	if _, err := h.b.SendMessage(context.Background(), "alex", "¿te queda?"); err != nil {
+		t.Fatal("later messages don't need the introduction:", err)
 	}
-	if _, err := h.b.SavePerson("Ana López", "+52 55 8765 4321", "", ""); err != nil {
-		t.Fatal("names with spaces from the window:", err)
+}
+
+func TestNationalNumbersGetTheCountryCode(t *testing.T) {
+	h := newTeamHarness(t) // owner: 52 1 55 0000 0000
+	p, err := h.b.SavePerson("Sam", "55 1234 5678", "")
+	if err != nil || p.Phone != "525512345678" {
+		t.Fatalf("saved %q, %v", p.Phone, err)
+	}
+	if _, err := h.b.SavePerson("Ana", "1234567", ""); err == nil {
+		t.Fatal("a short number was saved")
+	}
+	old, _ := h.b.Store.AddPerson("Leo", "5587654321", "")
+	h.b.fixPhones()
+	if q, _ := h.b.Store.PersonByName("Leo"); q.Phone != "525587654321" || q.ID != old.ID {
+		t.Fatalf("not fixed: %+v", q)
+	}
+}
+
+func TestProjectGrantsBecomeFolders(t *testing.T) {
+	h := newTeamHarness(t)
+	h.b.cfg.TeamFolders = []string{h.b.cfg.Projects["mark"]}
+	p, _ := h.b.Store.AddPerson("Sam", "525512345678", "")
+	_ = h.b.Store.SetGrants(p.ID, []string{"files:mark", "cli:gh"})
+	h.b.migrateGrants()
+	g, _ := h.b.Store.Grants(p.ID)
+	if len(g) != 2 || !strings.HasPrefix(g[1], "files:") || !grants.SameDir(strings.TrimPrefix(g[1], "files:"), h.b.cfg.Projects["mark"]) {
+		t.Fatalf("grants: %v", g)
+	}
+	if len(h.b.accessOf(p).Folders) != 1 {
+		t.Fatal("the migrated folder is not usable")
 	}
 }

@@ -3,6 +3,8 @@
 package console
 
 import (
+	_ "embed"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net/http"
@@ -98,10 +100,15 @@ type window struct {
 
 var theWindow *window
 
-const waitingHTML = `<!doctype html><html><body style="margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0b0b0c;color:#8b8b94;font:13px 'Cascadia Mono',Consolas,monospace">
-<pre style="color:#ededef;font-size:14px;line-height:1">╔╦╗╔═╗╦═╗╦╔═
-║║║╠═╣╠╦╝╠╩╗
-╩ ╩╩ ╩╩╚═╩ ╩</pre><div>Encendiendo a Mark…</div><div style="color:#6b6b74">Esta ventana se conecta sola en cuanto esté listo. Al cerrarla, Mark se apaga.</div></body></html>`
+// icon is the app icon (brand/mark-icon.png), shown while Mark starts.
+//
+//go:embed icon.png
+var icon []byte
+
+var waitingHTML = `<!doctype html><html><body style="margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0b0b0c;color:#8b8b94;font:13px 'Cascadia Mono',Consolas,monospace">
+<style>@keyframes glow{50%{opacity:.55}}</style>
+<img src="data:image/png;base64,` + base64.StdEncoding.EncodeToString(icon) + `" width="96" height="96" alt="Mark" style="image-rendering:pixelated;margin-bottom:6px;animation:glow 1.6s ease-in-out infinite">
+<div>Encendiendo a Mark…</div><div style="color:#6b6b74">Esta ventana se conecta sola en cuanto esté listo. Al cerrarla, Mark se apaga.</div></body></html>`
 
 // RunWindow opens Mark's window and blocks until it is closed. A second call
 // brings the open window to the front instead.

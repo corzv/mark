@@ -17,6 +17,7 @@ import (
 	"mark/internal/chat"
 	"mark/internal/claude"
 	"mark/internal/config"
+	"mark/internal/grants"
 	"mark/internal/guard"
 	"mark/internal/mcpserver"
 	"mark/internal/pending"
@@ -24,6 +25,7 @@ import (
 	"mark/internal/secret"
 	"mark/internal/store"
 	"mark/internal/totp"
+	"mark/prompts"
 )
 
 // Messenger is Mark's WhatsApp line.
@@ -109,6 +111,12 @@ type Deps struct {
 	// installs it as a PreToolUse hook in every Claude process.
 	Guard        *guard.Guard
 	HookSettings string
+	// PersonHook is the --settings of a person's session: Mark's hook checking
+	// their permissions on every tool call (nil: HookSettings).
+	PersonHook func(personID int64) string
+	// GrantsEnv says who the owner is on GitHub and Vercel, to keep their personal
+	// repos and projects theirs (nil: unknown, so those CLIs refuse everything).
+	GrantsEnv func() grants.Env
 }
 
 const (
@@ -160,6 +168,9 @@ type Bridge struct {
 	dsess map[int64]*dsession
 	dgen  int
 	usage map[int64]*usage
+	// Authenticators of people in the agenda (onboarding.go).
+	pverif   map[int64]*totp.Verifier
+	codeWait map[int64]chan string
 }
 
 // verifier is the active authenticator (nil until enrolled).
@@ -187,6 +198,13 @@ func New(ctx context.Context, d Deps) *Bridge {
 		typing:    newTyping(),
 		dsess:     map[int64]*dsession{},
 		usage:     map[int64]*usage{},
+		pverif:    map[int64]*totp.Verifier{},
+		codeWait:  map[int64]chan string{},
+	}
+	b.migrateGrants()
+	b.fixPhones()
+	if d.Delegates != nil {
+		go b.sweepLoop()
 	}
 	go b.typingLoop()
 	b.totpActive = d.TOTP
@@ -248,6 +266,11 @@ func (b *Bridge) submitFrom(text, origin string) {
 		b.beginTurnLocked(origin)
 	}
 	b.turn.prompt = append(b.turn.prompt, text)
+	if b.turn.runID != 0 {
+		if err := b.Store.SetRunPrompt(b.turn.runID, strings.Join(b.turn.prompt, "\n\n")); err != nil {
+			b.Log.Warn("save run prompt", "err", err)
+		}
+	}
 	if b.idle != nil {
 		b.idle.Stop()
 		b.idle = nil
@@ -274,7 +297,7 @@ func (b *Bridge) startProcLocked() ([]string, error) {
 		SessionID:          sessionID,
 		ConfigDir:          acc.ConfigDir,
 		WorkDir:            b.cfg.Projects[b.project],
-		AppendSystemPrompt: b.Style,
+		AppendSystemPrompt: b.Style + prompts.Context(b.cfg.OwnerName, b.knownContacts()),
 		AllowedTools:       b.cfg.Claude.AllowedTools,
 		DisallowedTools:    []string{"AskUserQuestion"}, // replaced by mcp__mark__ask_user
 		Model:              b.cfg.Claude.Model,

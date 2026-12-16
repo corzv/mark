@@ -55,6 +55,15 @@ func (f *fakeMessenger) SendTo(_ context.Context, phone, text string) error {
 func (f *fakeMessenger) SendFile(_ context.Context, path, caption string) error {
 	return f.Send(context.Background(), "[file "+path+"] "+caption)
 }
+func (f *fakeMessenger) SendImageTo(_ context.Context, phone, path, caption string) (string, string, error) {
+	return phone + "@s.whatsapp.net", "qr-1", f.Send(context.Background(), "[image to "+phone+"] "+caption)
+}
+func (f *fakeMessenger) SendTextTo(_ context.Context, phone, text string) (string, string, error) {
+	return phone + "@s.whatsapp.net", "key-1", f.Send(context.Background(), "[text to "+phone+"] "+text)
+}
+func (f *fakeMessenger) Revoke(_ context.Context, chat, id string) error {
+	return f.Send(context.Background(), "[revoke "+id+"]")
+}
 func (f *fakeMessenger) SendPoll(_ context.Context, q string, opts []string) (string, error) {
 	return "poll-1", f.Send(context.Background(), "[poll] "+q+": "+strings.Join(opts, "|"))
 }
@@ -745,7 +754,7 @@ func TestClearFromTheWindowKeepsTheStyle(t *testing.T) {
 	h.run.mu.Lock()
 	r := h.run.reqs[len(h.run.reqs)-1]
 	h.run.mu.Unlock()
-	if r.SessionID != "" || r.AppendSystemPrompt != "style" {
+	if r.SessionID != "" || !strings.HasPrefix(r.AppendSystemPrompt, "style") {
 		t.Fatalf("after /clear: session %q, prompt %q", r.SessionID, r.AppendSystemPrompt)
 	}
 	h.idle(t)

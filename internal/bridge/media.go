@@ -20,7 +20,7 @@ import (
 // HandleIncoming processes one direct message. It never blocks on Claude.
 func (b *Bridge) HandleIncoming(in wa.Incoming) {
 	if !in.Owner {
-		if p, ok := b.personFor(in.From); ok && !p.Suspended && p.Role != "" { // contacts without a role are forwarded
+		if p, ok := b.personFor(in.From); ok && b.canUseMark(p) { // the rest are forwarded to the owner
 			b.handleDelegateMessage(p, in)
 			return
 		}
@@ -195,6 +195,10 @@ func (b *Bridge) SendMessage(ctx context.Context, to, text string) (string, erro
 	}
 	if phone == b.cfg.OwnerPhone {
 		return "", errors.New("that is the owner; just reply normally")
+	}
+	// The first message to someone Mark has never talked with introduces Mark.
+	if prev, err := b.Store.RecentContactMessages(phone, 1); err == nil && len(prev) == 0 && !strings.Contains(strings.ToLower(text), "mark") {
+		return "", fmt.Errorf("this is the first message to %s: start by introducing yourself as Mark, %s's personal assistant, then send it again", name, b.ownerLabel())
 	}
 	if err := b.Messenger.SendTo(ctx, phone, text); err != nil {
 		return "", err

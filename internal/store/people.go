@@ -33,22 +33,23 @@ type Person struct {
 	Suspended bool
 	Reason    string
 	Added     time.Time
+	Onboarded time.Time // zero until the owner sends the onboarding
 }
 
 // ErrNoPerson is returned when the agenda has no such person.
 var ErrNoPerson = errors.New("no such person in the agenda")
 
-const personCols = `id, name, phone, role, suspended, reason, added_at`
+const personCols = `id, name, phone, role, suspended, reason, added_at, onboarded_at`
 
 func scanPerson(row interface{ Scan(...any) error }) (Person, error) {
 	var p Person
 	var susp int
-	var added int64
-	err := row.Scan(&p.ID, &p.Name, &p.Phone, &p.Role, &susp, &p.Reason, &added)
+	var added, onboarded int64
+	err := row.Scan(&p.ID, &p.Name, &p.Phone, &p.Role, &susp, &p.Reason, &added, &onboarded)
 	if errors.Is(err, sql.ErrNoRows) {
 		return p, ErrNoPerson
 	}
-	p.Suspended, p.Added = susp != 0, time.Unix(added, 0)
+	p.Suspended, p.Added, p.Onboarded = susp != 0, time.Unix(added, 0), unixOrZero(onboarded)
 	return p, err
 }
 

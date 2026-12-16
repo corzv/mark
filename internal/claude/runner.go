@@ -88,10 +88,12 @@ type Request struct {
 	ExtraEnv             []string
 	// Settings is extra settings JSON (--settings), e.g. Mark's PreToolUse guard hook.
 	Settings string
-	// Isolated runs a session for someone other than the owner: no built-in tools at
-	// all (--tools ""), none of the owner's settings, CLAUDE.md or MCP servers
-	// (--restricted --strict-mcp-config), and SystemPrompt replaces Claude Code's.
+	// Isolated runs a session for someone other than the owner: only the built-in
+	// tools in Tools (--tools; none when empty), none of the owner's settings,
+	// CLAUDE.md or MCP servers (--restricted --strict-mcp-config), and SystemPrompt
+	// replaces Claude Code's.
 	Isolated     bool
+	Tools        []string
 	SystemPrompt string
 }
 
@@ -279,7 +281,12 @@ func buildArgs(req Request) []string {
 		args = append(args, "--resume", req.SessionID)
 	}
 	if req.Isolated {
-		args = append(args, "--restricted", "--strict-mcp-config", "--tools", "")
+		args = append(args, "--restricted", "--strict-mcp-config", "--tools", strings.Join(req.Tools, ","))
+	}
+	if req.SystemPrompt != "" || req.AppendSystemPrompt != "" {
+		// Mark's prompts change between launches (a person's permissions, the
+		// agenda): a resumed conversation must not keep the one recorded first.
+		args = append(args, "--system-prompt-snapshot", "off")
 	}
 	if req.SystemPrompt != "" {
 		args = append(args, "--system-prompt", req.SystemPrompt)

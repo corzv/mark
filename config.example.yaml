@@ -52,27 +52,17 @@ permissions:
     #   level: totp
     #   reason: infraestructura
 
-# What people in the agenda may ask Mark for. The agenda itself (names, numbers,
-# roles) is managed from WhatsApp: /agenda add NAME NUMBER ROLE <code>.
-# Each role gets only its connections (by name, from connections: below), in an
-# isolated session with no shell, files, mail or secrets. Tools are classified as
-# read, write or critical (MCP annotations + name); levels per class:
-# allow | notify (runs, you get a line) | owner (you reply si) | totp | deny.
-# Your permissions: rules still apply on top. /catalog shows the classification.
-roles:
-  # ops:
-  #   description: operations
-  #   connections: [admin_panel]
-  #   read: allow
-  #   write: notify
-  #   critical: owner
-  #   max_actions_per_hour: 30     # suspended automatically above this
-  # dev:
-  #   connections: [github_work]
-  #   # defaults: read allow, write owner, critical totp
-  #   tools:                        # exceptions, first match wins
-  #     - tool: ^mcp__github_work__create_pull_request$
-  #       level: allow
+# People in the agenda get per-person permissions (files of a project, a CLI,
+# an MCP connection from connections: below), ticked in the window's Agenda and
+# kept in Mark's database, not here. Nothing reaches them until you send the
+# onboarding. Sensitive actions (merge, reviews, releases, deploys) need their own
+# authenticator code; deleting, renaming, inviting and your personal repos are
+# only yours. /catalog shows how each connection's tools are classified.
+# The folders you can share, one checkbox each (default: your projects):
+# team_folders:
+#   - ~/dev
+#   - ~/dev/acme
+#   - ~/Downloads
 
 # Keeps every Claude session off credentials (SSH, cloud CLIs, browser profiles,
 # Windows credential stores, Mark's data) and asks before your personal folders.

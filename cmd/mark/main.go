@@ -21,7 +21,9 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -35,6 +37,7 @@ import (
 	"mark/internal/desktop"
 	"mark/internal/gitguard"
 	"mark/internal/gmail"
+	"mark/internal/grants"
 	"mark/internal/guard"
 	"mark/internal/mcpserver"
 	"mark/internal/media"
@@ -66,6 +69,11 @@ func main() {
 	log := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: level}))
 
 	var err error
+	// Double-clicking mark.exe opens the window, which starts Mark in the
+	// background, instead of running the assistant in a bare terminal.
+	if sub == "" && launchedByDoubleClick() {
+		sub = "console"
+	}
 	switch sub {
 	case "":
 		err = run(*configPath, log)
@@ -108,6 +116,9 @@ func totpKeyPath(cfg *config.Config) string     { return filepath.Join(cfg.DataD
 func totpPendingPath(cfg *config.Config) string { return filepath.Join(cfg.DataDir, "totp.pending") }
 
 func run(configPath string, log *slog.Logger) error {
+	if err := singleInstance(); err != nil {
+		return err
+	}
 	cfg, err := loadConfig(configPath)
 	if err != nil {
 		return err
@@ -150,7 +161,6 @@ func run(configPath string, log *slog.Logger) error {
 		}
 		style = string(raw)
 	}
-	style += prompts.Context(cfg.OwnerName, cfg.ContactNames())
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -201,7 +211,9 @@ func run(configPath string, log *slog.Logger) error {
 
 	cat := catalog.New(log)
 	delegates := &delegateHost{srv: mcpSrv, cfg: cfg, vault: vault, cat: cat, runDir: runDir}
-	go delegates.refreshRoleConnections(ctx, st, log)
+	go delegates.refreshGrantedConnections(ctx, st, log)
+	owners := &ownerCache{}
+	go owners.get() // asks gh and vercel who the owner is, in the background
 	client, err := wa.Open(ctx, filepath.Join(cfg.DataDir, "whatsapp.db"), inbox, cfg.OwnerPhone, cfg.Chat.MaxMessageAge, log)
 	if err != nil {
 		return err
@@ -226,6 +238,10 @@ func run(configPath string, log *slog.Logger) error {
 		MCPConfigFor: mcpConfigFor, ExtraEnv: extraEnv, Inbox: inbox, Vault: vault,
 		TOTPPendingPath: totpPendingPath(cfg), TOTPKeyPath: totpKeyPath(cfg),
 		Delegates: delegates, Catalog: cat, Guard: grd, HookSettings: hookSettings,
+		PersonHook: func(id int64) string {
+			return guard.HookSettings(exe, append(hookArgs, "pre-tool-use", "person", strconv.FormatInt(id, 10))...)
+		},
+		GrantsEnv: func() grants.Env { return grants.DefaultEnv(owners.get()) },
 	}
 	v := cfg.Voice
 	tr, err := voice.NewTranscriber(v.WhisperCLI, v.WhisperModel, v.Language, v.FFmpeg)
@@ -291,6 +307,31 @@ func run(configPath string, log *slog.Logger) error {
 	<-ctx.Done()
 	log.Info("shutting down")
 	return nil
+}
+
+// ownerCache remembers who the owner is on GitHub and Vercel; it asks again every
+// few minutes while one is unknown (a CLI not logged in yet).
+type ownerCache struct {
+	mu      sync.Mutex
+	o       grants.Owner
+	checked time.Time
+}
+
+func (c *ownerCache) get() grants.Owner {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	stale := time.Since(c.checked) > time.Hour || ((c.o.GitHub == "" || c.o.Vercel == "") && time.Since(c.checked) > 5*time.Minute)
+	if stale {
+		fresh := grants.DetectOwner()
+		if fresh.GitHub == "" {
+			fresh.GitHub = c.o.GitHub
+		}
+		if fresh.Vercel == "" {
+			fresh.Vercel = c.o.Vercel
+		}
+		c.o, c.checked = fresh, time.Now()
+	}
+	return c.o
 }
 
 func totpSetup(configPath string) error {
@@ -400,9 +441,11 @@ func runConsole(configPath string) error {
 	if err != nil {
 		return err
 	}
+	showConsole(false) // the window is WebView2; the terminal only matters if it fails
 	if err := console.RunWindow(cfg); err == nil {
 		return nil
 	} else {
+		showConsole(true)
 		fmt.Fprintln(os.Stderr, "window unavailable, using the terminal view:", err)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

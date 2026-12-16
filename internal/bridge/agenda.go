@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
 	"mark/internal/catalog"
 	"mark/internal/config"
+	"mark/internal/grants"
 	"mark/internal/pending"
 	"mark/internal/store"
 )
@@ -17,11 +19,10 @@ import (
 func canonical(p string) string { return config.CanonicalPhone(p) }
 
 const agendaHelp = `*Agenda* (las personas que Mark conoce)
-/agenda · lista contactos, roles y estado
-/agenda add NOMBRE NÚMERO · contacto: Mark lo reconoce y puede escribirle
-/agenda add NOMBRE NÚMERO ROL código · además puede pedirle cosas a Mark
-/agenda rol NOMBRE ROL|ninguno [código]
+/agenda · lista contactos, permisos y estado
+/agenda add NOMBRE NÚMERO · Mark lo reconoce y puede escribirle (no le avisa nada)
 /agenda rm NOMBRE
+Los permisos y el onboarding se dan desde la agenda en la ventana de Mark.
 /suspend NOMBRE|todos · corta su acceso al instante
 /resume NOMBRE [código]
 /cut CONEXIÓN · apaga una conexión para todos (tú incluido)
@@ -59,67 +60,58 @@ func (b *Bridge) agendaCommand(say func(string), args []string) {
 	sub, rest := strings.ToLower(args[0]), args[1:]
 	switch sub {
 	case "add", "agrega", "alta":
-		const usage = "Uso: /agenda add NOMBRE NÚMERO [ROL código]\nSin rol queda como contacto: Mark lo reconoce y puede escribirle, pero no recibe órdenes suyas."
+		const usage = "Uso: /agenda add NOMBRE NÚMERO\nMark lo reconoce y puede escribirle si se lo pides; no le avisa nada. Los permisos se dan desde la ventana."
 		code := ""
 		if len(rest) >= 3 && isCode(rest[len(rest)-1]) {
 			code, rest = rest[len(rest)-1], rest[:len(rest)-1]
-		}
-		role := ""
-		if len(rest) >= 3 && !looksLikePhone(rest[len(rest)-1]) {
-			role, rest = rest[len(rest)-1], rest[:len(rest)-1]
 		}
 		if len(rest) < 2 {
 			say(usage)
 			return
 		}
 		// The number may come with spaces (+52 1 55 1234 5678): everything after the name.
-		p, err := b.SavePerson(rest[0], strings.Join(rest[1:], ""), role, code)
+		p, err := b.SavePerson(rest[0], strings.Join(rest[1:], ""), code)
 		if err != nil {
 			say(personErr(err, usage))
 			return
 		}
-		say(savedText(p))
-	case "rol", "role":
-		const usage = "Uso: /agenda rol NOMBRE ROL|ninguno [código]"
-		code := ""
-		if len(rest) == 3 && isCode(rest[2]) {
-			code, rest = rest[2], rest[:2]
-		}
-		if len(rest) != 2 {
-			say(usage)
-			return
-		}
-		old, err := b.Store.PersonByName(rest[0])
-		if err != nil {
-			say(agendaErr(err, rest[0]))
-			return
-		}
-		p, err := b.SavePerson(old.Name, old.Phone, rest[1], code)
-		if err != nil {
-			say(personErr(err, usage))
-			return
-		}
-		say(savedText(p))
+		say(fmt.Sprintf("📇 *%s* (%s) está en la agenda: Mark lo conoce y puede escribirle. No le avisé nada.", p.Name, displayPhone(p.Phone)))
 	case "rm", "remove", "quita", "baja":
 		if len(rest) == 0 {
 			say("Uso: /agenda rm NOMBRE")
 			return
 		}
-		rest = []string{strings.Join(rest, " ")} // names may have spaces
-		p, err := b.Store.PersonByName(rest[0])
-		if err == nil {
-			err = b.Store.RemovePerson(p.Name)
-		}
+		name := strings.Join(rest, " ") // names may have spaces
+		p, err := b.RemovePerson(name)
 		if err != nil {
-			say(agendaErr(err, rest[0]))
+			say(agendaErr(err, name))
 			return
 		}
-		b.stopDelegate(p.ID, "killed")
-		_ = b.Store.Delete(delegateKey(p.ID))
 		say(fmt.Sprintf("🗑️ Quité a *%s* de la agenda. Sus mensajes vuelven a llegarte como de cualquier contacto.", p.Name))
 	default:
 		say(agendaHelp)
 	}
+}
+
+// RemovePerson takes someone out of the agenda, with their permissions and authenticator.
+func (b *Bridge) RemovePerson(name string) (store.Person, error) {
+	p, err := b.Store.PersonByName(name)
+	if err != nil {
+		return p, err
+	}
+	auth, _ := b.Store.PersonAuth(p.ID)
+	b.deleteQR(auth)
+	if err := b.Store.RemovePerson(p.Name); err != nil {
+		return p, err
+	}
+	b.stopDelegate(p.ID, "killed")
+	_ = b.Store.Delete(delegateKey(p.ID))
+	if b.Vault != nil {
+		_ = b.Vault.Delete(personSecretName(p.ID))
+	}
+	b.forgetVerifier(p.ID)
+	b.contactsChanged()
+	return p, nil
 }
 
 func agendaErr(err error, name string) string {
@@ -129,11 +121,26 @@ func agendaErr(err error, name string) string {
 	return "⚠️ " + err.Error()
 }
 
-func rolesOr(names []string) string {
-	if len(names) == 0 {
-		return "ninguno (define roles: en config.yaml)"
+// personState is a short description of where someone stands.
+func (b *Bridge) personState(p store.Person, set grants.Set, live bool) string {
+	auth, _ := b.Store.PersonAuth(p.ID)
+	switch {
+	case p.Suspended && p.Reason != "":
+		return "suspendido (" + p.Reason + ")"
+	case p.Suspended:
+		return "suspendido"
+	case set.Empty():
+		return "contacto"
+	case p.Onboarded.IsZero():
+		return "permisos sin enviar"
+	case live:
+		return "en sesión"
+	case auth.State == store.AuthPending:
+		return "activo, autenticador sin activar"
+	case auth.State == store.AuthExpired:
+		return "activo, QR vencido"
 	}
-	return strings.Join(names, ", ")
+	return "activo"
 }
 
 func (b *Bridge) agendaText() string {
@@ -144,34 +151,16 @@ func (b *Bridge) agendaText() string {
 	var sb strings.Builder
 	sb.WriteString("*Agenda*\n")
 	if len(people) == 0 {
-		sb.WriteString("Nadie todavía. Agrega con /agenda add NOMBRE NÚMERO ROL.\n")
+		sb.WriteString("Nadie todavía. Agrega con /agenda add NOMBRE NÚMERO.\n")
 	}
 	live := b.delegateSessions()
 	for _, p := range people {
-		state := "activo"
-		switch {
-		case p.Suspended && p.Reason != "":
-			state = "suspendido (" + p.Reason + ")"
-		case p.Suspended:
-			state = "suspendido"
-		case slices.Contains(live, p.Name):
-			state = "en sesión"
+		set := b.accessOf(p)
+		perms := strings.Join(accessLines(set), ", ")
+		if perms == "" {
+			perms = "sin permisos"
 		}
-		role := p.Role
-		switch {
-		case role == "":
-			role, state = "contacto", "sin acceso"
-		case b.cfg.Role(p.Role) == nil:
-			state += ", rol inexistente"
-		}
-		fmt.Fprintf(&sb, "%s *%s* · %s · %s · %s\n", ledFor(p), p.Name, displayPhone(p.Phone), role, state)
-	}
-	if names := b.cfg.RoleNames(); len(names) > 0 {
-		sb.WriteString("\n*Roles*\n")
-		for _, n := range names {
-			r := b.cfg.Role(n)
-			fmt.Fprintf(&sb, "*%s* · %s · lectura %s, escritura %s, críticas %s\n", n, strings.Join(r.Connections, ", "), r.Read, r.Write, r.Critical)
-		}
+		fmt.Fprintf(&sb, "%s *%s* · %s · %s · %s\n", ledFor(p), p.Name, displayPhone(p.Phone), strings.ReplaceAll(perms, "*", ""), b.personState(p, set, slices.Contains(live, p.Name)))
 	}
 	if cuts := b.cuts(); len(cuts) > 0 {
 		sb.WriteString("\n✂️ Conexiones cortadas: " + strings.Join(cuts, ", ") + "\n")
@@ -241,7 +230,7 @@ func (b *Bridge) resumeCommand(say func(string), args []string) {
 	delete(b.usage, p.ID)
 	b.dmu.Unlock()
 	b.Alerts.Send("Persona reactivada", p.Name, true)
-	say(fmt.Sprintf("🟢 *%s* reactivado con rol *%s*.", p.Name, p.Role))
+	say(fmt.Sprintf("🟢 *%s* reactivado con sus mismos permisos.", p.Name))
 }
 
 func (b *Bridge) knownConnection(name string) bool {
@@ -307,6 +296,21 @@ func (b *Bridge) uncutCommand(say func(string), args []string) {
 	say(fmt.Sprintf("🔌 *%s* vuelve a estar disponible.", args[0]))
 }
 
+// grantedConnections are the MCP connections someone in the agenda may use.
+func (b *Bridge) grantedConnections() []string {
+	var used []string
+	people, _ := b.Store.People()
+	for _, p := range people {
+		for _, c := range b.accessOf(p).Conns {
+			if !slices.Contains(used, c) {
+				used = append(used, c)
+			}
+		}
+	}
+	slices.Sort(used)
+	return used
+}
+
 func (b *Bridge) catalogCommand(say func(string), args []string) {
 	if b.Catalog == nil {
 		say("El catálogo no está disponible.")
@@ -329,20 +333,11 @@ func (b *Bridge) catalogCommand(say func(string), args []string) {
 		say(catalog.Summary(name, b.Catalog.Status(name), b.isCut(name)) + "\n\n" + catalogLegend)
 		return
 	}
-	// Without a name: the connections some role uses.
-	var used []string
-	for _, n := range b.cfg.RoleNames() {
-		for _, c := range b.cfg.Role(n).Connections {
-			if !slices.Contains(used, c) {
-				used = append(used, c)
-			}
-		}
-	}
+	used := b.grantedConnections()
 	if len(used) == 0 {
-		say("Ningún rol usa conexiones todavía. Para ver una: /catalog CONEXIÓN.")
+		say("Nadie de la agenda usa conexiones todavía. Para ver una: /catalog CONEXIÓN.")
 		return
 	}
-	slices.Sort(used)
 	parts := make([]string, 0, len(used)+1)
 	for _, c := range used {
 		parts = append(parts, catalog.Summary(c, b.Catalog.Status(c), b.isCut(c)))
@@ -357,58 +352,68 @@ const catalogLegend = "[R] solo lectura · [D] destructiva · [I] idempotente ·
 type PersonView struct {
 	Name      string    `json:"name"`
 	Phone     string    `json:"phone"`
-	Role      string    `json:"role"`
+	Grants    []string  `json:"grants"`
+	State     string    `json:"state"`
 	Suspended bool      `json:"suspended"`
 	Reason    string    `json:"reason,omitempty"`
 	Live      bool      `json:"live"`
-	NoRole    bool      `json:"noRole,omitempty"`
+	Onboarded bool      `json:"onboarded"`
+	Auth      string    `json:"auth"` // "", pending, active, expired
 	Added     time.Time `json:"added"`
-}
-
-// RoleView is one role from the config, for the window.
-type RoleView struct {
-	Name        string   `json:"name"`
-	Description string   `json:"description,omitempty"`
-	Connections []string `json:"connections"`
-	Read        string   `json:"read"`
-	Write       string   `json:"write"`
-	Critical    string   `json:"critical"`
-	PerHour     int      `json:"perHour"`
-	Overrides   int      `json:"overrides"`
-	App         bool     `json:"app"` // made in the window, editable there
 }
 
 // ConnView is an MCP connection and whether it is cut.
 type ConnView struct {
 	Name   string   `json:"name"`
 	Cut    bool     `json:"cut"`
-	Roles  []string `json:"roles,omitempty"`
+	People []string `json:"people,omitempty"` // who may use it
 	Type   string   `json:"type"`
 	Target string   `json:"target"` // URL or command, never headers or env
 	App    bool     `json:"app"`
 }
 
-// TeamView is the agenda, roles and cuts, for the window.
+// FolderOption is a folder the owner can share.
+type FolderOption struct {
+	Label string `json:"label"` // dev/corz
+	Path  string `json:"path"`
+}
+
+// GrantOptions are the permissions the owner can give.
+type GrantOptions struct {
+	Folders []FolderOption   `json:"folders"`
+	CLIs    []grants.CLIInfo `json:"clis"`
+	Conns   []string         `json:"conns"`
+}
+
+// TeamView is the agenda and the connections, for the window.
 type TeamView struct {
 	Available   bool         `json:"available"`
 	TOTP        bool         `json:"totp"`
 	People      []PersonView `json:"people"`
-	Roles       []RoleView   `json:"roles"`
 	Connections []ConnView   `json:"connections"`
 	Contacts    []PersonView `json:"contacts"` // contacts: in config.yaml, read-only
+	Options     GrantOptions `json:"options"`
 }
 
-// Team reads the agenda, roles and cuts.
+// Team reads the agenda and the connections.
 func (b *Bridge) Team() (TeamView, error) {
-	v := TeamView{Available: b.Delegates != nil, TOTP: b.verifier() != nil, People: []PersonView{}, Roles: []RoleView{}, Connections: []ConnView{}, Contacts: []PersonView{}}
+	v := TeamView{Available: b.Delegates != nil, TOTP: b.verifier() != nil, People: []PersonView{}, Connections: []ConnView{}, Contacts: []PersonView{}}
 	people, err := b.Store.People()
 	if err != nil {
 		return v, err
 	}
 	live := b.delegateSessions()
+	usedBy := map[string][]string{}
 	for _, p := range people {
-		v.People = append(v.People, PersonView{Name: p.Name, Phone: displayPhone(p.Phone), Role: p.Role, Suspended: p.Suspended,
-			Reason: p.Reason, Live: slices.Contains(live, p.Name), NoRole: p.Role != "" && b.cfg.Role(p.Role) == nil, Added: p.Added})
+		set := b.accessOf(p)
+		raw, _ := b.Store.Grants(p.ID)
+		auth, _ := b.Store.PersonAuth(p.ID)
+		isLive := slices.Contains(live, p.Name)
+		v.People = append(v.People, PersonView{Name: p.Name, Phone: displayPhone(p.Phone), Grants: append([]string{}, raw...), State: b.personState(p, set, isLive),
+			Suspended: p.Suspended, Reason: p.Reason, Live: isLive, Onboarded: !p.Onboarded.IsZero(), Auth: auth.State, Added: p.Added})
+		for _, c := range set.Conns {
+			usedBy[c] = append(usedBy[c], p.Name)
+		}
 	}
 	for _, n := range b.cfg.ContactNames() {
 		ph := b.cfg.Contacts[n]
@@ -416,24 +421,19 @@ func (b *Bridge) Team() (TeamView, error) {
 			v.Contacts = append(v.Contacts, PersonView{Name: n, Phone: displayPhone(ph)})
 		}
 	}
-	usedBy := map[string][]string{}
-	for _, n := range b.cfg.RoleNames() {
-		r := b.cfg.Role(n)
-		v.Roles = append(v.Roles, RoleView{Name: n, Description: r.Description, Connections: r.Connections,
-			Read: string(r.Read), Write: string(r.Write), Critical: string(r.Critical), PerHour: r.MaxActionsPerHour, Overrides: len(r.Tools),
-			App: b.cfg.FromApp("role", n)})
-		for _, c := range r.Connections {
-			usedBy[c] = append(usedBy[c], n)
-		}
-	}
 	for _, c := range b.cfg.ConnectionList() {
 		target := c.URL
 		if c.Type == "stdio" {
 			target = strings.TrimSpace(c.Command + " " + strings.Join(c.Args, " "))
 		}
-		v.Connections = append(v.Connections, ConnView{Name: c.Name, Cut: b.isCut(c.Name), Roles: usedBy[c.Name],
-			Type: c.Type, Target: target, App: b.cfg.FromApp("connection", c.Name)})
+		v.Connections = append(v.Connections, ConnView{Name: c.Name, Cut: b.isCut(c.Name), People: usedBy[c.Name],
+			Type: c.Type, Target: target, App: b.cfg.FromApp(c.Name)})
+		v.Options.Conns = append(v.Options.Conns, c.Name)
 	}
+	for _, dir := range b.cfg.FolderOptions() {
+		v.Options.Folders = append(v.Options.Folders, FolderOption{Label: grants.Label(dir), Path: dir})
+	}
+	v.Options.CLIs = grants.CLIs
 	return v, nil
 }
 
@@ -457,22 +457,116 @@ func (b *Bridge) VerifyCode(code string) error {
 	return nil
 }
 
-// RoleChanged ends the sessions of people with that role: their next message
-// starts one with the new rules.
-func (b *Bridge) RoleChanged(role string) int {
-	b.dmu.Lock()
-	var hit []*dsession
-	for id, s := range b.dsess {
-		if s.person.Role == role {
-			hit = append(hit, s)
-			delete(b.dsess, id)
+// SetGrants replaces someone's permissions. Before the onboarding nothing reaches
+// them; after it, the change applies to their next tool call, so giving a new
+// permission then needs the owner's code. Taking one away never does.
+func (b *Bridge) SetGrants(name string, list []string, code string) error {
+	p, err := b.Store.PersonByName(name)
+	if err != nil {
+		return err
+	}
+	var clean []string
+	for _, s := range list {
+		g, err := grants.Parse(s)
+		if err != nil {
+			return err
+		}
+		switch g.Kind {
+		case grants.Files:
+			i := slices.IndexFunc(b.cfg.FolderOptions(), func(f string) bool { return grants.SameDir(f, g.Target) })
+			if i < 0 {
+				return fmt.Errorf("la carpeta %q no está entre las que compartes (team_folders)", g.Target)
+			}
+			g.Target = b.cfg.FolderOptions()[i]
+		case grants.MCP:
+			if !b.knownConnection(g.Target) {
+				return fmt.Errorf("no existe la conexión %q", g.Target)
+			}
+		}
+		if !slices.Contains(clean, g.String()) {
+			clean = append(clean, g.String())
 		}
 	}
-	b.dmu.Unlock()
-	for _, s := range hit {
-		b.endDelegate(s, "killed")
+	old, err := b.Store.Grants(p.ID)
+	if err != nil {
+		return err
 	}
-	return len(hit)
+	adds := false
+	for _, g := range clean {
+		if !slices.Contains(old, g) {
+			adds = true
+		}
+	}
+	if adds && !p.Onboarded.IsZero() {
+		if err := b.VerifyCode(code); err != nil {
+			return codeErr{err}
+		}
+	}
+	if err := b.Store.SetGrants(p.ID, clean); err != nil {
+		return err
+	}
+	b.refreshDelegate(p.ID)
+	b.Log.Info("permissions changed", "person", p.Name, "grants", strings.Join(clean, ","))
+	if adds && !p.Onboarded.IsZero() {
+		b.Alerts.Send("Permisos", fmt.Sprintf("%s: %s", p.Name, strings.Join(clean, ", ")), true)
+	}
+	return nil
+}
+
+// personPhone is the canonical form of a number typed for the agenda. A national
+// number (10 digits) gets the owner's country code, as WhatsApp always sends one.
+func (b *Bridge) personPhone(raw string) string {
+	p := canonical(raw)
+	owner := canonical(b.cfg.OwnerPhone)
+	if len(p) == 10 && len(owner) > 10 && config.IsPhone(p) {
+		p = canonical(owner[:len(owner)-10] + p)
+	}
+	return p
+}
+
+// fixPhones adds the country code to numbers saved without one, which never
+// matched the person's messages.
+func (b *Bridge) fixPhones() {
+	people, err := b.Store.People()
+	if err != nil {
+		return
+	}
+	for _, p := range people {
+		if fixed := b.personPhone(p.Phone); fixed != p.Phone {
+			if _, err := b.Store.AddPerson(p.Name, fixed, p.Role); err != nil {
+				b.Log.Warn("fix phone", "person", p.Name, "err", err)
+				continue
+			}
+			b.Log.Info("phone fixed with the country code", "person", p.Name)
+		}
+	}
+}
+
+// migrateGrants turns folder permissions saved by project name (before folders
+// could be shared) into the folder's path.
+func (b *Bridge) migrateGrants() {
+	people, err := b.Store.People()
+	if err != nil {
+		return
+	}
+	for _, p := range people {
+		old, _ := b.Store.Grants(p.ID)
+		changed := false
+		next := make([]string, 0, len(old))
+		for _, raw := range old {
+			g, err := grants.Parse(raw)
+			if err == nil && g.Kind == grants.Files && !filepath.IsAbs(g.Target) {
+				if dir, ok := b.cfg.Projects[g.Target]; ok {
+					g.Target, changed = filepath.Clean(dir), true
+				}
+			}
+			next = append(next, g.String())
+		}
+		if changed {
+			_ = b.Store.SetGrants(p.ID, next)
+			b.Log.Info("folder permissions migrated", "person", p.Name, "grants", strings.Join(next, ","))
+		}
+	}
 }
 
 // ConnectionChanged ends the sessions that may use conn and, when idle, the
@@ -487,55 +581,89 @@ func (b *Bridge) ConnectionChanged(conn string) {
 	}
 }
 
+// ConnectionRemoved takes a deleted connection out of everyone's permissions.
+func (b *Bridge) ConnectionRemoved(conn string) {
+	b.stopDelegatesUsing(conn)
+	people, _ := b.Store.People()
+	g := grants.Grant{Kind: grants.MCP, Target: conn}.String()
+	for _, p := range people {
+		old, _ := b.Store.Grants(p.ID)
+		if slices.Contains(old, g) {
+			_ = b.Store.SetGrants(p.ID, slices.DeleteFunc(old, func(x string) bool { return x == g }))
+		}
+	}
+	b.ConnectionChanged(conn)
+}
+
 // codeErr is a missing or wrong authenticator code.
 type codeErr struct{ error }
 
-// SavePerson adds someone to the agenda or updates their number or role. Role ""
-// (or "ninguno") keeps them as a plain contact. Giving a role, or moving one to
-// another number, gives access, so it needs the authenticator code.
-func (b *Bridge) SavePerson(name, phone, role, code string) (store.Person, error) {
+// SavePerson adds someone to the agenda or updates their number. It tells them
+// nothing. Moving someone who already has access to another number gives that
+// number access, so it needs the owner's code.
+func (b *Bridge) SavePerson(name, phone, code string) (store.Person, error) {
 	name = strings.Join(strings.Fields(name), " ")
-	role = strings.ToLower(strings.TrimSpace(role))
-	if role == "ninguno" || role == "none" || role == "contacto" || role == "-" {
-		role = ""
-	}
 	if name == "" || len(name) > 40 || strings.HasPrefix(name, "/") {
 		return store.Person{}, errors.New("escribe un nombre (hasta 40 letras)")
 	}
 	if isCode(name) || looksLikePhone(name) {
 		return store.Person{}, errors.New("el nombre no puede ser un número")
 	}
-	phone = canonical(phone)
-	if !config.IsPhone(phone) {
+	phone = b.personPhone(phone)
+	if !config.IsPhone(phone) || len(phone) < 11 {
 		return store.Person{}, errors.New("ese número no parece válido: usa lada de país (ej. +52 1 55 1234 5678)")
 	}
 	if phone == canonical(b.cfg.OwnerPhone) {
 		return store.Person{}, errors.New("ese es tu número: tú ya tienes acceso completo")
 	}
-	if role != "" && b.cfg.Role(role) == nil {
-		return store.Person{}, fmt.Errorf("no existe el rol %q. Roles: %s", role, rolesOr(b.cfg.RoleNames()))
-	}
 	old, err := b.Store.PersonByName(name)
 	exists := err == nil
-	if role != "" && (!exists || old.Role != role || old.Phone != phone) {
+	moved := exists && old.Phone != phone
+	if moved && b.canUseMark(old) {
 		if err := b.VerifyCode(code); err != nil {
 			return store.Person{}, codeErr{err}
 		}
 	}
-	p, err := b.Store.AddPerson(name, phone, role)
+	p, err := b.Store.AddPerson(name, phone, "")
 	if err != nil {
 		if strings.Contains(err.Error(), "already belongs") {
 			return store.Person{}, errors.New("ese número ya es de otra persona en la agenda")
 		}
 		return store.Person{}, err
 	}
-	if exists && (old.Role != role || old.Phone != phone) {
-		b.stopDelegate(old.ID, "killed") // the next message starts with the new access
+	if moved {
+		b.stopDelegate(old.ID, "killed")
 	}
-	if role != "" && (!exists || old.Role != role) {
-		b.Alerts.Send("Agenda", fmt.Sprintf("%s tiene rol %s.", p.Name, role), true)
+	if !exists || moved {
+		b.contactsChanged()
 	}
 	return p, nil
+}
+
+// knownContacts lists everyone Mark can write to by name: config.yaml contacts and
+// the agenda.
+func (b *Bridge) knownContacts() []string {
+	names := b.cfg.ContactNames()
+	if people, err := b.Store.People(); err == nil {
+		for _, p := range people {
+			if !slices.ContainsFunc(names, func(n string) bool { return strings.EqualFold(n, p.Name) }) {
+				names = append(names, p.Name)
+			}
+		}
+	}
+	slices.SortFunc(names, func(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) })
+	return names
+}
+
+// contactsChanged restarts the owner's session when idle, so its prompt lists the
+// agenda as it is now (the conversation resumes; nothing is lost).
+func (b *Bridge) contactsChanged() {
+	b.mu.Lock()
+	busy := b.busy
+	b.mu.Unlock()
+	if !busy {
+		b.dropProc(false, "ok")
+	}
 }
 
 func looksLikePhone(s string) bool {
@@ -547,11 +675,4 @@ func personErr(err error, usage string) string {
 		return err.Error() + "\n" + usage
 	}
 	return "⚠️ " + err.Error()
-}
-
-func savedText(p store.Person) string {
-	if p.Role == "" {
-		return fmt.Sprintf("📇 *%s* (%s) está en la agenda como contacto: Mark lo reconoce y puede escribirle. Para que pueda pedirle cosas a Mark, dale un rol.", p.Name, displayPhone(p.Phone))
-	}
-	return fmt.Sprintf("✅ *%s* (%s) con rol *%s*. Ya puede escribirle a Mark.", p.Name, displayPhone(p.Phone), p.Role)
 }

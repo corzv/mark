@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -13,7 +14,6 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"mark/internal/access"
 	"mark/internal/connections"
 	"mark/internal/guard"
 	"mark/internal/policy"
@@ -85,33 +85,32 @@ type Gmail struct {
 // Config is the root configuration.
 type Config struct {
 	// OwnerPhone is the only number Mark obeys: country code + number, digits only.
-	OwnerPhone     string                   `yaml:"owner_phone"`
-	OwnerName      string                   `yaml:"owner_name"` // how Mark refers to the owner when writing to others
-	Contacts       map[string]string        `yaml:"contacts"`   // name → phone (digits, country code)
-	Voice          Voice                    `yaml:"voice"`
-	Desktop        Desktop                  `yaml:"desktop"`
-	Connections    []connections.Connection `yaml:"connections"`
-	Gmail          Gmail                    `yaml:"gmail"`
-	DataDir        string                   `yaml:"data_dir"`
-	Claude         Claude                   `yaml:"claude"`
-	Projects       map[string]string        `yaml:"projects"`
-	DefaultProject string                   `yaml:"default_project"`
-	Chat           Chat                     `yaml:"chat"`
-	Permissions    Permissions              `yaml:"permissions"`
-	Alerts         Alerts                   `yaml:"alerts"`
-	// Roles say what people in the agenda may ask Mark for (see package access).
-	// The agenda itself (names, numbers, roles) is managed from WhatsApp with /agenda.
-	Roles map[string]*access.Role `yaml:"roles"`
+	OwnerPhone  string                   `yaml:"owner_phone"`
+	OwnerName   string                   `yaml:"owner_name"` // how Mark refers to the owner when writing to others
+	Contacts    map[string]string        `yaml:"contacts"`   // name → phone (digits, country code)
+	Voice       Voice                    `yaml:"voice"`
+	Desktop     Desktop                  `yaml:"desktop"`
+	Connections []connections.Connection `yaml:"connections"`
+	Gmail       Gmail                    `yaml:"gmail"`
+	DataDir     string                   `yaml:"data_dir"`
+	Claude      Claude                   `yaml:"claude"`
+	Projects    map[string]string        `yaml:"projects"`
+	// TeamFolders are the folders the owner can share with people in the agenda
+	// (each one is a checkbox in their permissions). Default: the projects.
+	TeamFolders    []string    `yaml:"team_folders"`
+	DefaultProject string      `yaml:"default_project"`
+	Chat           Chat        `yaml:"chat"`
+	Permissions    Permissions `yaml:"permissions"`
+	Alerts         Alerts      `yaml:"alerts"`
 	// Guard keeps Claude away from credentials and personal folders (package guard).
 	Guard guard.Config `yaml:"guard"`
 
 	path  string       // the file it was loaded from
 	accMu sync.RWMutex // Claude.Accounts changes from the window while Mark runs
-	// Roles and Connections change from the window too (team.go): read them with
-	// Role, RoleNames and ConnectionList once Mark runs.
+	// Connections change from the window too (team.go): read them with
+	// ConnectionList once Mark runs.
 	teamMu   sync.RWMutex
-	appRoles map[string]bool // made in the window (team.yaml)
-	appConns map[string]bool
+	appConns map[string]bool // made in the window (team.yaml)
 }
 
 // HomeDir returns Mark's default home directory (~/.mark).
@@ -195,6 +194,12 @@ func (c *Config) normalize() error {
 			return err
 		}
 	}
+	for i, dir := range c.TeamFolders {
+		if c.TeamFolders[i], err = expandHome(dir); err != nil {
+			return err
+		}
+		c.TeamFolders[i] = filepath.Clean(c.TeamFolders[i])
+	}
 
 	if c.Chat.MaxMessageChars <= 0 {
 		c.Chat.MaxMessageChars = 1200
@@ -250,34 +255,9 @@ func (c *Config) validate() error {
 			errs = append(errs, fmt.Errorf("contact %q: %q is not a phone number with country code", name, phone))
 		}
 	}
-	known := map[string]bool{}
-	for _, conn := range c.Connections {
-		known[conn.Name] = true
-	}
-	for name, r := range c.Roles {
-		if c.appRoles[name] && r != nil {
-			// A role made in the window never stops Mark from starting: drop it if it broke.
-			bad := r.Prepare(name) != nil
-			for _, conn := range r.Connections {
-				bad = bad || !known[conn]
-			}
-			if bad {
-				delete(c.Roles, name)
-				delete(c.appRoles, name)
-			}
-			continue
-		}
-		if r == nil {
-			errs = append(errs, fmt.Errorf("role %q is empty", name))
-			continue
-		}
-		if err := r.Prepare(name); err != nil {
-			errs = append(errs, err)
-		}
-		for _, conn := range r.Connections {
-			if !known[conn] {
-				errs = append(errs, fmt.Errorf("role %q: unknown connection %q", name, conn))
-			}
+	for _, dir := range c.TeamFolders {
+		if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+			errs = append(errs, fmt.Errorf("team_folders: %q is not a directory", dir))
 		}
 	}
 	for name, dir := range c.Projects {
@@ -309,6 +289,27 @@ func CanonicalPhone(p string) string {
 // IsPhone reports whether s looks like a phone number with country code.
 func IsPhone(s string) bool {
 	return len(s) >= 8 && strings.Trim(s, "0123456789") == ""
+}
+
+// FolderOptions are the folders that can be shared with people in the agenda,
+// sorted: team_folders, or the projects' folders when it is empty.
+func (c *Config) FolderOptions() []string {
+	var out []string
+	add := func(d string) {
+		if d != "" && !slices.Contains(out, d) {
+			out = append(out, d)
+		}
+	}
+	for _, d := range c.TeamFolders {
+		add(d)
+	}
+	if len(out) == 0 {
+		for _, d := range c.Projects {
+			add(filepath.Clean(d))
+		}
+	}
+	slices.SortFunc(out, func(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) })
+	return out
 }
 
 // ContactNames returns contact names sorted alphabetically.

@@ -2,18 +2,21 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"time"
 
 	"mark/internal/bridge"
 	"mark/internal/catalog"
 	"mark/internal/config"
 	"mark/internal/connections"
+	"mark/internal/grants"
 	"mark/internal/guard"
 	"mark/internal/mcpserver"
 	"mark/internal/secret"
@@ -53,11 +56,23 @@ func newGuard(cfg *config.Config, inbox string) (*guard.Guard, error) {
 	return guard.New(gc, home, cfg.DataDir, inbox, projects), nil
 }
 
-// runHook is `mark hook pre-tool-use`, run by Claude Code before every tool call.
-// It prints only the hook's JSON and never fails open on a path it can't judge.
+// runHook is `mark hook pre-tool-use [person ID]`, run by Claude Code before every
+// tool call. It prints only the hook's JSON and never fails open on a path it
+// can't judge. In a session run for someone in the agenda it also checks the call
+// against their permissions as they are now in Mark's database.
 func runHook(configPath string, args []string) {
-	if len(args) != 1 || args[0] != "pre-tool-use" {
-		fmt.Fprintln(os.Stderr, "usage: mark hook [-config path] pre-tool-use")
+	var personID int64
+	switch {
+	case len(args) == 1 && args[0] == "pre-tool-use":
+	case len(args) == 3 && args[0] == "pre-tool-use" && args[1] == "person":
+		id, err := strconv.ParseInt(args[2], 10, 64)
+		if err != nil {
+			denyHook(os.Stdout, "Mark's hook got a bad person id")
+			return
+		}
+		personID = id
+	default:
+		fmt.Fprintln(os.Stderr, "usage: mark hook [-config path] pre-tool-use [person ID]")
 		os.Exit(2)
 	}
 	cfg, err := loadConfig(configPath)
@@ -70,9 +85,67 @@ func runHook(configPath string, args []string) {
 		denyHook(os.Stdout, "Mark's guard failed: "+err.Error())
 		return
 	}
-	if err := g.RunHook(os.Stdin, os.Stdout); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+	if personID == 0 {
+		if err := g.RunHook(os.Stdin, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+		}
+		return
 	}
+	var ev guard.HookInput
+	if err := json.NewDecoder(io.LimitReader(os.Stdin, 8<<20)).Decode(&ev); err != nil {
+		denyHook(os.Stdout, "Mark's hook could not read the tool call: "+err.Error())
+		return
+	}
+	if r := g.Check(ev.ToolName, ev.ToolInput, ev.Cwd); r.Verdict == guard.Block {
+		denyHook(os.Stdout, "Blocked by Mark's guard: "+r.Reason+". This path is off limits; do not try another way.")
+		return
+	}
+	verdict, reason := personScope(cfg, personID, ev)
+	switch verdict {
+	case grants.Deny:
+		denyHook(os.Stdout, "Outside this person's permissions: "+reason+". Don't try another way; tell them in one line.")
+	case grants.Ask:
+		// Mark's approval tool sets the level (free, their code, or refused).
+		fmt.Fprintf(os.Stdout, `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":%q}}`+"\n", "Mark checks this person's permissions")
+	}
+}
+
+// personScope reads someone's permissions from Mark's database (read-only: Mark
+// has it open) and judges the call.
+func personScope(cfg *config.Config, id int64, ev guard.HookInput) (grants.Verdict, string) {
+	st, err := store.OpenReadOnly(filepath.Join(cfg.DataDir, "mark.db"))
+	if err != nil {
+		return grants.Deny, "Mark's hook could not read the permissions: " + err.Error()
+	}
+	defer st.Close()
+	people, err := st.People()
+	if err != nil {
+		return grants.Deny, "Mark's hook could not read the agenda"
+	}
+	var p *store.Person
+	for i := range people {
+		if people[i].ID == id {
+			p = &people[i]
+		}
+	}
+	if p == nil || p.Suspended || p.Onboarded.IsZero() {
+		return grants.Deny, "this person has no access now"
+	}
+	raw, err := st.Grants(id)
+	if err != nil {
+		return grants.Deny, "Mark's hook could not read the permissions"
+	}
+	var gs []grants.Grant
+	for _, r := range raw {
+		if g, err := grants.Parse(r); err == nil {
+			gs = append(gs, g)
+		}
+	}
+	set := grants.Resolve(gs, cfg.FolderOptions(), filepath.Join(cfg.DataDir, "people", strconv.FormatInt(id, 10)))
+	if set.Empty() {
+		return grants.Deny, "this person has no permissions now"
+	}
+	return set.Scope(ev.ToolName, ev.ToolInput, ev.Cwd)
 }
 
 func denyHook(w io.Writer, reason string) {
@@ -89,7 +162,7 @@ type delegateHost struct {
 }
 
 // only returns the named connections, available whatever Claude account runs them:
-// a role lists them on purpose.
+// a person's permissions list them on purpose.
 func (d *delegateHost) only(names []string) []connections.Connection {
 	var out []connections.Connection
 	for _, c := range d.cfg.ConnectionList() {
@@ -127,9 +200,9 @@ func (d *delegateHost) RefreshCatalog(ctx context.Context, conn string) error {
 	return d.cat.Refresh(ctx, conn, entry)
 }
 
-// refreshRoleConnections learns, in the background, what the tools of every
-// connection some role uses do.
-func (d *delegateHost) refreshRoleConnections(ctx context.Context, st *store.Store, log *slog.Logger) {
+// refreshGrantedConnections learns, in the background, what the tools of every
+// connection someone in the agenda may use do.
+func (d *delegateHost) refreshGrantedConnections(ctx context.Context, st *store.Store, log *slog.Logger) {
 	select {
 	case <-ctx.Done():
 		return
@@ -137,13 +210,16 @@ func (d *delegateHost) refreshRoleConnections(ctx context.Context, st *store.Sto
 	}
 	cut, _ := st.KeysWithPrefix(bridge.CutPrefix)
 	seen := map[string]bool{}
-	for _, name := range d.cfg.RoleNames() {
-		for _, conn := range d.cfg.Role(name).Connections {
-			if seen[conn] || slices.Contains(cut, conn) {
+	people, _ := st.People()
+	for _, p := range people {
+		raw, _ := st.Grants(p.ID)
+		for _, r := range raw {
+			g, err := grants.Parse(r)
+			if err != nil || g.Kind != grants.MCP || seen[g.Target] || slices.Contains(cut, g.Target) {
 				continue
 			}
-			seen[conn] = true
-			if err := d.RefreshCatalog(ctx, conn); err != nil {
+			seen[g.Target] = true
+			if err := d.RefreshCatalog(ctx, g.Target); err != nil {
 				log.Warn("catalog", "err", err)
 			}
 		}

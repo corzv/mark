@@ -242,7 +242,10 @@ main{position:relative;min-height:0}
 /* agenda */
 #v-agenda .page{max-width:1560px}
 .tgrid{display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:48px;margin-top:6px}
-.person{display:grid;grid-template-columns:14px minmax(150px,1.1fr) 190px minmax(140px,1fr) 200px;gap:16px;align-items:center;min-height:64px;padding:0 4px;border-bottom:1px solid var(--line)}
+.person{display:grid;grid-template-columns:14px minmax(0,1fr) auto auto;gap:6px 18px;align-items:center;min-height:64px;padding:14px 4px;border-bottom:1px solid var(--line)}
+.person .acts{display:flex;gap:6px;justify-content:flex-end;white-space:nowrap}
+.person .stt{text-align:right;white-space:nowrap}
+.person .chips{grid-column:2 / -1}
 .person .nm{font-size:15px;font-weight:600}
 .person .ph{font:12px var(--mono);color:var(--dim);margin-top:3px}
 .person .stt{font:12px var(--mono);color:var(--mut)}
@@ -250,11 +253,14 @@ main{position:relative;min-height:0}
 .person .sel{width:100%}
 .sel{height:32px;border-radius:7px;border:1px solid #2c2925;background:#0e0d0c;color:var(--txt);font:12.5px var(--mono);padding:0 8px;outline:none;cursor:pointer}
 .sel:hover{border-color:#3d3832}
-#team-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) 170px auto;gap:10px;align-items:center;margin:16px 0 6px;padding:14px;border-radius:10px;border:1px solid #34302a;background:#100f0d}
+#team-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;gap:10px;align-items:center;margin:16px 0 6px;padding:14px;border-radius:10px;border:1px solid #34302a;background:#100f0d}
 #team-form .inp{width:100%;height:38px}
 #team-form .code{width:118px;letter-spacing:.3em;text-align:center}
-.role{padding:16px 0;border-bottom:1px solid var(--line)}
-.role .lv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin-top:12px;font:12px var(--mono)}
+.chips{display:flex;flex-wrap:wrap}
+.chips .chip{margin:3px 6px 3px 0}
+.ckgrid{display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:4px}
+.lvl{display:grid;grid-template-columns:auto 1fr;gap:10px 16px;padding:14px 0;font:12px var(--mono);color:var(--mut);line-height:1.5}
+.lvl .g{color:var(--grn,#7fd49b)}.lvl .a{color:var(--amb,#e8b86a)}.lvl .r{color:#f08080}
 .chip{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:5px;border:1px solid #2c2925;font:11.5px var(--mono);color:var(--mut);margin:6px 6px 0 0}
 .crow{display:grid;grid-template-columns:14px minmax(0,1fr) auto auto;gap:12px;align-items:center;min-height:52px;border-bottom:1px solid var(--line)}
 .danger{color:#f4a3a3;border-color:#47231f;background:#160d0c}.danger:hover{background:#1d100f;border-color:#6b2f2b}
@@ -401,12 +407,15 @@ main{position:relative;min-height:0}
 
     <section class="view scroll" id="v-agenda">
       <div class="page">
-        <div class="phead"><div><h1>Agenda</h1><p class="sub">Las personas que Mark conoce. Como contacto, Mark las reconoce y puede escribirles; con un rol, además pueden pedirle cosas por WhatsApp, cada una en su propia sesión.</p></div><div class="counts" id="team-counts"></div></div>
+        <div class="phead"><div><h1>Agenda</h1><p class="sub">Las personas que Mark conoce. Al agregarlas no se les avisa nada: Mark las reconoce y puede escribirles. Con permisos y el onboarding, además pueden pedirle cosas por WhatsApp, cada una en su propia sesión.</p></div><div class="counts" id="team-counts"></div></div>
         <div class="tgrid">
           <section><div class="cap nhead">Contactos<span class="r" id="team-note"></span></div>
             <form id="team-form" autocomplete="off"></form><div id="people"></div></section>
-          <section><div class="cap nhead">Acceso · conexiones MCP<span class="r"><button class="btn ghost sm" data-team="new-conn">+ Conexión</button></span></div><div id="team-conns"></div>
-            <div class="cap nhead" style="margin-top:30px">Acceso · roles<span class="r"><button class="btn ghost sm" data-team="new-role">+ Rol</button></span></div><div id="roles"></div></section>
+          <section><div class="cap nhead">Cómo se aprueba lo que piden</div>
+            <div class="lvl"><span class="g">libre</span><span>leer, abrir issues y PRs, comentar, editar sus archivos</span>
+              <span class="a">su código</span><span>merge, revisar o aprobar PRs, releases, workflows y todo deploy</span>
+              <span class="r">solo tú</span><span>borrar, renombrar, invitar, ajustes, secretos y tus repos o cuentas personales</span></div>
+            <div class="cap nhead" style="margin-top:30px">Conexiones MCP<span class="r"><button class="btn ghost sm" data-team="new-conn">+ Conexión</button></span></div><div id="team-conns"></div></section>
         </div>
       </div>
     </section>
@@ -1094,66 +1103,66 @@ document.addEventListener("mousedown", (e) => { if (popKind && !e.target.closest
 window.addEventListener("blur", () => popKind && closePop());
 
 // ---------- equipo ----------
-const LEVEL = { allow: "sin preguntar", notify: "se hace y te avisa", owner: "te pregunta", totp: "con tu código", deny: "nunca" };
-const LEVEL_COL = { allow: GRN, notify: BLU, owner: AMB, totp: AMB, deny: RED };
+const STATE_COL = { "contacto": BLU, "permisos sin enviar": AMB, "en sesión": AMB, "activo": GRN };
 async function loadTeam() { try { TEAM = await api("/api/team"); renderTeam(); if (S) renderFrame(); } catch (e) {} }
+// grantLabel names a permission for people: files:web → "archivos de web".
+function grantLabel(g) {
+  const [k, t] = [g.slice(0, g.indexOf(":")), g.slice(g.indexOf(":") + 1)];
+  if (k === "files") { const f = ((TEAM && TEAM.options.folders) || []).find((x) => x.path.toLowerCase() === t.toLowerCase()); return "carpeta " + (f ? f.label : t.replace(/\\/g, "/")); }
+  if (k === "cli") { const c = ((TEAM && TEAM.options.clis) || []).find((x) => x.key === t); return c ? c.name : t; }
+  return "conexión " + t;
+}
+const grantIcon = (g) => g.startsWith("files:") ? "folder" : g.startsWith("cli:") ? "term" : "plug";
+const hasAccess = (p) => p.onboarded && p.grants.length && !p.suspended;
 function renderTeam() {
   const t = TEAM; if (!t) return;
-  const people = t.people, withAccess = people.filter((p) => p.role), active = withAccess.filter((p) => !p.suspended).length, sus = withAccess.length - active, live = people.filter((p) => p.live).length;
+  const people = t.people, active = people.filter(hasAccess).length, sus = people.filter((p) => p.suspended).length, live = people.filter((p) => p.live).length;
   setHTML($("team-counts"), `<span><span class="px" style="color:${BLU}">${people.length + (t.contacts || []).length}</span>contactos</span><span><span class="px" style="color:${GRN}">${active}</span>con acceso</span><span><span class="px" style="color:${AMB}">${live}</span>en sesión</span><span><span class="px" style="color:${RED}">${sus}</span>${sus === 1 ? "suspendido" : "suspendidos"}</span>
     ${active ? `<button class="btn danger${isArmed("sus-all") ? " armed" : ""}" data-team="sus-all" style="align-self:center;margin-left:6px">${ic("power", isArmed("sus-all") ? "#1b0707" : "#f4a3a3", 14)}${isArmed("sus-all") ? "¿suspender a todos?" : "Cortar todo acceso"}</button>` : ""}`);
-  setHTML($("team-note"), t.totp ? `${ic("lock", DIM, 12)}darles un rol pide tu código` : `${ic("warn", AMB, 12)}sin app autenticadora: dar un rol no pide código`);
-  const roles = t.roles.map((r) => r.name);
-  const roleSel = (p) => `<select class="sel" data-role-of="${esc(p.name)}" data-phone="${esc(p.phone)}" aria-label="Acceso de ${esc(p.name)}"><option value=""${p.role ? "" : " selected"}>solo contacto</option>${(p.noRole ? [p.role, ...roles] : roles).map((r) => `<option value="${esc(r)}"${r === p.role ? " selected" : ""}>rol ${esc(r)}</option>`).join("")}</select>`;
+  setHTML($("team-note"), t.totp ? `${ic("lock", DIM, 12)}el onboarding pide tu código` : `${ic("warn", AMB, 12)}sin app autenticadora: nada pide tu código`);
   const rows = people.map((p) => {
-    const access = !!p.role;
-    const col = !access ? BLU : p.suspended ? RED : p.live ? AMB : GRN;
-    const st = !access ? "contacto" : p.suspended ? "suspendido" + (p.reason ? " · " + p.reason : "") : p.live ? "en sesión ahora" : "puede pedirle cosas";
+    const col = p.suspended ? RED : STATE_COL[p.state] || (p.state.startsWith("activo") ? GRN : MUT);
     const rmKey = "rm-" + p.name;
-    return `<div class="person${p.suspended && access ? " sus" : ""}">${led(col, access && !p.suspended)}
+    const chips = p.grants.length ? p.grants.map((g) => `<span class="chip">${ic(grantIcon(g), DIM, 12)}${esc(grantLabel(g))}</span>`).join("") : `<span class="m dim" style="font-size:12px">sin permisos · Mark lo conoce y puede escribirle</span>`;
+    const auth = p.onboarded && p.grants.length ? (p.auth === "active" ? "autenticador activo" : p.auth === "pending" ? "autenticador sin activar" : p.auth === "expired" ? "QR vencido, reenvía" : "") : "";
+    const onb = p.grants.length && !p.suspended ? `<button class="btn sm${p.onboarded ? "" : " pri"}" data-team="onboard" data-name="${esc(p.name)}">${p.onboarded ? "Reenviar onboarding" : "Enviar onboarding"}</button>` : "";
+    const [st1, st2] = p.state.split(", ");
+    return `<div class="person${p.suspended ? " sus" : ""}">${led(col, hasAccess(p))}
       <div style="min-width:0"><div class="nm">${esc(p.name)}</div><div class="ph">${esc(p.phone)}</div></div>
-      <div>${roleSel(p)}${p.noRole ? `<div class="m" style="font-size:11px;color:${RED};margin-top:4px">ese rol ya no existe</div>` : ""}</div>
-      <div class="stt" style="color:${p.suspended && access ? "#f4a3a3" : MUT}">${esc(st)}</div>
-      <div style="display:flex;gap:8px;justify-content:flex-end">
-        ${!access ? "" : p.suspended ? `<button class="btn sm" data-team="resume" data-name="${esc(p.name)}">Reactivar</button>` : `<button class="btn sm" data-team="suspend" data-name="${esc(p.name)}">Suspender</button>`}
-        <button class="btn ghost sm${isArmed(rmKey) ? " armed" : ""}" data-team="rm" data-name="${esc(p.name)}">${isArmed(rmKey) ? "¿quitar?" : "Quitar"}</button></div></div>`;
+      <div class="stt" style="color:${p.suspended ? "#f4a3a3" : MUT}">${esc(st1)}${st2 || auth ? `<div class="dim" style="font-size:11px;margin-top:3px">${esc(st2 || auth)}</div>` : ""}</div>
+      <div class="acts">
+        <button class="btn ghost sm" data-team="grants" data-name="${esc(p.name)}">Permisos</button>${onb}
+        ${!p.onboarded ? "" : p.suspended ? `<button class="btn sm" data-team="resume" data-name="${esc(p.name)}">Reactivar</button>` : `<button class="btn ghost sm" data-team="suspend" data-name="${esc(p.name)}">Suspender</button>`}
+        <button class="btn ghost sm${isArmed(rmKey) ? " armed" : ""}" data-team="rm" data-name="${esc(p.name)}">${isArmed(rmKey) ? "¿quitar?" : "Quitar"}</button></div>
+      <div class="chips">${chips}</div></div>`;
   });
   (t.contacts || []).forEach((c) => rows.push(`<div class="person">${led(BLU, false)}<div style="min-width:0"><div class="nm">${esc(c.name)}</div><div class="ph">${esc(c.phone)}</div></div>
-      <div class="m dim" style="font-size:12px">solo contacto</div><div class="stt">en config.yaml</div><div></div></div>`));
-  setHTML($("people"), rows.join("") || `<div class="empty">Nadie todavía. Agrega a alguien arriba con su número de WhatsApp.</div>`);
+      <div class="stt">solo contacto<div class="dim" style="font-size:11px;margin-top:3px">en config.yaml</div></div><div></div></div>`));
+  setHTML($("people"), rows.join("") || `<div class="empty">Nadie todavía. Agrega a alguien arriba con su número de WhatsApp: no se le avisa nada.</div>`);
   const form = $("team-form");
   if (!form.querySelector("input")) {
     form.innerHTML = `<input class="inp" id="tf-name" placeholder="Nombre" aria-label="Nombre" maxlength="40">
       <input class="inp" id="tf-phone" placeholder="WhatsApp, ej. +52 1 55 1234 5678" aria-label="Número de WhatsApp" inputmode="tel">
-      <select class="sel" id="tf-role" style="height:38px" aria-label="Acceso"></select>
       <button class="btn pri" style="height:38px">${ic("plus", "#1b1407", 14, 2)}Agregar</button>`;
   }
-  const rs = $("tf-role");
-  if (rs) { const cur = rs.value; const html = `<option value="">solo contacto</option>` + roles.map((r) => `<option value="${esc(r)}"${r === cur ? " selected" : ""}>rol ${esc(r)}</option>`).join(""); if (rs._h !== html) { rs.innerHTML = html; rs._h = html; } }
 
   setHTML($("team-conns"), t.connections.length ? t.connections.map((c) => `<div class="crow">${led(c.cut ? RED : GRN, !c.cut)}
-      <div style="min-width:0"><div style="font-weight:600">${esc(c.name)}<span class="m dim" style="font-size:11px;font-weight:400;margin-left:8px">${c.app ? "" : "config.yaml"}</span></div><div class="m dim" style="font-size:11.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.cut ? "cortada para todos" : (c.roles && c.roles.length ? "roles: " + esc(c.roles.join(", ")) : "solo tú") + " · " + esc(c.target)}</div></div>
+      <div style="min-width:0"><div style="font-weight:600">${esc(c.name)}<span class="m dim" style="font-size:11px;font-weight:400;margin-left:8px">${c.app ? "" : "config.yaml"}</span></div><div class="m dim" style="font-size:11.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.cut ? "cortada para todos" : (c.people && c.people.length ? "la usan: " + esc(c.people.join(", ")) : "solo tú") + " · " + esc(c.target)}</div></div>
       <div style="display:flex;gap:4px">${c.app ? `<button class="btn ghost sm" data-team="edit-conn" data-name="${esc(c.name)}">editar</button><button class="btn ghost sm${isArmed("del-conn-" + c.name) ? " armed" : ""}" data-team="del-conn" data-name="${esc(c.name)}">${isArmed("del-conn-" + c.name) ? "¿quitar?" : "quitar"}</button>` : ""}<button class="btn ghost sm" data-team="catalog" data-name="${esc(c.name)}" title="Qué hace cada herramienta y cómo se clasifica">herramientas</button></div>
       ${c.cut ? `<button class="btn sm" data-team="uncut" data-name="${esc(c.name)}">Restaurar</button>` : `<button class="btn danger sm" data-team="cut" data-name="${esc(c.name)}">${ic("x", "#f4a3a3", 13)}Cortar</button>`}</div>`).join("")
-    : `<div class="empty">Ninguna todavía. Una conexión es un servidor MCP (tu panel de admin, deploys…); los roles dicen quién la usa.</div>`);
-  setHTML($("roles"), t.roles.length ? t.roles.map((r) => `<div class="role"><div style="display:flex;align-items:baseline;gap:10px"><span style="font-size:15px;font-weight:600">${esc(r.name)}</span>${r.app ? `<button class="btn ghost sm" data-team="edit-role" data-name="${esc(r.name)}">editar</button><button class="btn ghost sm${isArmed("del-role-" + r.name) ? " armed" : ""}" data-team="del-role" data-name="${esc(r.name)}">${isArmed("del-role-" + r.name) ? "¿quitar?" : "quitar"}</button>` : `<span class="m dim" style="font-size:11px">config.yaml</span>`}<span class="m dim" style="font-size:11.5px;margin-left:auto">${((n) => n + (n === 1 ? " persona" : " personas"))(people.filter((p) => p.role === r.name).length)} · máx. ${r.perHour} cambios/h</span></div>
-      ${r.description ? `<p style="margin-top:6px;font-size:13px;color:var(--mut)">${esc(r.description)}</p>` : ""}
-      <div>${(r.connections || []).map((c) => `<span class="chip">${ic("plug", DIM, 12)}${esc(c)}</span>`).join("")}</div>
-      <div class="lv">${[["lecturas", r.read], ["escrituras", r.write], ["críticas", r.critical]].map(([k, v]) => `<span class="dim">${k}</span><span style="color:${LEVEL_COL[v] || TXT}">${esc(LEVEL[v] || v)}</span>`).join("")}${r.overrides ? `<span class="dim">reglas</span><span>${r.overrides} por herramienta</span>` : ""}</div></div>`).join("")
-    : `<div class="empty">Ninguno todavía.${t.connections.length ? "" : " Agrega una conexión primero."}</div>`);
+    : `<div class="empty">Ninguna todavía. Una conexión es un servidor MCP (tu panel de admin, deploys…); se la das a alguien desde sus permisos.</div>`);
 }
-// ---------- roles and connections made in the window ----------
+// ---------- permissions, onboarding and connections made in the window ----------
 // formDlg shows a form in the dialog; save(form) resolves to an error text, or "" when done.
-function formDlg(title, body, save, okText = "Guardar") {
-  const needCode = TEAM && TEAM.totp;
+function formDlg(title, body, save, okText = "Guardar", needCode = TEAM && TEAM.totp, codeNote = "") {
   setHTML($("dlg-card"), `<div class="px" style="font-size:18px">${esc(title)}</div>
     <form id="dlg-form" autocomplete="off" style="display:grid;gap:14px;margin-top:18px">${body}
-      ${needCode ? `<label class="fl">Código de tu app autenticadora<input class="inp code" name="code" inputmode="numeric" maxlength="6" placeholder="······" style="height:44px;margin:0"></label>` : ""}
+      ${needCode ? `<label class="fl">Código de tu app autenticadora${codeNote ? `<span class="dim" style="font-size:11px">${esc(codeNote)}</span>` : ""}<input class="inp code" name="code" inputmode="numeric" maxlength="6" placeholder="······" style="height:44px;margin:0"></label>` : ""}
       <div class="m" id="dlg-err" style="color:${RED};font-size:12.5px;min-height:0"></div>
       <div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" class="btn" data-dlg="0">Cancelar</button><button class="btn pri">${esc(okText)}</button></div></form>`);
   $("dlg").classList.remove("gone");
   const f = $("dlg-form");
-  (f.querySelector("input:not([type=checkbox]),select") || f).focus();
+  (f.querySelector("input:not([type=checkbox]),select") || f.querySelector("input") || f).focus();
   dlgDone = null;
   f.onsubmit = async (e) => {
     e.preventDefault();
@@ -1168,25 +1177,29 @@ const fval = (f, n) => (f.querySelector(`[name="${n}"]`) || {}).value || "";
 async function send(path, body) {
   try { await post(path, body); return ""; } catch (x) { return errText(x); }
 }
-const levelSel = (name, cur) => `<select class="sel" name="${name}" style="height:36px">${["allow", "notify", "owner", "totp", "deny"].map((l) => `<option value="${l}"${l === cur ? " selected" : ""}>${LEVEL[l]}</option>`).join("")}</select>`;
-function roleForm(r) {
-  const conns = TEAM.connections;
-  if (!conns.length) return toast("Primero agrega una conexión: un rol dice qué conexiones puede usar.", true);
-  r = r || { name: "", description: "", connections: [], read: "allow", write: "owner", critical: "totp", perHour: 30 };
-  formDlg(r.name ? "Editar rol " + r.name : "Nuevo rol", `
-    <label class="fl">Nombre<input class="inp" name="name" value="${esc(r.name)}" ${r.name ? "readonly" : ""} placeholder="ops, dev, soporte…" maxlength="32"></label>
-    <label class="fl">Para qué es<input class="inp" name="description" value="${esc(r.description || "")}" placeholder="Altas de usuarios y soporte"></label>
-    <div class="fl">Conexiones que puede usar<div style="display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:4px">${conns.map((c) => `<label class="ck"><input type="checkbox" class="cb" name="conn" value="${esc(c.name)}"${(r.connections || []).includes(c.name) ? " checked" : ""}>${esc(c.name)}</label>`).join("")}</div></div>
-    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
-      <label class="fl">Lecturas${levelSel("read", r.read)}</label><label class="fl">Escrituras${levelSel("write", r.write)}</label><label class="fl">Críticas${levelSel("critical", r.critical)}</label></div>
-    <label class="fl">Máximo de cambios por hora (si lo pasa, se suspende)<input class="inp" name="perHour" type="number" min="1" max="500" value="${r.perHour || 30}"></label>
-    <p class="m dim" style="font-size:11.5px;line-height:1.5">Críticas son borrar, desplegar, pagar, fusionar… Se clasifican por lo que declara cada herramienta y por su nombre. Tus reglas de permisos se aplican encima y nunca bajan.</p>`,
-    (f) => {
-      const sel = [...f.querySelectorAll("[name=conn]:checked")].map((c) => c.value);
-      if (!sel.length) return Promise.resolve("Elige al menos una conexión.");
-      return send("/api/roles", { name: fval(f, "name").trim().toLowerCase(), description: fval(f, "description"), connections: sel,
-        read: fval(f, "read"), write: fval(f, "write"), critical: fval(f, "critical"), perHour: +fval(f, "perHour") || 30, code: fval(f, "code") });
-    });
+const ckBox = (value, label, on, hint) => `<label class="ck"><input type="checkbox" class="cb" name="g" value="${esc(value)}"${on ? " checked" : ""}><span>${esc(label)}${hint ? `<span class="dim" style="display:block;font-size:11px;margin-top:2px">${esc(hint)}</span>` : ""}</span></label>`;
+function grantsForm(p) {
+  const o = TEAM.options, has = (g) => p.grants.includes(g);
+  const group = (title, items, note) => `<div class="fl">${title}${note ? `<span class="dim" style="font-size:11px">${note}</span>` : ""}<div class="ckgrid">${items || `<span class="dim" style="font-size:12px">ninguno</span>`}</div></div>`;
+  formDlg("Permisos de " + p.name, `
+    ${group("Carpetas", (o.folders || []).map((f) => ckBox("files:" + f.path, f.label, p.grants.some((g) => g.toLowerCase() === ("files:" + f.path).toLowerCase()), f.path)).join(""), "Lee y edita dentro de esa carpeta y sus subcarpetas. La lista sale de team_folders en tu config.")}
+    ${group("Terminal", (o.clis || []).map((c) => ckBox("cli:" + c.key, c.name, has("cli:" + c.key))).join(""), "Corren con tus sesiones: tus repos y cuentas personales quedan fuera.")}
+    ${group("Conexiones MCP", (o.conns || []).map((c) => ckBox("mcp:" + c, c, has("mcp:" + c))).join(""))}
+    <p class="m dim" style="font-size:11.5px;line-height:1.55">Libre: leer, abrir issues y PRs, comentar, editar sus archivos. Con <b>su</b> código: merge, revisar o aprobar PRs, releases, workflows y todo deploy. Solo tú: borrar, renombrar, invitar, ajustes y secretos.<br>${p.onboarded ? "Los cambios aplican en su siguiente acción. No se le avisa: reenvía el onboarding si quieres que sepa." : "No se le avisa nada hasta que le envíes el onboarding."}</p>`,
+    (f) => send("/api/people/" + encodeURIComponent(p.name) + "/grants", { grants: [...f.querySelectorAll("[name=g]:checked")].map((c) => c.value), code: fval(f, "code") }),
+    "Guardar", p.onboarded && TEAM.totp, "solo si agregas permisos");
+}
+function onboardForm(p) {
+  const fresh = p.auth !== "active";
+  formDlg((p.onboarded ? "Reenviar" : "Enviar") + " onboarding a " + p.name, `
+    <div class="tx" style="margin-top:0">Mark le escribe por WhatsApp: se presenta como tu asistente y le dice a qué tiene acceso:</div>
+    <div class="chips">${p.grants.map((g) => `<span class="chip">${ic(grantIcon(g), DIM, 12)}${esc(grantLabel(g))}</span>`).join("")}</div>
+    ${fresh ? `<div class="tx">También le manda un QR para su app autenticadora: con ese código confirma las acciones sensibles. El QR se borra del chat al activarlo, o en 24 h si no lo activa (y deja de servir).</div>`
+      : `<label class="ck"><input type="checkbox" class="cb" name="renew"><span>Renovar su autenticador<span class="dim" style="display:block;font-size:11px;margin-top:2px">El actual deja de servir y le llega un QR nuevo.</span></span></label>`}`,
+    async (f) => {
+      try { const r = await post("/api/people/" + encodeURIComponent(p.name) + "/onboarding", { renew: !!(f.querySelector("[name=renew]") || {}).checked, code: fval(f, "code") }); toast(r.message); return ""; }
+      catch (x) { return errText(x); }
+    }, "Enviar");
 }
 function connForm(c) {
   const edit = !!c;
@@ -1205,29 +1218,28 @@ function connForm(c) {
   const f = $("dlg-form"), sync = () => { const st = fval(f, "type") === "stdio"; f.querySelectorAll("[data-for]").forEach((l) => (l.style.display = (l.dataset.for === "stdio") === st ? "" : "none")); };
   f.querySelector("[name=type]").onchange = sync; sync();
 }
-// savePerson adds or updates a contact; a role needs the code (asked before).
-async function savePerson(name, phone, role, code) {
+// savePerson adds a contact; it tells them nothing.
+async function savePerson(name, phone) {
   try {
-    const p = await post("/api/people", { name, phone, role, code });
-    toast(p.role ? "✅ *" + p.name + "* puede pedirle cosas a Mark con el rol *" + p.role + "*." : "📇 *" + p.name + "* está en la agenda como contacto.");
+    const p = await post("/api/people", { name, phone });
+    toast("📇 *" + p.name + "* está en la agenda: Mark lo conoce y puede escribirle. No le avisé nada.");
     loadTeam(); return true;
   } catch (x) { toast("⚠️ " + errText(x), true); loadTeam(); return false; }
 }
 async function teamAction(d, el) {
-  const name = d.name;
+  const name = d.name, person = () => TEAM.people.find((p) => p.name === name);
   switch (d.team) {
     case "sus-all": if (!arm("sus-all", renderTeam)) return; return runCmd("/suspend todos");
     case "suspend": return runCmd("/suspend " + name);
     case "resume": { const c = await codeFor("Reactivar a " + name); if (c === null) return; return runCmd(("/resume " + name + " " + c).trim()); }
     case "rm": if (!arm("rm-" + name, renderTeam)) return; return runCmd("/agenda rm " + name);
+    case "grants": return grantsForm(person());
+    case "onboard": return onboardForm(person());
     case "cut": { if (!(await ask({ title: "Cortar " + name, text: "Se apaga *" + name + "* para todos, tú incluido, y se detienen las sesiones de quienes la usan.", ok: "Cortar", danger: true }))) return; return runCmd("/cut " + name); }
     case "uncut": { const c = await codeFor("Restaurar " + name); if (c === null) return; return runCmd(("/uncut " + name + " " + c).trim()); }
-    case "new-role": return roleForm();
-    case "edit-role": return roleForm(TEAM.roles.find((r) => r.name === name));
-    case "del-role": { if (!arm("del-role-" + name, renderTeam)) return; const e = await api("/api/roles/" + encodeURIComponent(name), { method: "DELETE" }).then(() => "").catch(errText); toast(e ? "⚠️ " + e : "Quité el rol *" + name + "*.", !!e); return loadTeam(); }
     case "new-conn": return connForm();
     case "edit-conn": return connForm(TEAM.connections.find((c) => c.name === name));
-    case "del-conn": { if (!arm("del-conn-" + name, renderTeam)) return; const e = await api("/api/connections/" + encodeURIComponent(name), { method: "DELETE" }).then(() => "").catch(errText); toast(e ? "⚠️ " + e : "Quité la conexión *" + name + "* y su token.", !!e); return loadTeam(); }
+    case "del-conn": { if (!arm("del-conn-" + name, renderTeam)) return; const e = await api("/api/connections/" + encodeURIComponent(name), { method: "DELETE" }).then(() => "").catch(errText); toast(e ? "⚠️ " + e : "Quité la conexión *" + name + "*, su token y los permisos que la usaban.", !!e); return loadTeam(); }
     case "catalog": {
       el.disabled = true;
       const out = await runCmd("/catalog " + name, true);
@@ -1361,14 +1373,6 @@ document.addEventListener("click", async (e) => {
 });
 // API errors come as {"error": "..."}; show the message, not the JSON.
 function errText(x) { try { return JSON.parse(x.message).error || x.message; } catch (e) { return x.message; } }
-document.addEventListener("change", async (e) => {
-  const who = e.target.dataset && e.target.dataset.roleOf;
-  if (!who) return;
-  const role = e.target.value, sel = e.target;
-  const c = role ? await codeFor("Darle a " + who + " el rol " + role, "Podrá pedirle cosas a Mark con las conexiones de *" + role + "*. Si tenía una sesión, se reinicia.") : "";
-  if (c === null) return (sel.value = TEAM.people.find((p) => p.name === who).role);
-  savePerson(who, sel.dataset.phone, role, c);
-});
 document.addEventListener("submit", async (e) => {
   if (e.target.id === "acc-form") {
     e.preventDefault();
@@ -1381,12 +1385,10 @@ document.addEventListener("submit", async (e) => {
   }
   if (e.target.id === "team-form") {
     e.preventDefault();
-    const name = $("tf-name").value.trim(), phone = $("tf-phone").value.trim(), role = $("tf-role").value;
+    const name = $("tf-name").value.trim(), phone = $("tf-phone").value.trim();
     if (!name) return $("tf-name").focus();
     if (phone.replace(/\D/g, "").length < 8) { toast("Escribe el número de WhatsApp con lada de país.", true); return $("tf-phone").focus(); }
-    const c = role ? await codeFor("Agregar a " + name + " con rol " + role, "Podrá pedirle cosas a Mark y usar solo las conexiones de ese rol.") : "";
-    if (c === null) return;
-    if (await savePerson(name, phone, role, c)) { $("tf-name").value = ""; $("tf-phone").value = ""; $("tf-role").value = ""; }
+    if (await savePerson(name, phone)) { $("tf-name").value = ""; $("tf-phone").value = ""; }
     return;
   }
   if (!e.target.matches("[data-answer]")) return;

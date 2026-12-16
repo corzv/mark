@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"mark/internal/access"
 	"mark/internal/bridge"
 	"mark/internal/config"
 	"mark/internal/connections"
@@ -17,8 +16,8 @@ import (
 	"mark/internal/ui"
 )
 
-// teamHost lets the window make roles and MCP connections (kept in team.yaml).
-// Both give access, so saving them asks for the authenticator code.
+// teamHost lets the window make MCP connections (kept in team.yaml). They give
+// access, so saving one asks for the authenticator code.
 type teamHost struct {
 	cfg       *config.Config
 	br        *bridge.Bridge
@@ -41,39 +40,6 @@ func (t *teamHost) learn(conns ...string) {
 			cancel()
 		}
 	}()
-}
-
-func (t *teamHost) SaveRole(in ui.RoleIn) error {
-	if err := t.br.VerifyCode(in.Code); err != nil {
-		return err
-	}
-	r := access.Role{Description: strings.TrimSpace(in.Description), Connections: in.Connections,
-		Read: access.Level(in.Read), Write: access.Level(in.Write), Critical: access.Level(in.Critical), MaxActionsPerHour: in.PerHour}
-	name := strings.ToLower(strings.TrimSpace(in.Name))
-	if err := t.cfg.SaveRole(name, r); err != nil {
-		return err
-	}
-	n := t.br.RoleChanged(name)
-	t.log.Info("role saved from the window", "role", name, "sessions_ended", n)
-	t.learn(r.Connections...)
-	return nil
-}
-
-func (t *teamHost) DeleteRole(name string) error {
-	people, err := t.st.People()
-	if err != nil {
-		return err
-	}
-	var users []string
-	for _, p := range people {
-		if p.Role == name {
-			users = append(users, p.Name)
-		}
-	}
-	if len(users) > 0 {
-		return fmt.Errorf("lo tienen %s: cámbiales el rol primero", strings.Join(users, ", "))
-	}
-	return t.cfg.DeleteRole(name)
 }
 
 func (t *teamHost) SaveConnection(in ui.ConnIn) error {
@@ -143,7 +109,7 @@ func (t *teamHost) DeleteConnection(name string) error {
 		return err
 	}
 	_ = t.vault.Delete(connSecret(name))
-	t.br.ConnectionChanged(name)
+	t.br.ConnectionRemoved(name)
 	return nil
 }
 

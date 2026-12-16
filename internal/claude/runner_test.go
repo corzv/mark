@@ -138,4 +138,10 @@ func TestBuildArgsIsolated(t *testing.T) {
 	if strings.Contains(strings.Join(buildArgs(Request{}), " "), "--restricted") {
 		t.Fatal("owner sessions are not restricted")
 	}
+	tools := strings.Join(buildArgs(Request{Isolated: true, Tools: []string{"Read", "Bash"}, AppendSystemPrompt: "x"}), "\x00")
+	for _, want := range []string{"--tools\x00Read,Bash", "--system-prompt-snapshot\x00off"} {
+		if !strings.Contains(tools, want) {
+			t.Fatalf("missing %q in %q", want, tools)
+		}
+	}
 }

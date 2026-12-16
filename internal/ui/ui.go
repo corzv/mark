@@ -42,19 +42,9 @@ type Bridge interface {
 	Kill(reason string)
 	Command(text string) []string
 	Team() (bridge.TeamView, error)
-	SavePerson(name, phone, role, code string) (store.Person, error)
-}
-
-// RoleIn is a role made in the window.
-type RoleIn struct {
-	Name        string   `json:"name"`
-	Description string   `json:"description"`
-	Connections []string `json:"connections"`
-	Read        string   `json:"read"`
-	Write       string   `json:"write"`
-	Critical    string   `json:"critical"`
-	PerHour     int      `json:"perHour"`
-	Code        string   `json:"code"`
+	SavePerson(name, phone, code string) (store.Person, error)
+	SetGrants(name string, grants []string, code string) error
+	SendOnboarding(name string, renew bool, code string) (string, error)
 }
 
 // ConnIn is an MCP connection made in the window. The token goes to the
@@ -70,10 +60,8 @@ type ConnIn struct {
 	Code    string `json:"code"`
 }
 
-// TeamAdmin makes roles and connections from the window.
+// TeamAdmin makes MCP connections from the window.
 type TeamAdmin interface {
-	SaveRole(RoleIn) error
-	DeleteRole(name string) error
 	SaveConnection(ConnIn) error
 	DeleteConnection(name string) error
 }
@@ -157,8 +145,8 @@ func (s *Server) Start(ctx context.Context, dataDir string) error {
 	mux.HandleFunc("POST /api/accounts/{name}/login", s.loginAccount)
 	mux.HandleFunc("POST /api/shutdown", s.shutdown)
 	mux.HandleFunc("POST /api/people", s.savePerson)
-	mux.HandleFunc("POST /api/roles", s.saveRole)
-	mux.HandleFunc("DELETE /api/roles/{name}", s.deleteRole)
+	mux.HandleFunc("POST /api/people/{name}/grants", s.setGrants)
+	mux.HandleFunc("POST /api/people/{name}/onboarding", s.onboarding)
 	mux.HandleFunc("POST /api/connections", s.saveConn)
 	mux.HandleFunc("DELETE /api/connections/{name}", s.deleteConn)
 	mux.HandleFunc("GET /fonts/{file}", s.font)
@@ -467,19 +455,6 @@ func (s *Server) shutdown(w http.ResponseWriter, _ *http.Request) {
 	go s.Shutdown()
 }
 
-func (s *Server) saveRole(w http.ResponseWriter, r *http.Request) {
-	var in RoleIn
-	if err := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 16<<10)).Decode(&in); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	s.teamDo(w, func() error { return s.Team.SaveRole(in) })
-}
-
-func (s *Server) deleteRole(w http.ResponseWriter, r *http.Request) {
-	s.teamDo(w, func() error { return s.Team.DeleteRole(r.PathValue("name")) })
-}
-
 func (s *Server) saveConn(w http.ResponseWriter, r *http.Request) {
 	var in ConnIn
 	if err := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 16<<10)).Decode(&in); err != nil {
@@ -505,17 +480,53 @@ func (s *Server) teamDo(w http.ResponseWriter, f func() error) {
 	writeJSON(w, map[string]bool{"ok": true}, nil)
 }
 
-// savePerson adds or updates someone in the agenda (a role needs the code).
+// savePerson adds or updates someone in the agenda; it tells them nothing.
 func (s *Server) savePerson(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Name, Phone, Role, Code string }
+	var in struct{ Name, Phone, Code string }
 	if err := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 4<<10)).Decode(&in); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	p, err := s.Bridge.SavePerson(in.Name, in.Phone, in.Role, in.Code)
+	p, err := s.Bridge.SavePerson(in.Name, in.Phone, in.Code)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	writeJSON(w, map[string]string{"name": p.Name, "role": p.Role}, nil)
+	writeJSON(w, map[string]string{"name": p.Name}, nil)
+}
+
+// setGrants replaces someone's permissions.
+func (s *Server) setGrants(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Grants []string `json:"grants"`
+		Code   string   `json:"code"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 16<<10)).Decode(&in); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if err := s.Bridge.SetGrants(r.PathValue("name"), in.Grants, in.Code); err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true}, nil)
+}
+
+// onboarding sends someone Mark's introduction, their permissions and (new or
+// renewed) authenticator.
+func (s *Server) onboarding(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Renew bool   `json:"renew"`
+		Code  string `json:"code"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 4<<10)).Decode(&in); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	msg, err := s.Bridge.SendOnboarding(r.PathValue("name"), in.Renew, in.Code)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, map[string]string{"message": msg}, nil)
 }

@@ -31,9 +31,13 @@ func (f *fakeBridge) Command(t string) []string {
 	f.sent = append(f.sent, t)
 	return []string{"ok " + t}
 }
-func (f *fakeBridge) Team() (bridge.TeamView, error) { return bridge.TeamView{}, nil }
-func (f *fakeBridge) SavePerson(name, phone, role, code string) (store.Person, error) {
-	return store.Person{Name: name, Phone: phone, Role: role}, nil
+func (f *fakeBridge) Team() (bridge.TeamView, error)           { return bridge.TeamView{}, nil }
+func (f *fakeBridge) SetGrants(string, []string, string) error { return nil }
+func (f *fakeBridge) SendOnboarding(name string, _ bool, _ string) (string, error) {
+	return "sent to " + name, nil
+}
+func (f *fakeBridge) SavePerson(name, phone, code string) (store.Person, error) {
+	return store.Person{Name: name, Phone: phone}, nil
 }
 func (f *fakeBridge) AddNote(raw string) (store.Note, error) {
 	return store.Note{Text: raw}, nil
