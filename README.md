@@ -83,7 +83,9 @@ To answer an approval, reply *si* or *no*, or send the 6-digit code for critical
 Your team can message Mark's number and get things done without going through you. Each person gets a few permissions, ticked in the window's Agenda:
 
 - **A folder**: read and edit inside it and its subfolders only. You choose which folders can be shared with `team_folders:` in the config (an org, a group of projects, Downloads…).
-- **A CLI**: GitHub (`gh`), Vercel, Railway or Supabase, one plain command at a time (no chaining, pipes, redirections or `$(...)`), run with your logins. Your personal repositories and your personal Vercel account stay out of reach.
+- **A folder**: also brings `git`, read-only in your folders (they are your working copies). To change code, Mark clones the repo into the person's own working folder, commits there as them (with their GitHub user, if you set it) and opens a PR; pushing to main, staging or production, or forcing, is refused.
+- **GitHub organizations and Vercel teams**, one checkbox each (or all of them), through `gh` and `vercel`: one plain command at a time (no chaining, pipes, redirections or `$(...)`), run with your logins. Your personal GitHub and Vercel accounts are separate checkboxes, off unless you tick them.
+- **Another CLI**: Railway or Supabase.
 - **An MCP connection** you added.
 
 How their requests are handled:

@@ -60,7 +60,7 @@ func TestDelegateEndpointOnlyApproves(t *testing.T) {
 	entry, remove, err := srv.Delegate(func(_ context.Context, tool string, in map[string]any) (bool, map[string]any, string) {
 		asked = append(asked, tool)
 		return false, nil, "not for you"
-	})
+	}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,6 +74,25 @@ func TestDelegateEndpointOnlyApproves(t *testing.T) {
 	}
 	if names := toolNames(t, cs); len(names) != 1 || names[0] != "approve" {
 		t.Fatalf("delegate sees %v", names)
+	}
+	// With a finder, find_project is there too, answered with the person's view.
+	entry2, remove2, err := srv.Delegate(func(context.Context, string, map[string]any) (bool, map[string]any, string) {
+		return false, nil, ""
+	}, func(q string) string { return "found " + q })
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer remove2()
+	cs2, err := connect(t, srv.URL(), strings.TrimPrefix(entry2["headers"].(map[string]string)["Authorization"], "Bearer "))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if names := toolNames(t, cs2); len(names) != 2 {
+		t.Fatalf("delegate with finder sees %v", names)
+	}
+	fr, err := cs2.CallTool(context.Background(), &mcp.CallToolParams{Name: "find_project", Arguments: map[string]any{"query": "acme"}})
+	if err != nil || fr.Content[0].(*mcp.TextContent).Text != "found acme" {
+		t.Fatalf("find_project: %v %v", fr, err)
 	}
 	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "approve",
 		Arguments: map[string]any{"tool_name": "mcp__admin__delete_user", "input": map[string]any{}}})
@@ -129,7 +148,7 @@ func TestSmokeIsolatedDelegate(t *testing.T) {
 			return false, nil, "Not allowed for Sam's role. Tell them it needs the owner."
 		}
 		return true, in, ""
-	})
+	}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

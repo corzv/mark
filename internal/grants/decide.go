@@ -46,9 +46,9 @@ type Env struct {
 	Owner Owner
 	// RepoOf returns "owner/repo" of the git repository at dir ("" if none).
 	RepoOf func(dir string) string
-	// VercelTeamOf reads .vercel/project.json at dir: whether the project belongs to
-	// a team, and whether that is known at all.
-	VercelTeamOf func(dir string) (team, known bool)
+	// VercelTeamOf reads .vercel/project.json at dir (or above): the id of the
+	// team the linked project belongs to ("" when unknown).
+	VercelTeamOf func(dir string) string
 }
 
 // DefaultEnv reads repositories and Vercel projects from disk.
@@ -96,9 +96,11 @@ func (s Set) DecideCommand(cmd, cwd string, env Env) Decision {
 	case "cd":
 		return free("cambiar de carpeta")
 	case "gh":
-		return decideGH(args, cwd, env)
+		return decideGH(args, cwd, env, s.GitHub)
 	case "vercel":
-		return decideVercel(args, cwd, env)
+		return decideVercel(args, cwd, env, s.Vercel)
+	case "git":
+		return s.decideGit(args, cwd)
 	case "railway":
 		return decideRailway(args)
 	}
@@ -152,7 +154,7 @@ var ghActions = map[string]map[string]Level{
 
 var ghReasons = map[Level]string{Free: "uso normal de GitHub", PersonCode: "merge, revisión, release o workflow", OwnerOnly: ""}
 
-func decideGH(args []string, cwd string, env Env) Decision {
+func decideGH(args []string, cwd string, env Env, acc Accounts) Decision {
 	if len(args) == 0 || args[0] == "help" || args[0] == "--version" || args[0] == "--help" {
 		return free("ayuda")
 	}
@@ -160,23 +162,35 @@ func decideGH(args []string, cwd string, env Env) Decision {
 		return owner("no sé cuál es la cuenta personal de GitHub del dueño (gh no tiene sesión)")
 	}
 	me := strings.ToLower(env.Owner.GitHub)
+	// allowed is "" when the organization (or the owner's personal account) is open.
+	allowed := func(org string) string {
+		org = strings.ToLower(org)
+		personal := org == me
+		if acc.Allows(org, personal) {
+			return ""
+		}
+		if personal {
+			return "los repos personales de " + env.Owner.GitHub + " no están entre sus permisos"
+		}
+		return "la organización " + org + " no está entre sus permisos (tiene: " + acc.Describe("todas las organizaciones", "la cuenta personal") + ")"
+	}
 	group := args[0]
 	switch group {
 	case "api":
-		return decideGHAPI(args[1:], me)
+		return decideGHAPI(args[1:], allowed)
 	case "org":
 		if len(args) > 1 && args[1] == "list" {
 			return free("ver las organizaciones")
 		}
 		return owner("gh org solo para listar: gh org list")
 	case "search":
-		// Searching everything would show the owner's personal private repos.
+		// Searching everything would show repositories they don't have.
 		o, ok := flagValue(args, "--owner", "")
-		switch {
-		case !ok:
-			return owner("busca dentro de una organización: gh search " + strings.Join(args[1:min(len(args), 2)], "") + " … --owner ORG (gh org list muestra cuáles hay)")
-		case strings.ToLower(o) == me:
-			return owner("los repos personales de " + env.Owner.GitHub + " son solo suyos")
+		if !ok {
+			return owner("busca dentro de una organización: gh search " + strings.Join(args[1:min(len(args), 2)], "") + " … --owner ORG")
+		}
+		if r := allowed(o); r != "" {
+			return owner(r)
 		}
 		return free("buscar en una organización")
 	}
@@ -202,10 +216,10 @@ func decideGH(args []string, cwd string, env Env) Decision {
 		switch action {
 		case "list":
 			if pos == "" {
-				return owner("di de qué organización: gh repo list ORG (gh org list muestra cuáles hay)")
+				return owner("di de qué organización: gh repo list ORG")
 			}
-			if strings.ToLower(pos) == me {
-				return owner("los repos personales de " + env.Owner.GitHub + " son solo suyos")
+			if r := allowed(pos); r != "" {
+				return owner(r)
 			}
 			return free("listar repos de una organización")
 		case "create":
@@ -223,10 +237,10 @@ func decideGH(args []string, cwd string, env Env) Decision {
 		repo = env.RepoOf(cwd)
 	}
 	if repo == "" {
-		return owner("indica el repositorio con -R DUEÑO/REPO")
+		return owner("indica el repositorio con -R ORG/REPO")
 	}
-	if ownerOf(repo) == me {
-		return owner("los repos personales de " + env.Owner.GitHub + " son solo suyos")
+	if r := allowed(ownerOf(repo)); r != "" {
+		return owner(r)
 	}
 	return Decision{lv, ghReasons[lv]}
 }
@@ -238,7 +252,7 @@ var (
 	apiFreeWrite = regexp.MustCompile(`/(issues|comments|labels|pulls)(/\d+)?(/comments|/labels)?$`)
 )
 
-func decideGHAPI(args []string, me string) Decision {
+func decideGHAPI(args []string, allowed func(org string) string) Decision {
 	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
 		return owner("gh api necesita una ruta")
 	}
@@ -250,8 +264,8 @@ func decideGHAPI(args []string, me string) Decision {
 	if m == nil {
 		return owner("gh api solo para rutas repos/… u orgs/…")
 	}
-	if m[1] == "repos" && strings.ToLower(m[2]) == me {
-		return owner("los repos personales del dueño son solo suyos")
+	if r := allowed(m[2]); r != "" {
+		return owner(r)
 	}
 	method, ok := flagValue(args, "--method", "-X")
 	if !ok {
@@ -276,7 +290,7 @@ func decideGHAPI(args []string, me string) Decision {
 
 var vercelFree = map[string]bool{"ls": true, "list": true, "inspect": true, "logs": true, "whoami": true, "help": true}
 
-func decideVercel(args []string, cwd string, env Env) Decision {
+func decideVercel(args []string, cwd string, env Env, acc Accounts) Decision {
 	var pos []string
 	for i := 0; i < len(args); i++ {
 		a := args[i]
@@ -312,27 +326,36 @@ func decideVercel(args []string, cwd string, env Env) Decision {
 	default:
 		return owner("vercel " + sub + " solo lo hace el dueño")
 	}
-	// Only teams: the owner's personal account is theirs.
-	scope, ok := flagValue(args, "--scope", "-S")
-	if !ok {
-		scope, ok = flagValue(args, "--team", "-T")
-	}
-	switch {
-	case ok && env.Owner.Vercel == "":
-		return owner("no sé cuál es la cuenta personal de Vercel del dueño")
-	case ok && strings.EqualFold(scope, env.Owner.Vercel):
-		return owner("la cuenta personal de Vercel del dueño es solo suya")
-	case !ok:
-		team, known := false, false
+	// Which team? --scope, or the project linked in the folder.
+	slug := ""
+	if scope, ok := flagValue(args, "--scope", "-S"); ok {
+		slug = scope
+	} else if team, ok := flagValue(args, "--team", "-T"); ok {
+		slug = team
+	} else {
+		id := ""
 		if env.VercelTeamOf != nil {
-			team, known = env.VercelTeamOf(cwd)
+			id = env.VercelTeamOf(cwd)
 		}
-		if !known {
+		if id == "" {
 			return owner("indica el equipo con --scope EQUIPO (vercel teams ls muestra cuáles hay), o entra con cd a la carpeta de un proyecto ya vinculado")
 		}
-		if !team {
-			return owner("este proyecto es de la cuenta personal del dueño")
+		if slug = env.Owner.TeamSlug(id); slug == "" {
+			return owner("no reconozco el equipo de este proyecto; indícalo con --scope EQUIPO")
 		}
+	}
+	if s := env.Owner.TeamSlug(slug); s != "" {
+		slug = s
+	}
+	if env.Owner.Vercel == "" {
+		return owner("no sé cuál es la cuenta personal de Vercel del dueño")
+	}
+	personal := env.Owner.PersonalTeam(slug)
+	if !acc.Allows(slug, personal) {
+		if personal {
+			return owner("la cuenta personal de Vercel del dueño no está entre sus permisos")
+		}
+		return owner("el equipo " + slug + " de Vercel no está entre sus permisos (tiene: " + acc.Describe("todos los equipos", "la cuenta personal") + ")")
 	}
 	if lv == PersonCode {
 		return code("deploy")
@@ -451,7 +474,7 @@ func RepoFromURL(u string) string {
 }
 
 // vercelTeam reads the project link Vercel leaves in .vercel/project.json, up the tree.
-func vercelTeam(dir string) (bool, bool) {
+func vercelTeam(dir string) string {
 	for d := dir; d != "" && d != filepath.Dir(d); d = filepath.Dir(d) {
 		raw, err := os.ReadFile(filepath.Join(d, ".vercel", "project.json"))
 		if err != nil {
@@ -460,10 +483,10 @@ func vercelTeam(dir string) (bool, bool) {
 		var p struct {
 			OrgID string `json:"orgId"`
 		}
-		if json.Unmarshal(raw, &p) != nil || p.OrgID == "" {
-			return false, false
+		if json.Unmarshal(raw, &p) != nil {
+			return ""
 		}
-		return strings.HasPrefix(p.OrgID, "team_"), true
+		return p.OrgID
 	}
-	return false, false
+	return ""
 }

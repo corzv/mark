@@ -83,7 +83,9 @@ Para responder una aprobación, contesta *si* o *no*, o manda el código de 6 d�
 Tu equipo puede escribirle al número de Mark y resolver cosas sin pasar por ti. Cada persona tiene unos cuantos permisos, que marcas en la Agenda de la ventana:
 
 - **Una carpeta**: leer y editar dentro de ella y sus subcarpetas, nada más. Tú eliges qué carpetas se pueden compartir con `team_folders:` en la config (una org, un grupo de proyectos, Descargas…).
-- **Un CLI**: GitHub (`gh`), Vercel, Railway o Supabase, un comando suelto a la vez (sin encadenar, tuberías, redirecciones ni `$(...)`), con tus sesiones. Tus repos personales y tu cuenta personal de Vercel quedan fuera de su alcance.
+- **Una carpeta** también trae `git`, solo de lectura en tus carpetas (son tus copias de trabajo). Para cambiar código, Mark clona el repo en la carpeta de trabajo de la persona, hace commits a su nombre (con su usuario de GitHub, si lo pones) y abre una PR; subir directo a main, staging o producción, o forzar, se niega.
+- **Organizaciones de GitHub y equipos de Vercel**, una casilla cada uno (o todos), con `gh` y `vercel`: un comando suelto a la vez (sin encadenar, tuberías, redirecciones ni `$(...)`), con tus sesiones. Tus cuentas personales de GitHub y Vercel son casillas aparte, apagadas salvo que las marques.
+- **Otro CLI**: Railway o Supabase.
 - **Una conexión MCP** que hayas agregado.
 
 Cómo se atiende lo que piden:

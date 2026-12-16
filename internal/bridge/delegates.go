@@ -40,7 +40,7 @@ type Catalog interface {
 type Delegates interface {
 	// Open starts a person's MCP endpoint (only Mark's approve tool, answered by
 	// approve) and writes their --mcp-config with conns. close undoes both.
-	Open(personID int64, conns []string, approve mcpserver.ApproveFunc) (mcpConfig string, warnings []string, close func(), err error)
+	Open(personID int64, conns []string, approve mcpserver.ApproveFunc, find mcpserver.FindFunc) (mcpConfig string, warnings []string, close func(), err error)
 	// RefreshCatalog asks a connection's server for its tools and annotations.
 	RefreshCatalog(ctx context.Context, conn string) error
 }
@@ -245,7 +245,7 @@ func (b *Bridge) startDelegateLocked(p store.Person) (*dsession, []string, error
 	id := p.ID
 	mcpConfig, warnings, closeFn, err := b.Delegates.Open(id, conns, func(ctx context.Context, tool string, input map[string]any) (bool, map[string]any, string) {
 		return b.approveDelegate(ctx, id, tool, input)
-	})
+	}, b.personFinder(id))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -264,7 +264,7 @@ func (b *Bridge) startDelegateLocked(p store.Person) (*dsession, []string, error
 		SessionID:            sid,
 		ConfigDir:            b.defaultAccountDir(),
 		WorkDir:              workDir,
-		SystemPrompt:         prompts.Delegate(b.cfg.OwnerName, p.Name, describeAccess(set, conns), b.cfg.TeamNotes),
+		SystemPrompt:         prompts.Delegate(b.cfg.OwnerName, p.Name, describeAccess(set, conns, b.grantsEnv().Owner), b.cfg.TeamNotes) + githubLine(p),
 		Model:                b.cfg.Claude.Model,
 		MCPConfig:            mcpConfig,
 		PermissionPromptTool: mcpserver.ApproveTool,
@@ -272,7 +272,7 @@ func (b *Bridge) startDelegateLocked(p store.Person) (*dsession, []string, error
 		Tools:                set.Tools(),
 		AddDirs:              set.Dirs(),
 		Settings:             settings,
-		ExtraEnv:             b.ExtraEnv,
+		ExtraEnv:             append(slices.Clone(b.ExtraEnv), b.gitAuthor(p.Name, p.GitHub)...),
 	}
 	b.dgen++
 	gen := b.dgen
@@ -290,7 +290,7 @@ func (b *Bridge) startDelegateLocked(p store.Person) (*dsession, []string, error
 }
 
 // describeAccess tells Claude, in the person's session, what it can use.
-func describeAccess(set grants.Set, conns []string) []string {
+func describeAccess(set grants.Set, conns []string, o grants.Owner) []string {
 	var out []string
 	names := make([]string, 0, len(set.Folders))
 	for n := range set.Folders {
@@ -300,9 +300,21 @@ func describeAccess(set grants.Set, conns []string) []string {
 	for _, n := range names {
 		out = append(out, fmt.Sprintf("the files in %s and its subfolders (read and edit; nothing outside it)", filepath.ToSlash(set.Folders[n])))
 	}
+	if len(set.Folders) > 0 {
+		out = append(out, "git, "+commandRule("git")+": read-only in the folders above (they are the owner's working copies). "+
+			"To change code, clone the repo into your workspace "+filepath.ToSlash(set.Home)+" (cd there; gh repo clone ORG/REPO), "+
+			"work on a new branch, commit, git push origin BRANCH and open the PR with gh pr create")
+	}
+	if set.GitHub.Any() {
+		out = append(out, "GitHub (gh), "+commandRule("gh")+": "+accountsEN(set.GitHub, false, o))
+	}
+	if set.Vercel.Any() {
+		out = append(out, "Vercel (vercel), "+commandRule("vercel")+": "+accountsEN(set.Vercel, true, o))
+	}
 	for _, c := range set.CLIs {
-		info := grants.CLIByKey(c)
-		out = append(out, fmt.Sprintf("the %s (%s), through the Bash tool: one plain %s command per call, no chaining, pipes, redirections or $(...)", info.Name, c, c))
+		if info := grants.CLIByKey(c); info != nil {
+			out = append(out, fmt.Sprintf("the %s (%s), %s", info.Name, c, commandRule(c)))
+		}
 	}
 	for _, c := range conns {
 		out = append(out, "the MCP connection "+c)
@@ -557,6 +569,9 @@ func (b *Bridge) approveDelegate(ctx context.Context, id int64, tool string, inp
 		return false, nil, fmt.Sprintf("%s no longer has any permission. Tell them briefly that they need to ask %s, and stop.", p.Name, b.ownerLabel())
 	}
 	conn := access.Connection(tool)
+	if tool == mcpserver.FindProjectTool {
+		return true, input, "" // it only reads, and answers with what they may see
+	}
 	if conn == "mark" {
 		return false, nil, "Not available in this session."
 	}
@@ -591,7 +606,7 @@ func (b *Bridge) approveDelegate(ctx context.Context, id int64, tool string, inp
 		return false, nil, fmt.Sprintf("Not allowed for %s: %s. Only %s can do this. Don't try another way; tell them in one line.", p.Name, d.Reason, b.ownerLabel())
 	case d.Level == grants.PersonCode:
 		return b.askPersonCode(ctx, p, input, detail, d.Reason)
-	case own.Level == policy.Ask || own.Level == policy.TOTP:
+	case (own.Level == policy.Ask || own.Level == policy.TOTP) && !ownedByGrants(tool, input):
 		// What the owner's rules make the owner confirm, the person confirms with
 		// their own code: they act on the owner's behalf, but without asking the owner.
 		return b.askPersonCode(ctx, p, input, detail, orText(own.Reason, d.Reason))
@@ -697,4 +712,29 @@ func (b *Bridge) delegateSessions() []string {
 func (b *Bridge) defaultAccountDir() string {
 	acc, _ := b.cfg.Account(b.cfg.Claude.DefaultAccount)
 	return acc.ConfigDir
+}
+
+// ownedByGrants reports whether a call's level is fully set by the person's
+// permissions, so the owner's own "ask first" rules (meant for the owner's
+// sessions: personal folders, git in general) don't add a code on top: editing
+// files in a folder they were given, and git, which only writes in their clone.
+func ownedByGrants(tool string, input map[string]any) bool {
+	if slices.Contains(grants.FileTools, tool) {
+		return true
+	}
+	if tool == "Bash" {
+		cmd, _ := input["command"].(string)
+		if w, err := grants.Split(cmd); err == nil && len(w) > 0 && strings.EqualFold(strings.TrimSuffix(filepath.Base(w[0]), ".exe"), "git") {
+			return true
+		}
+	}
+	return false
+}
+
+// githubLine tells the person's session who they are on GitHub.
+func githubLine(p store.Person) string {
+	if p.GitHub == "" {
+		return ""
+	}
+	return fmt.Sprintf("\n%s's GitHub login is %s: their PRs and commits are authored by %s.\n", p.Name, p.GitHub, p.GitHub)
 }

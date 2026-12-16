@@ -117,6 +117,8 @@ type Deps struct {
 	// GrantsEnv says who the owner is on GitHub and Vercel, to keep their personal
 	// repos and projects theirs (nil: unknown, so those CLIs refuse everything).
 	GrantsEnv func() grants.Env
+	// Projects is the map of projects behind find_project (nil: no index).
+	Projects ProjectIndex
 }
 
 const (
@@ -205,6 +207,9 @@ func New(ctx context.Context, d Deps) *Bridge {
 	b.fixPhones()
 	if d.Delegates != nil {
 		go b.sweepLoop()
+	}
+	if _, ok := d.Messenger.(PictureSource); ok {
+		go b.avatarLoop()
 	}
 	go b.typingLoop()
 	b.totpActive = d.TOTP
@@ -297,7 +302,7 @@ func (b *Bridge) startProcLocked() ([]string, error) {
 		SessionID:          sessionID,
 		ConfigDir:          acc.ConfigDir,
 		WorkDir:            b.cfg.Projects[b.project],
-		AppendSystemPrompt: b.Style + prompts.Context(b.cfg.OwnerName, b.knownContacts()),
+		AppendSystemPrompt: b.Style + prompts.Context(b.cfg.OwnerName, b.knownContacts()) + b.githubLogins() + prompts.Shipping(b.cfg.OwnerName, "") + prompts.TeamNotes(b.cfg.OwnerName, b.cfg.TeamNotes),
 		AllowedTools:       b.cfg.Claude.AllowedTools,
 		DisallowedTools:    []string{"AskUserQuestion"}, // replaced by mcp__mark__ask_user
 		Model:              b.cfg.Claude.Model,

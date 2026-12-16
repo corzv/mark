@@ -21,6 +21,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -42,6 +43,7 @@ import (
 	"mark/internal/mcpserver"
 	"mark/internal/media"
 	"mark/internal/policy"
+	"mark/internal/projects"
 	"mark/internal/qrpage"
 	"mark/internal/secret"
 	"mark/internal/store"
@@ -243,6 +245,17 @@ func run(configPath string, log *slog.Logger) error {
 		},
 		GrantsEnv: func() grants.Env { return grants.DefaultEnv(owners.get()) },
 	}
+	projectIndex := projects.NewCache(filepath.Join(cfg.DataDir, "projects.json"), func() []string {
+		folders := cfg.FolderOptions()
+		for _, d := range cfg.Projects {
+			if d = filepath.Clean(d); !slices.Contains(folders, d) {
+				folders = append(folders, d)
+			}
+		}
+		return folders
+	}, projects.Exec, log)
+	projectIndex.Start(ctx)
+	deps.Projects = projectIndex
 	v := cfg.Voice
 	tr, err := voice.NewTranscriber(v.WhisperCLI, v.WhisperModel, v.Language, v.FFmpeg)
 	if err != nil {
@@ -278,6 +291,7 @@ func run(configPath string, log *slog.Logger) error {
 		}
 	}
 	br := bridge.New(ctx, deps)
+	client.OnPicture = br.PictureChanged
 	if desk != nil {
 		desk.SetHandlers(desktop.Handlers{
 			Speech: br.HandleDesktop,

@@ -18,21 +18,32 @@
 package grants
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 )
 
 // Kind is what a permission opens.
 type Kind string
 
 const (
-	Files Kind = "files" // read and write a folder and everything in it (Target: its path)
-	CLI   Kind = "cli"   // run one CLI (Target: gh, vercel, railway, supabase)
-	MCP   Kind = "mcp"   // use an MCP connection (Target: connection name)
+	Files  Kind = "files"  // read and write a folder and everything in it (Target: its path)
+	CLI    Kind = "cli"    // run one CLI (Target: railway, supabase)
+	MCP    Kind = "mcp"    // use an MCP connection (Target: connection name)
+	GitHub Kind = "github" // GitHub through gh (Target: an organization, AllAccounts or Personal)
+	Vercel Kind = "vercel" // Vercel (Target: a team slug, AllAccounts or Personal)
+)
+
+// Targets of GitHub and Vercel permissions besides a name.
+const (
+	AllAccounts = "*"   // every organization or team, not the owner's personal account
+	Personal    = "@me" // the owner's personal account
 )
 
 // Grant is one permission.
@@ -52,8 +63,12 @@ func Parse(s string) (Grant, error) {
 	}
 	switch g.Kind {
 	case Files, MCP:
+	case GitHub, Vercel:
+		if t != AllAccounts && t != Personal && !accountName.MatchString(t) {
+			return g, fmt.Errorf("cuenta inválida %q", t)
+		}
 	case CLI:
-		if CLIByKey(t) == nil {
+		if CLIByKey(t) == nil && legacyCLI(t) == nil {
 			return g, fmt.Errorf("no conozco el CLI %q", t)
 		}
 	default:
@@ -62,16 +77,46 @@ func Parse(s string) (Grant, error) {
 	return g, nil
 }
 
+var accountName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
+
+// legacyCLI turns the permissions from before organizations and teams
+// (cli:gh, cli:vercel, cli:vercel-personal) into the new ones.
+func legacyCLI(target string) *Grant {
+	switch target {
+	case "gh":
+		return &Grant{GitHub, AllAccounts}
+	case "vercel":
+		return &Grant{Vercel, AllAccounts}
+	case "vercel-personal":
+		return &Grant{Vercel, Personal}
+	}
+	return nil
+}
+
+// Upgrade rewrites legacy permissions; ok reports whether anything changed.
+func Upgrade(gs []Grant) (out []Grant, changed bool) {
+	for _, g := range gs {
+		if g.Kind == CLI {
+			if n := legacyCLI(g.Target); n != nil {
+				g, changed = *n, true
+			}
+		}
+		if !slices.Contains(out, g) {
+			out = append(out, g)
+		}
+	}
+	return out, changed
+}
+
 // CLIInfo describes a CLI that can be granted.
 type CLIInfo struct {
 	Key  string `json:"key"`
 	Name string `json:"name"`
 }
 
-// CLIs are the CLIs Mark knows how to judge.
+// CLIs are the other CLIs Mark knows how to judge (GitHub and Vercel go by
+// organization and team).
 var CLIs = []CLIInfo{
-	{"gh", "GitHub CLI"},
-	{"vercel", "Vercel CLI"},
 	{"railway", "Railway CLI"},
 	{"supabase", "Supabase CLI"},
 }
@@ -91,12 +136,60 @@ var FileTools = []string{"Read", "Glob", "Grep", "Write", "Edit", "MultiEdit", "
 
 var readTools = []string{"Read", "Glob", "Grep"}
 
+// Accounts are the GitHub organizations or Vercel teams someone may use.
+type Accounts struct {
+	All      bool     // every one but the owner's personal account
+	Personal bool     // the owner's personal account
+	Names    []string // these ones
+}
+
+// Any reports whether it opens something.
+func (a Accounts) Any() bool { return a.All || a.Personal || len(a.Names) > 0 }
+
+func (a *Accounts) add(target string) {
+	switch target {
+	case AllAccounts:
+		a.All = true
+	case Personal:
+		a.Personal = true
+	default:
+		if !slices.ContainsFunc(a.Names, func(n string) bool { return strings.EqualFold(n, target) }) {
+			a.Names = append(a.Names, target)
+		}
+	}
+}
+
+// Allows reports whether the account name is open; personal says whether it is
+// the owner's own.
+func (a Accounts) Allows(name string, personal bool) bool {
+	if personal {
+		return a.Personal
+	}
+	return a.All || slices.ContainsFunc(a.Names, func(n string) bool { return strings.EqualFold(n, name) })
+}
+
+// Describe lists them for people ("todas las organizaciones", "acme, la cuenta personal").
+func (a Accounts) Describe(all, personal string) string {
+	var parts []string
+	if a.All {
+		parts = append(parts, all)
+	} else {
+		parts = append(parts, a.Names...)
+	}
+	if a.Personal {
+		parts = append(parts, personal)
+	}
+	return strings.Join(parts, ", ")
+}
+
 // Set is one person's permissions, resolved.
 type Set struct {
 	Home    string            // the person's own working folder (always allowed)
 	Folders map[string]string // label (dev/corz) → folder
-	CLIs    []string
+	CLIs    []string          // commands they may run: gh and vercel when they have accounts there
 	Conns   []string
+	GitHub  Accounts
+	Vercel  Accounts
 }
 
 // SameDir reports whether two paths name the same folder.
@@ -116,6 +209,7 @@ func Label(dir string) string {
 // grants for any other folder are dropped.
 func Resolve(gs []Grant, folders []string, home string) Set {
 	s := Set{Home: home, Folders: map[string]string{}}
+	gs, _ = Upgrade(gs)
 	for _, g := range gs {
 		switch g.Kind {
 		case Files:
@@ -130,15 +224,36 @@ func Resolve(gs []Grant, folders []string, home string) Set {
 			if !slices.Contains(s.Conns, g.Target) {
 				s.Conns = append(s.Conns, g.Target)
 			}
+		case GitHub:
+			s.GitHub.add(g.Target)
+		case Vercel:
+			s.Vercel.add(g.Target)
 		}
+	}
+	if s.GitHub.Any() {
+		s.CLIs = append(s.CLIs, "gh")
+	}
+	if s.Vercel.Any() {
+		s.CLIs = append(s.CLIs, "vercel")
 	}
 	slices.Sort(s.CLIs)
 	slices.Sort(s.Conns)
+	slices.Sort(s.GitHub.Names)
+	slices.Sort(s.Vercel.Names)
 	return s
 }
 
 // Empty reports whether the set opens nothing.
 func (s Set) Empty() bool { return len(s.Folders) == 0 && len(s.CLIs) == 0 && len(s.Conns) == 0 }
+
+// Commands are what Bash may run: their CLIs, and git when they have folders.
+func (s Set) Commands() []string {
+	c := slices.Clone(s.CLIs)
+	if len(s.Folders) > 0 {
+		c = append(c, "git")
+	}
+	return c
+}
 
 // Tools are the built-in tools the session gets.
 func (s Set) Tools() []string {
@@ -146,7 +261,7 @@ func (s Set) Tools() []string {
 	if len(s.Folders) > 0 {
 		t = append(t, FileTools...)
 	}
-	if len(s.CLIs) > 0 {
+	if len(s.Commands()) > 0 {
 		t = append(t, "Bash")
 	}
 	return t
@@ -222,6 +337,9 @@ func (s Set) Scope(tool string, input map[string]any, cwd string) (Verdict, stri
 	switch {
 	case strings.HasPrefix(tool, "mcp__"):
 		conn, _, _ := strings.Cut(strings.TrimPrefix(tool, "mcp__"), "__")
+		if tool == "mcp__mark__find_project" {
+			return Pass, "" // Mark's project index, filtered for the person
+		}
 		if conn == "mark" || slices.Contains(s.Conns, conn) {
 			return Ask, ""
 		}
@@ -245,6 +363,9 @@ func (s Set) Scope(tool string, input map[string]any, cwd string) (Verdict, stri
 				return Deny, "el patrón sale de sus carpetas"
 			}
 		}
+		if slices.Contains(readTools, tool) && s.sessionOutput(path) {
+			return Pass, "" // a long result Claude Code saved for this session
+		}
 		if !s.Inside(path, cwd) {
 			return Deny, "fuera de sus carpetas: " + path
 		}
@@ -253,7 +374,7 @@ func (s Set) Scope(tool string, input map[string]any, cwd string) (Verdict, stri
 		}
 		return Ask, ""
 	case tool == "Bash":
-		if len(s.CLIs) == 0 {
+		if len(s.Commands()) == 0 {
 			return Deny, "no tiene permiso de terminal"
 		}
 		if _, reason := s.Command(str("command"), cwd); reason != "" {
@@ -284,8 +405,8 @@ func (s Set) Command(cmd, cwd string) ([]string, string) {
 		return nil, "solo puede entrar a sus carpetas"
 	}
 	name := strings.TrimSuffix(strings.ToLower(filepath.Base(words[0])), ".exe")
-	if !slices.Contains(s.CLIs, name) || strings.ContainsAny(words[0], `/\`) {
-		return nil, words[0] + " no está entre sus permisos (" + strings.Join(s.CLIs, ", ") + ")"
+	if cmds := s.Commands(); !slices.Contains(cmds, name) || strings.ContainsAny(words[0], `/\`) {
+		return nil, words[0] + " no está entre sus permisos (" + strings.Join(cmds, ", ") + ")"
 	}
 	words[0] = name
 	// Paths in the arguments (files to upload, bodies from a file) must be theirs.
@@ -304,6 +425,23 @@ func (s Set) Command(cmd, cwd string) ([]string, string) {
 		}
 	}
 	return words, ""
+}
+
+// sessionOutput reports whether path is a long tool result Claude Code saved for
+// a session of this person: <config>/projects/<their folder, encoded>/<session>/tool-results/…
+func (s Set) sessionOutput(path string) bool {
+	if s.Home == "" || !filepath.IsAbs(path) || strings.Contains(path, "..") {
+		return false
+	}
+	enc := strings.Map(func(r rune) rune {
+		if r < 128 && (unicode.IsLetter(r) || unicode.IsDigit(r)) {
+			return r
+		}
+		return '-'
+	}, filepath.Clean(s.Home))
+	p := strings.ToLower(filepath.ToSlash(filepath.Clean(path)))
+	i := strings.Index(p, "/projects/"+strings.ToLower(enc)+"/")
+	return i >= 0 && strings.Contains(p[i:], "/tool-results/")
 }
 
 func exists(p string) bool { _, err := os.Stat(p); return err == nil }
@@ -380,13 +518,62 @@ func Split(cmd string) ([]string, error) {
 	return words, nil
 }
 
-// Owner is who the owner is on each service, to keep their personal things theirs.
+// Owner is who the owner is on each service, to keep their personal things
+// theirs, and the organizations and teams they can share.
 type Owner struct {
-	GitHub string // gh login
-	Vercel string // vercel username
+	GitHub string       // gh login
+	Vercel string       // vercel username
+	Orgs   []string     // GitHub organizations
+	Teams  []VercelTeam // Vercel teams, the personal one included
 }
 
-// DetectOwner asks the CLIs who is logged in (empty when unknown).
+// VercelTeam is one Vercel team.
+type VercelTeam struct {
+	ID   string `json:"id"`
+	Slug string `json:"slug"`
+	Name string `json:"name"`
+	Plan string `json:"plan,omitempty"` // hobby is a personal account
+}
+
+// PersonalTeam reports whether a Vercel scope is the owner's own account: their
+// username, or a Hobby team (Hobby is only for personal accounts, whatever its
+// slug is called).
+func (o Owner) PersonalTeam(slug string) bool {
+	u := strings.ToLower(o.Vercel)
+	slug = strings.ToLower(slug)
+	if u != "" && (slug == u || slug == u+"s-projects" || slug == u+"-projects") {
+		return true
+	}
+	for _, t := range o.Teams {
+		if strings.ToLower(t.Slug) == slug && strings.EqualFold(t.Plan, "hobby") {
+			return true
+		}
+	}
+	return false
+}
+
+// TeamSlug finds a team's slug by its id (or returns the slug it was given).
+func (o Owner) TeamSlug(idOrSlug string) string {
+	for _, t := range o.Teams {
+		if t.ID == idOrSlug || strings.EqualFold(t.Slug, idOrSlug) {
+			return t.Slug
+		}
+	}
+	return ""
+}
+
+// SharedTeams are the Vercel teams that aren't the owner's own.
+func (o Owner) SharedTeams() []VercelTeam {
+	var out []VercelTeam
+	for _, t := range o.Teams {
+		if !o.PersonalTeam(t.Slug) {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// DetectOwner asks the CLIs who is logged in and what they belong to (empty when unknown).
 func DetectOwner() Owner {
 	run := func(name string, args ...string) string {
 		cmd := exec.Command(name, args...)
@@ -395,8 +582,27 @@ func DetectOwner() Owner {
 		if err != nil {
 			return ""
 		}
-		lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+		return strings.TrimSpace(string(out))
+	}
+	last := func(s string) string {
+		lines := strings.Split(s, "\n")
 		return strings.TrimSpace(lines[len(lines)-1])
 	}
-	return Owner{GitHub: run("gh", "api", "user", "-q", ".login"), Vercel: run("vercel", "whoami")}
+	o := Owner{GitHub: last(run("gh", "api", "user", "-q", ".login")), Vercel: last(run("vercel", "whoami"))}
+	for _, l := range strings.Split(run("gh", "org", "list", "--limit", "100"), "\n") {
+		if l = strings.TrimSpace(l); accountName.MatchString(l) {
+			o.Orgs = append(o.Orgs, l)
+		}
+	}
+	slices.SortFunc(o.Orgs, func(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) })
+	raw := run("vercel", "teams", "ls", "--json")
+	if i := strings.Index(raw, "{"); i >= 0 {
+		var teams struct {
+			Teams []VercelTeam `json:"teams"`
+		}
+		if json.Unmarshal([]byte(raw[i:]), &teams) == nil {
+			o.Teams = teams.Teams
+		}
+	}
+	return o
 }

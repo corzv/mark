@@ -36,8 +36,9 @@ func liveConnections(cfg *config.Config, st *store.Store) []connections.Connecti
 }
 
 // newGuard builds the path guard: credentials, Mark's own data (except the inbox)
-// and every Claude account's login are off limits; projects are always fine.
-func newGuard(cfg *config.Config, inbox string) (*guard.Guard, error) {
+// and every Claude account's login are off limits; projects, and the extra roots
+// (a person's own working folder), are always fine.
+func newGuard(cfg *config.Config, inbox string, extra ...string) (*guard.Guard, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return nil, err
@@ -53,7 +54,7 @@ func newGuard(cfg *config.Config, inbox string) (*guard.Guard, error) {
 	for _, dir := range cfg.Projects {
 		projects = append(projects, dir)
 	}
-	return guard.New(gc, home, cfg.DataDir, inbox, projects), nil
+	return guard.New(gc, home, cfg.DataDir, inbox, append(projects, extra...)), nil
 }
 
 // runHook is `mark hook pre-tool-use [person ID]`, run by Claude Code before every
@@ -80,7 +81,12 @@ func runHook(configPath string, args []string) {
 		denyHook(os.Stdout, "Mark's guard could not load its config: "+err.Error())
 		return
 	}
-	g, err := newGuard(cfg, filepath.Join(cfg.DataDir, "inbox"))
+	var extra []string
+	if personID != 0 {
+		// Their own working folder lives in Mark's data, which is off limits otherwise.
+		extra = append(extra, personHome(cfg, personID))
+	}
+	g, err := newGuard(cfg, filepath.Join(cfg.DataDir, "inbox"), extra...)
 	if err != nil {
 		denyHook(os.Stdout, "Mark's guard failed: "+err.Error())
 		return
@@ -141,7 +147,7 @@ func personScope(cfg *config.Config, id int64, ev guard.HookInput) (grants.Verdi
 			gs = append(gs, g)
 		}
 	}
-	set := grants.Resolve(gs, cfg.FolderOptions(), filepath.Join(cfg.DataDir, "people", strconv.FormatInt(id, 10)))
+	set := grants.Resolve(gs, cfg.FolderOptions(), personHome(cfg, id))
 	if set.Empty() {
 		return grants.Deny, "this person has no permissions now"
 	}
@@ -174,8 +180,8 @@ func (d *delegateHost) only(names []string) []connections.Connection {
 	return out
 }
 
-func (d *delegateHost) Open(id int64, conns []string, approve mcpserver.ApproveFunc) (string, []string, func(), error) {
-	entry, remove, err := d.srv.Delegate(approve)
+func (d *delegateHost) Open(id int64, conns []string, approve mcpserver.ApproveFunc, find mcpserver.FindFunc) (string, []string, func(), error) {
+	entry, remove, err := d.srv.Delegate(approve, find)
 	if err != nil {
 		return "", nil, nil, err
 	}
@@ -224,4 +230,9 @@ func (d *delegateHost) refreshGrantedConnections(ctx context.Context, st *store.
 			}
 		}
 	}
+}
+
+// personHome is someone's own working folder (bridge.personHome, from the hook's side).
+func personHome(cfg *config.Config, id int64) string {
+	return filepath.Join(cfg.DataDir, "people", strconv.FormatInt(id, 10))
 }

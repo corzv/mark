@@ -80,6 +80,11 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("migrate store: %w", err)
 	}
+	// people.github came with per-organization permissions.
+	if _, err := db.Exec(`ALTER TABLE people ADD COLUMN github TEXT NOT NULL DEFAULT ''`); err != nil && !strings.Contains(err.Error(), "duplicate column") {
+		db.Close()
+		return nil, fmt.Errorf("migrate store: %w", err)
+	}
 	// people.onboarded_at came with per-person permissions.
 	if _, err := db.Exec(`ALTER TABLE people ADD COLUMN onboarded_at INTEGER NOT NULL DEFAULT 0`); err != nil && !strings.Contains(err.Error(), "duplicate column") {
 		db.Close()

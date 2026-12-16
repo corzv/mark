@@ -194,8 +194,17 @@ func (b *Bridge) onboardingText(p store.Person, set grants.Set, withQR bool) str
 	for _, n := range names {
 		fmt.Fprintf(&sb, "• Los repositorios y archivos de la carpeta *%s* en la PC de %s (leer y editar)\n", n, short)
 	}
+	o := b.grantsEnv().Owner
+	if set.GitHub.Any() {
+		fmt.Fprintf(&sb, "• GitHub: %s\n", accountsES(set.GitHub, false, o, short))
+	}
+	if set.Vercel.Any() {
+		fmt.Fprintf(&sb, "• Vercel: %s\n", accountsES(set.Vercel, true, o, short))
+	}
 	for _, c := range set.CLIs {
-		fmt.Fprintf(&sb, "• %s\n", grants.CLIByKey(c).Name)
+		if info := grants.CLIByKey(c); info != nil {
+			fmt.Fprintf(&sb, "• %s\n", info.Name)
+		}
 	}
 	for _, c := range set.Conns {
 		fmt.Fprintf(&sb, "• La conexión *%s*\n", c)
@@ -218,7 +227,7 @@ func firstName(n string) string {
 }
 
 // accessLines describes someone's permissions for people.
-func accessLines(set grants.Set) []string {
+func accessLines(set grants.Set, o grants.Owner, owner string) []string {
 	var out []string
 	names := make([]string, 0, len(set.Folders))
 	for n := range set.Folders {
@@ -228,8 +237,16 @@ func accessLines(set grants.Set) []string {
 	for _, n := range names {
 		out = append(out, "Carpeta *"+n+"* (leer y editar)")
 	}
+	if set.GitHub.Any() {
+		out = append(out, "GitHub: "+accountsES(set.GitHub, false, o, owner))
+	}
+	if set.Vercel.Any() {
+		out = append(out, "Vercel: "+accountsES(set.Vercel, true, o, owner))
+	}
 	for _, c := range set.CLIs {
-		out = append(out, grants.CLIByKey(c).Name)
+		if info := grants.CLIByKey(c); info != nil {
+			out = append(out, info.Name)
+		}
 	}
 	for _, c := range set.Conns {
 		out = append(out, "Conexión *"+c+"*")

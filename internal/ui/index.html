@@ -99,6 +99,8 @@ main{position:relative;min-height:0}
 .otp{display:flex;gap:6px}
 .otp input{width:40px;height:46px;border-radius:7px;border:1px solid #3a2a27;background:#0c0908;font:20px var(--mono);text-align:center;outline:none}
 .otp input:focus{border-color:var(--amb);box-shadow:0 0 0 3px rgba(232,184,106,.18)}
+.otp.n input{border-color:#2c2925;background:#0e0d0c}
+.otp.n{justify-content:center;gap:8px}
 .composer{padding:14px var(--gr) 16px var(--gl);flex:none}
 #composer{height:54px;display:flex;align-items:center;gap:12px;padding:0 8px 0 16px;border-radius:10px;border:1px solid #2f2b26;background:#100f0d;box-shadow:0 -12px 30px -12px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.03)}
 #composer:focus-within{border-color:#4a4236}
@@ -155,7 +157,17 @@ main{position:relative;min-height:0}
 .node .ac{margin-top:3px;font:11.5px var(--mono);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nlab{position:absolute;font:11px var(--mono)}
 .silk{position:absolute;font:10.5px var(--mono);letter-spacing:.16em;color:var(--dim)}
-.cpu{position:absolute;border-radius:8px;background:linear-gradient(#171512,#11100e);border:1px solid #4a4236;box-shadow:0 0 0 1px #000,0 0 70px -10px rgba(232,184,106,.28),inset 0 1px 0 rgba(255,255,255,.06);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+.cpu{position:absolute;border-radius:14px;background:linear-gradient(180deg,#1b1916,#11100e 70%);border:1px solid #433b30;box-shadow:0 0 0 1px #000,0 0 70px -10px rgba(232,184,106,.28),inset 0 1px 0 rgba(255,255,255,.07);display:flex;flex-direction:column;overflow:hidden}
+.core-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;height:30px;padding:0 12px;border-bottom:1px solid #2a2621;background:rgba(255,255,255,.015)}
+.core-hd .px{font-size:10.5px;letter-spacing:.14em;color:var(--mut)}
+.core-st{display:inline-flex;align-items:center;gap:7px;font:10.5px var(--mono);white-space:nowrap}
+.core-md{flex:1;display:flex;align-items:center;justify-content:center;gap:14px;padding:12px}
+.core-id{min-width:0;display:grid;gap:3px;font:11px var(--mono);color:var(--dim)}
+.core-id b{font-size:13px;color:var(--txt);font-weight:600}
+.core-id b,.core-id span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.core-ft{margin-top:auto;display:grid;gap:7px;padding:9px 12px 11px;border-top:1px solid #2a2621;font:10.5px var(--mono);color:var(--dim)}
+.core-ft div{display:flex;align-items:center;justify-content:space-between;gap:8px;white-space:nowrap}
+.core-ft .bar{flex:1;min-width:0}
 .legend{flex:none;display:flex;align-items:center;gap:26px;font:11.5px var(--mono);color:var(--mut);margin-top:10px;flex-wrap:wrap}
 .legend span{display:inline-flex;align-items:center;gap:10px}
 #conn-side{width:440px;flex:none;border-left:1px solid var(--line);padding:22px 32px 30px;overflow-y:auto;background:var(--side)}
@@ -196,6 +208,15 @@ main{position:relative;min-height:0}
 /* splash */
 #splash{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(760px 360px at 50% 34%,rgba(232,184,106,.11),rgba(232,184,106,0) 70%),var(--bg);transition:opacity .35s}
 #splash.gone{opacity:0;pointer-events:none}
+/* The way in: a key like the app icon. Graphite face, darker lip below, and the amber bar that glows. */
+.enter{position:relative;display:inline-flex;align-items:center;gap:10px;height:52px;padding:0 24px 6px;font:500 14px var(--sans);color:#f2ede3;background:linear-gradient(180deg,#25221e,#1b1916);border:1px solid #3a342c;border-radius:11px;box-shadow:0 0 0 1px #000,inset 0 1px 0 rgba(255,255,255,.07),0 5px 0 #0f0e0c,0 14px 30px -10px rgba(0,0,0,.8);cursor:pointer;transition:transform .08s,box-shadow .08s,border-color .15s}
+.enter::after{content:"";position:absolute;left:50%;bottom:9px;width:22px;height:3px;margin-left:-11px;background:var(--amb);box-shadow:0 0 10px 2px rgba(232,184,106,.45);transition:box-shadow .15s,width .15s,margin .15s}
+.enter:hover{border-color:#4a4237}
+.enter:hover::after{width:30px;margin-left:-15px;box-shadow:0 0 14px 3px rgba(232,184,106,.65)}
+.enter:active{transform:translateY(3px);box-shadow:0 0 0 1px #000,inset 0 1px 0 rgba(255,255,255,.07),0 2px 0 #0f0e0c,0 8px 20px -10px rgba(0,0,0,.8)}
+.enter:focus-visible{outline:2px solid var(--amb);outline-offset:4px}
+.enter .i{color:var(--mut)}
+.enter-or{font:12px var(--mono);color:var(--dim);display:inline-flex;align-items:center;gap:8px}
 #splash .hi{font:400 24px/1 var(--px);letter-spacing:.3em;color:var(--amb);text-shadow:3px 3px 0 #5a4220}
 #splash .ok{margin-top:34px;font:400 16px/1 var(--px);letter-spacing:.22em}
 #boot{width:min(700px,calc(100% - 80px));margin-top:48px}
@@ -210,9 +231,13 @@ main{position:relative;min-height:0}
 #board.busy .flow{animation-duration:.5s}
 @keyframes cpu{0%,100%{box-shadow:0 0 0 1px #000,0 0 70px -10px rgba(232,184,106,.28),inset 0 1px 0 rgba(255,255,255,.06)}50%{box-shadow:0 0 0 1px #000,0 0 100px -2px rgba(232,184,106,.55),inset 0 1px 0 rgba(255,255,255,.06)}}
 #board.busy .cpu{animation:cpu 1.4s ease-in-out infinite}
+.cpu-ic{flex:none;width:64px;height:64px;image-rendering:pixelated;filter:drop-shadow(0 10px 14px rgba(232,184,106,.16))}
+#board.busy .cpu-ic{animation:cpuic 1.4s ease-in-out infinite}
+@keyframes cpuic{50%{filter:drop-shadow(0 10px 18px rgba(232,184,106,.55))}}
+
 @keyframes pinb{0%,100%{opacity:1}50%{opacity:.35}}
 .pinb{animation:pinb 2.4s steps(2) infinite}
-@media (prefers-reduced-motion:reduce){.flow,.march,.pinb,#board.busy .cpu{animation:none}}
+@media (prefers-reduced-motion:reduce){.flow,.march,.pinb,#board.busy .cpu,#board.busy .cpu-ic{animation:none}}
 
 /* account and project selector */
 .crumb{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 8px;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--mut);font:12.5px var(--mono);cursor:pointer;white-space:nowrap}
@@ -235,19 +260,46 @@ main{position:relative;min-height:0}
 .toast code{font:12px var(--mono);background:#1b1916;border:1px solid #2a2622;border-radius:4px;padding:0 4px}
 #dlg{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(5,4,3,.72)}
 #dlg.gone{display:none}
-#dlg .card{width:min(580px,calc(100% - 40px));max-height:calc(100vh - 80px);overflow-x:hidden;overflow-y:auto;padding:22px 24px;border-radius:12px;border:1px solid #3a342b;background:#110f0d;box-shadow:0 30px 80px -20px #000}
+#dlg .card{width:min(620px,calc(100% - 40px));max-height:calc(100vh - 80px);overflow-x:hidden;overflow-y:auto;padding:22px 24px;border-radius:12px;border:1px solid #3a342b;background:#110f0d;box-shadow:0 30px 80px -20px #000}
 #dlg .tx{margin-top:10px;font-size:13.5px;line-height:1.55;color:#d9d4ca;white-space:normal}
 #dlg .code{width:100%;height:48px;margin-top:16px;text-align:center;letter-spacing:.5em;font:22px var(--mono)}
 
 /* agenda */
 #v-agenda .page{max-width:1560px}
 .tgrid{display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:48px;margin-top:6px}
-.person{display:grid;grid-template-columns:14px minmax(0,1fr) auto auto;gap:6px 18px;align-items:center;min-height:64px;padding:14px 4px;border-bottom:1px solid var(--line)}
-.person .acts{display:flex;gap:6px;justify-content:flex-end;white-space:nowrap}
-.person .stt{text-align:right;white-space:nowrap}
-.person .chips{grid-column:2 / -1}
-.person .nm{font-size:15px;font-weight:600}
-.person .ph{font:12px var(--mono);color:var(--dim);margin-top:3px}
+.av{position:relative;width:38px;height:38px;border-radius:9px;background:#191714;border:1px solid #26231f;display:grid;place-items:center;font:600 12.5px var(--mono);color:var(--mut);letter-spacing:.5px}
+.av img{position:absolute;inset:0;width:100%;height:100%;border-radius:8px;object-fit:cover}
+.av .led{position:absolute;right:-3px;bottom:-3px;box-shadow:0 0 0 2px var(--bg)}
+.person{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px 16px;align-items:center;margin-top:12px;padding:16px 18px;border:1px solid #23201c;border-radius:12px;background:linear-gradient(180deg,#131210,#0d0c0b);box-shadow:inset 0 1px 0 rgba(255,255,255,.035)}
+.person:hover{border-color:#2f2a24}
+.person .av{width:44px;height:44px}
+.person .acts{display:flex;gap:6px;align-items:center;justify-content:flex-end;white-space:nowrap}
+.person .chips{grid-column:2 / -1;margin-top:-4px;padding-top:12px;border-top:1px dashed #23201c}
+.person .nm{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;min-width:0}
+.person .ph{display:flex;flex-wrap:wrap;gap:0 8px;font:12px var(--mono);color:var(--dim);margin-top:4px}
+.person .ph i{font-style:normal;color:var(--off)}
+.badge{display:inline-flex;align-items:center;gap:6px;height:20px;padding:0 8px;border-radius:999px;border:1px solid currentColor;font:500 11px var(--mono);white-space:nowrap}
+.badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.badge{border-color:color-mix(in srgb,currentColor 35%,transparent);background:color-mix(in srgb,currentColor 9%,transparent)}
+.ibtn{width:28px;padding:0;justify-content:center}
+/* Permission groups in the dialog: a header with the service's own icon, then toggle chips. */
+.pg{border:1px solid #23201c;border-radius:10px;background:#0d0c0b}
+.pg-hd{display:flex;align-items:center;gap:10px;padding:11px 14px;border-bottom:1px solid #1d1b18}
+.pg-hd b{font:600 13px var(--sans);color:var(--txt)}
+.pg-hd span{margin-left:auto;font:11px var(--mono);color:var(--dim);text-align:right}
+.pg-bd{display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px}
+.pg-bd .none{font:12px var(--mono);color:var(--dim)}
+.tg{position:relative;cursor:pointer}
+.tg input{position:absolute;opacity:0;pointer-events:none}
+.tg span{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 11px;border-radius:7px;border:1px solid #2c2925;background:#131210;font:12.5px var(--mono);color:var(--mut);transition:border-color .12s,background .12s,color .12s}
+.tg span em{font-style:normal;color:var(--off);font-size:11px}
+.tg:hover span{border-color:#3d3832;color:var(--txt)}
+.tg input:checked+span{border-color:rgba(232,184,106,.55);background:rgba(232,184,106,.10);color:var(--txt)}
+.tg input:checked+span::after{content:"";width:8px;height:5px;margin-left:2px;border:solid var(--amb);border-width:0 0 2px 2px;transform:translateY(-2px) rotate(-45deg)}
+.tg input:focus-visible+span{outline:2px solid var(--amb);outline-offset:2px}
+.tg.all span{border-style:dashed}
+.tg.me span{border-color:#3a2f22}
+.pg:has(.tg.all input:checked) .tg.one span{opacity:.45}
 .person .stt{font:12px var(--mono);color:var(--mut)}
 .person.sus .nm{color:var(--dim)}
 .person .sel{width:100%}
@@ -259,8 +311,38 @@ main{position:relative;min-height:0}
 .chips{display:flex;flex-wrap:wrap}
 .chips .chip{margin:3px 6px 3px 0}
 .ckgrid{display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:4px}
-.lvl{display:grid;grid-template-columns:auto 1fr;gap:10px 16px;padding:14px 0;font:12px var(--mono);color:var(--mut);line-height:1.5}
-.lvl .g{color:var(--grn,#7fd49b)}.lvl .a{color:var(--amb,#e8b86a)}.lvl .r{color:#f08080}
+/* The three levels as a ladder: lights joined by a trace, like the board's connections. */
+.ladder{position:relative;margin-top:16px;padding-left:28px}
+.ladder::before{content:"";position:absolute;left:8px;top:12px;bottom:26px;width:2px;background:linear-gradient(var(--grn),var(--amb),var(--red));opacity:.45}
+.step{position:relative;padding:2px 0 18px}
+.step::before{content:"";position:absolute;left:-25px;top:6px;width:8px;height:8px;background:var(--c);box-shadow:0 0 0 3px var(--bg),0 0 10px var(--c)}
+.step h4{display:flex;align-items:baseline;gap:10px;margin:0;font:500 10.5px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--c)}
+.step h4 small{margin-left:auto;letter-spacing:0;text-transform:none;font-size:11px;color:var(--dim)}
+.step p{margin:7px 0 0;font:12.5px var(--mono);color:var(--mut);line-height:1.55}
+.ladder.h{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:0;padding:16px 0 0}
+.ladder.h::before{left:4px;right:4px;top:3px;bottom:auto;width:auto;height:2px;background:linear-gradient(90deg,var(--grn),var(--amb),var(--red))}
+.ladder.h .step{padding:12px 0 0}
+.ladder.h .step::before{left:0;top:-1px}
+.ladder.h .step h4 small{display:none}
+/* Agenda header: counts as one segmented strip, like the tab bar. */
+.stats{margin-left:auto;display:flex;align-items:stretch;gap:10px;flex-wrap:wrap}
+.tstrip{display:flex;border:1px solid #23201c;border-radius:12px;background:#0d0c0b;overflow:hidden}
+.stat{display:grid;gap:7px;min-width:92px;padding:11px 16px;font:11px var(--mono);color:var(--dim)}
+.stat+.stat{border-left:1px solid #1d1b18}
+.stat .px{font-size:24px;line-height:1}
+.stats>.btn{height:auto;padding:0 16px}
+/* People as cards, and their permissions as keys grouped by service. */
+.pk{display:inline-flex;align-items:stretch;height:28px;margin:4px 8px 4px 0;border:1px solid #2c2925;border-radius:7px;overflow:hidden;background:#0f0e0c;box-shadow:0 2px 0 #070605}
+.pk-i{display:grid;place-items:center;width:30px;background:#1a1815;border-right:1px solid #2c2925}
+.pk-v{display:flex;align-items:center;padding:0 3px;font:12px var(--mono);color:#dcd7cd;white-space:nowrap}
+.pk-v span{padding:0 7px}
+.pk-v i{width:1px;height:12px;background:#2f2b26}
+.pill{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;border-radius:999px;border:1px solid #2c2925;background:#100f0d;font:11px var(--mono);letter-spacing:0;text-transform:none;color:var(--mut)}
+.hint{display:flex;align-items:flex-start;gap:10px;padding:11px 14px;border-radius:10px;border:1px solid #23201c;background:#0d0c0b;font:12px var(--mono);color:var(--mut);line-height:1.5}
+.emptyc{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:start;margin-top:14px;padding:16px;border:1px dashed #2c2925;border-radius:10px}
+.emptyc b{font:600 13px var(--sans);color:var(--txt)}
+.emptyc p{grid-column:2;margin:0;font:12px var(--mono);color:var(--dim);line-height:1.5}
+.emptyc .btn{grid-column:2;justify-self:start;margin-top:8px}
 .chip{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:5px;border:1px solid #2c2925;font:11.5px var(--mono);color:var(--mut);margin:6px 6px 0 0}
 .crow{display:grid;grid-template-columns:14px minmax(0,1fr) auto auto;gap:12px;align-items:center;min-height:52px;border-bottom:1px solid var(--line)}
 .danger{color:#f4a3a3;border-color:#47231f;background:#160d0c}.danger:hover{background:#1d100f;border-color:#6b2f2b}
@@ -407,14 +489,12 @@ main{position:relative;min-height:0}
 
     <section class="view scroll" id="v-agenda">
       <div class="page">
-        <div class="phead"><div><h1>Agenda</h1><p class="sub">Las personas que Mark conoce. Al agregarlas no se les avisa nada: Mark las reconoce y puede escribirles. Con permisos y el onboarding, además pueden pedirle cosas por WhatsApp, cada una en su propia sesión.</p></div><div class="counts" id="team-counts"></div></div>
+        <div class="phead"><div style="max-width:620px"><h1>Agenda</h1><p class="sub" style="line-height:1.6">Las personas que Mark conoce. Agregarlas no les avisa nada; con permisos y el onboarding pueden pedirle cosas por WhatsApp, cada una en su propia sesión.</p></div><div class="stats" id="team-counts"></div></div>
         <div class="tgrid">
           <section><div class="cap nhead">Contactos<span class="r" id="team-note"></span></div>
             <form id="team-form" autocomplete="off"></form><div id="people"></div></section>
           <section><div class="cap nhead">Cómo se aprueba lo que piden</div>
-            <div class="lvl"><span class="g">libre</span><span>leer, abrir issues y PRs, comentar, editar sus archivos</span>
-              <span class="a">su código</span><span>merge, revisar o aprobar PRs, releases, workflows y todo deploy</span>
-              <span class="r">solo tú</span><span>borrar, renombrar, invitar, ajustes, secretos y tus repos o cuentas personales</span></div>
+            <div id="team-levels"></div>
             <div class="cap nhead" style="margin-top:30px">Conexiones MCP<span class="r"><button class="btn ghost sm" data-team="new-conn">+ Conexión</button></span></div><div id="team-conns"></div></section>
         </div>
       </div>
@@ -448,9 +528,9 @@ main{position:relative;min-height:0}
   <div id="splash-wm" style="margin-top:30px"></div>
   <div class="ok" id="splash-ok">ACCESO CONCEDIDO. ¡DISFRUTA!<span class="cur" style="margin-left:10px;width:10px"></span></div>
   <div id="boot"></div>
-  <div style="margin-top:44px;display:flex;align-items:center;gap:18px">
-    <button class="btn pri" data-enter style="height:44px;padding:0 22px;font-size:14px">Entrar al hilo<svg class="i" style="width:15px;height:15px;stroke-width:2.2"><use href="#i-arrow"/></svg></button>
-    <span class="m dim" style="font-size:12px;display:inline-flex;align-items:center;gap:8px">o presiona <span class="k">Intro</span></span>
+  <div style="margin-top:44px;display:flex;flex-direction:column;align-items:center;gap:16px">
+    <button class="enter" data-enter>Entrar al hilo<svg class="i" style="width:15px;height:15px;stroke-width:2"><use href="#i-arrow"/></svg></button>
+    <span class="enter-or">o presiona <span class="k">Intro</span></span>
   </div>
 </div>
 
@@ -845,14 +925,41 @@ function node(x, y, c) {
       <span style="align-self:flex-start;margin-top:12px">${led(SC[c.state] || OFF, lit)}</span></button>` +
     (lit ? "" : `<span class="nlab" style="left:${x}px;top:${y + NH + 6}px;width:${NW}px;color:${SC[c.state] || DIM}">${esc(short)}</span>`);
 }
+// levelsHTML is how a person's requests are approved: a ladder of three lights (row: across, for the dialog).
+function levelsHTML(row) {
+  const L = [["var(--grn)", "Libre", "al momento", "leer y buscar · issues, PRs y comentarios · editar sus archivos"],
+    ["var(--amb)", "Con su código", "le pido su código", "merge y revisiones de PRs · releases y workflows · todo deploy"],
+    ["var(--red)", "Solo tú", "se le niega", "borrar, renombrar, invitar · ajustes y secretos · tus cuentas personales"]];
+  return `<div class="ladder${row ? " h" : ""}">${L.map(([c, t, sub, items]) => `<div class="step" style="--c:${c}"><h4>${t}<small>${sub}</small></h4><p>${items}</p></div>`).join("")}</div>`;
+}
+// coreHTML is Mark itself at the center of the board: what it's doing, where, and how much it has left.
+function coreHTML(b) {
+  const t = S.today || {}, five = win("five_hour"), used = pct(five), pend = (b.pending || []).length;
+  const ORIG = { whatsapp: "desde WhatsApp", bar: "desde la barra", desktop: "por voz", console: "desde la ventana" };
+  const [stCol, stTxt, stLit] = b.paused ? [RED, "pausado", true]
+    : b.busy ? [AMB, "trabajando" + (b.turnStarted ? " · " + dur((nowMs() - new Date(b.turnStarted).getTime()) / 1000) : ""), true]
+    : b.live ? [GRN, "sesión abierta", true] : [DIM, "en espera", false];
+  const sub = b.busy ? ORIG[b.origin] || "trabajando" : b.live ? "lista para seguir" : "lista";
+  return `<div class="core-hd"><span class="px">MARK</span><span class="core-st" style="color:${stCol}">${led(stCol, stLit)}${esc(stTxt)}</span></div>
+    <div class="core-md"><img class="cpu-ic" src="/icon.png" alt="Mark">
+      <div class="core-id"><b title="cuenta de Claude">${esc(b.account)}</b><span title="${esc(b.projectDir || b.project)}">${ic("folder", DIM, 11)} ${esc(b.project)}</span><span style="color:${b.busy ? AMB : DIM}">${esc(sub)}</span></div></div>
+    <div class="core-ft">
+      <div><span>5 h</span><span class="bar">${cells(used || 0, 16, 5, 7, 2, used >= 85 ? RED : AMB)}</span><span style="color:${MUT}">${used == null ? "—" : used + "%"}</span></div>
+      <div><span>hoy <b style="color:${TXT};font-weight:600">$${(t.cost || 0).toFixed(2)}</b> · ${t.turns || 0} ${t.turns === 1 ? "turno" : "turnos"}</span>${pend ? `<span style="color:${AMB}">${pend} ${pend === 1 ? "pendiente" : "pendientes"}</span>` : ""}</div>
+    </div>`;
+}
 function renderBoard() {
   const conns = (S.system && S.system.connections) || [];
   const top = conns.filter((c) => c.group === "channel"), left = conns.filter((c) => c.group === "dev"), right = conns.filter((c) => c.group !== "channel" && c.group !== "dev");
   const rows = Math.max(left.length, right.length, 3), colTop = 190, colH = rows * 96 - 32;
-  const CX = BW / 2, CY = colTop + colH / 2, CW = 176, CH = Math.max(136, Math.max(left.length, right.length) * 22 + 24);
+  const CX = BW / 2, CY = colTop + colH / 2, CW = 216, CH = Math.max(184, Math.max(left.length, right.length) * 22 + 24);
   const CL = CX - CW / 2, CR = CX + CW / 2, CT = CY - CH / 2, BH = colTop + colH + 50;
   let svg = "", nodes = "", lit = "";
-  const pin = (x, y, c, side) => (lit += side === "t" ? `<rect x="${x - 3}" y="${CT - 9}" width="6" height="9" fill="${c}"/>` : side === "l" ? `<rect x="${CL - 9}" y="${y - 3}" width="9" height="6" fill="${c}"/>` : `<rect x="${CR}" y="${y - 3}" width="9" height="6" fill="${c}"/>`);
+  // Ports on the core's edge where each connection plugs in.
+  const pin = (x, y, c, side) => {
+    const [px, py] = side === "t" ? [x, CT] : side === "l" ? [CL, y] : [CR, y];
+    lit += `<rect x="${px - 5}" y="${py - 5}" width="10" height="10" rx="2" fill="#0b0a09" stroke="${c}" stroke-width="1.5"/><rect x="${px - 2}" y="${py - 2}" width="4" height="4" fill="${c}"/>`;
+  };
   top.forEach((c, i) => {
     const cx = CX + (i - (top.length - 1) / 2) * 246, px = CX + (i - (top.length - 1) / 2) * 44;
     nodes += node(cx - NW / 2, 28, c);
@@ -879,14 +986,10 @@ function renderBoard() {
     });
   };
   side(left, true); side(right, false);
-  let deco = "";
-  for (let k = 0; k * 20 + 18 < CW; k++) { const t = CL + 18 + k * 20; deco += `<rect x="${t - 2}" y="${CT - 7}" width="4" height="7" fill="#3a3631"/><rect x="${t - 2}" y="${CT + CH}" width="4" height="7" fill="#3a3631"/>`; }
-  for (let k = 0; k * 20 + 18 < CH; k++) { const t = CT + 18 + k * 20; deco += `<rect x="${CL - 7}" y="${t - 2}" width="7" height="4" fill="#3a3631"/><rect x="${CR}" y="${t - 2}" width="7" height="4" fill="#3a3631"/>`; }
   const b = S.bridge;
   const html = `<svg aria-hidden="true" width="${BW}" height="${BH}" style="position:absolute;left:0;top:0">
-      <rect x="${CL - 30}" y="${CT - 30}" width="${CW + 60}" height="${CH + 60}" rx="20" fill="${AMB}" opacity=".035"/>${svg}<g shape-rendering="crispEdges">${deco}${lit}</g></svg>
-    <div class="cpu" style="left:${CL}px;top:${CT}px;width:${CW}px;height:${CH}px"><span style="position:absolute;left:9px;top:9px;width:7px;height:7px;border-radius:4px;border:1.5px solid #5a5248"></span>
-      ${wordmark(30, TXT, "#9a6f2c", 1, ["rgba(232,184,106,.35)", 10])}<div class="m" style="font-size:11px;color:${MUT};text-align:center;line-height:1.5">${esc(b.account)}<br>${esc(b.project)}</div></div>
+      ${svg}<g>${lit}</g></svg>
+    <div class="cpu" style="left:${CL}px;top:${CT}px;width:${CW}px;height:${CH}px">${coreHTML(b)}</div>
     ${top.length ? `<span class="silk" style="left:${CX - (top.length - 1) / 2 * 246 - NW / 2}px;top:4px">CANALES DE MARK</span>` : ""}
     ${left.length ? `<span class="silk" style="left:14px;top:${colTop - 28}px">DESARROLLO</span>` : ""}
     ${right.length ? `<span class="silk" style="right:14px;top:${CY - (right.length * 96 - 32) / 2 - 28}px">GOOGLE Y TRABAJO</span>` : ""}
@@ -1020,15 +1123,11 @@ function ask({ title, text, code, ok = "Confirmar", danger }) {
   return new Promise((resolve) => {
     dlgDone = resolve;
     setHTML($("dlg-card"), `<div class="px" style="font-size:18px">${esc(title)}</div>${text ? `<div class="tx">${md(text)}</div>` : ""}
-      ${code ? `<input class="inp code" id="dlg-code" inputmode="numeric" maxlength="6" placeholder="······" aria-label="Código de tu app autenticadora">` : ""}
+      ${code ? `<div style="margin-top:18px">${otpHTML("", "dlg-code")}</div>` : ""}
       <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px">${ok ? `<button class="btn" data-dlg="0">Cancelar</button><button class="btn ${danger ? "danger" : "pri"}" data-dlg="1">${esc(ok)}</button>` : `<button class="btn pri" data-dlg="0">Cerrar</button>`}</div>`);
     $("dlg").classList.remove("gone");
-    const inp = $("dlg-code");
-    if (inp) {
-      inp.focus();
-      inp.oninput = () => { inp.value = inp.value.replace(/\D/g, "").slice(0, 6); if (inp.value.length === 6) closeDlg(inp.value); };
-      inp.onkeydown = (e) => { if (e.key === "Enter" && inp.value.length === 6) closeDlg(inp.value); };
-    } else $("dlg-card").querySelector("[data-dlg='1'],[data-dlg='0']").focus();
+    if ($("dlg-code")) otpClear($("dlg-card"));
+    else $("dlg-card").querySelector("[data-dlg='1'],[data-dlg='0']").focus();
   });
 }
 $("dlg").addEventListener("click", (e) => {
@@ -1036,7 +1135,7 @@ $("dlg").addEventListener("click", (e) => {
   const b = e.target.closest("[data-dlg]"); if (!b) return;
   if (b.dataset.dlg === "0") return closeDlg(null);
   const inp = $("dlg-code");
-  if (inp) { if (inp.value.length === 6) closeDlg(inp.value); else inp.focus(); return; }
+  if (inp) { if (inp.value.length === 6) closeDlg(inp.value); else otpClear($("dlg-card")); return; }
   closeDlg(true);
 });
 // codeFor asks for the authenticator code when Mark has one; "" when it doesn't.
@@ -1108,36 +1207,67 @@ async function loadTeam() { try { TEAM = await api("/api/team"); renderTeam(); i
 // grantLabel names a permission for people: files:web → "archivos de web".
 function grantLabel(g) {
   const [k, t] = [g.slice(0, g.indexOf(":")), g.slice(g.indexOf(":") + 1)];
-  if (k === "files") { const f = ((TEAM && TEAM.options.folders) || []).find((x) => x.path.toLowerCase() === t.toLowerCase()); return "carpeta " + (f ? f.label : t.replace(/\\/g, "/")); }
-  if (k === "cli") { const c = ((TEAM && TEAM.options.clis) || []).find((x) => x.key === t); return c ? c.name : t; }
-  return "conexión " + t;
+  const o = (TEAM && TEAM.options) || {};
+  if (k === "files") { const f = (o.folders || []).find((x) => x.path.toLowerCase() === t.toLowerCase()); return f ? f.label : t.replace(/\\/g, "/"); }
+  if (k === "cli") { const c = (o.clis || []).find((x) => x.key === t); return c ? c.name.replace(/ CLI$/, "") : t; }
+  if (k === "github") return t === "*" ? "todas las orgs" : t === "@me" ? "tu GitHub personal" : t;
+  if (k === "vercel") { const tm = (o.teams || []).find((x) => x.slug.toLowerCase() === t.toLowerCase()); return t === "*" ? "todos los equipos" : t === "@me" ? "tu Vercel personal" : tm && tm.name ? tm.name : t; }
+  return t;
 }
-const grantIcon = (g) => g.startsWith("files:") ? "folder" : g.startsWith("cli:") ? "term" : "plug";
+// grantGlyph is a permission's icon: the service's own logo when it has one.
+function grantGlyph(g, size = 12) {
+  const k = g.slice(0, g.indexOf(":")), t = g.slice(g.indexOf(":") + 1);
+  const brand = k === "github" || k === "vercel" ? k : k === "cli" && LIT[t] ? t : "";
+  if (brand) return glyph(brand, size, true, false);
+  return ic(k === "files" ? "folder" : k === "mcp" ? "plug" : "term", DIM, size);
+}
+const grantChip = (g) => `<span class="chip">${grantGlyph(g)}${esc(grantLabel(g))}</span>`;
+// permKeys shows permissions as keys, one per service: GitHub with its organizations, Vercel with its teams…
+function permKeys(gs) {
+  const groups = new Map();
+  for (const g of sortGrants(gs)) {
+    const k = g.slice(0, g.indexOf(":")), t = g.slice(g.indexOf(":") + 1);
+    const key = k === "cli" ? "cli:" + t : k;
+    if (!groups.has(key)) groups.set(key, { icon: grantGlyph(g, 13), vals: [] });
+    groups.get(key).vals.push(k === "cli" ? grantLabel(g) : grantLabel(g).replace(/^tu (GitHub|Vercel) personal$/, "personal"));
+  }
+  return [...groups.values()].map((x) => `<span class="pk"><span class="pk-i">${x.icon}</span><span class="pk-v">${x.vals.map((v) => `<span>${esc(v)}</span>`).join("<i></i>")}</span></span>`).join("");
+}
+// sortGrants groups permissions like the dialog does: folders, GitHub, Vercel, other CLIs, MCP; "all" first, personal last.
+const GRANT_ORDER = ["files", "github", "vercel", "cli", "mcp"];
+const sortGrants = (gs) => [...gs].sort((a, b) => {
+  const ka = GRANT_ORDER.indexOf(a.split(":")[0]), kb = GRANT_ORDER.indexOf(b.split(":")[0]);
+  const rank = (g) => (g.endsWith(":*") ? 0 : g.endsWith(":@me") ? 2 : 1);
+  return ka - kb || rank(a) - rank(b) || grantLabel(a).localeCompare(grantLabel(b));
+});
 const hasAccess = (p) => p.onboarded && p.grants.length && !p.suspended;
+const initials = (n) => n.trim().split(/\s+/).slice(0, 2).map((w) => w[0] || "").join("").toUpperCase();
+// avatar: their picture over their initials (the picture disappears if it fails), with the state light in the corner.
+const avatar = (p, col, lit) => `<span class="av">${esc(initials(p.name))}${p.avatar ? `<img src="/api/people/${encodeURIComponent(p.name)}/avatar?v=${encodeURIComponent(p.avatar)}" alt="" loading="lazy" onerror="this.remove()">` : ""}${led(col, lit)}</span>`;
 function renderTeam() {
   const t = TEAM; if (!t) return;
   const people = t.people, active = people.filter(hasAccess).length, sus = people.filter((p) => p.suspended).length, live = people.filter((p) => p.live).length;
-  setHTML($("team-counts"), `<span><span class="px" style="color:${BLU}">${people.length + (t.contacts || []).length}</span>contactos</span><span><span class="px" style="color:${GRN}">${active}</span>con acceso</span><span><span class="px" style="color:${AMB}">${live}</span>en sesión</span><span><span class="px" style="color:${RED}">${sus}</span>${sus === 1 ? "suspendido" : "suspendidos"}</span>
-    ${active ? `<button class="btn danger${isArmed("sus-all") ? " armed" : ""}" data-team="sus-all" style="align-self:center;margin-left:6px">${ic("power", isArmed("sus-all") ? "#1b0707" : "#f4a3a3", 14)}${isArmed("sus-all") ? "¿suspender a todos?" : "Cortar todo acceso"}</button>` : ""}`);
-  setHTML($("team-note"), t.totp ? `${ic("lock", DIM, 12)}el onboarding pide tu código` : `${ic("warn", AMB, 12)}sin app autenticadora: nada pide tu código`);
+  const stat = (n, c, label) => `<div class="stat"><span class="px" style="color:${n ? c : OFF}">${n}</span>${label}</div>`;
+  setHTML($("team-levels"), levelsHTML(false));
+  setHTML($("team-counts"), `<div class="tstrip">` + stat(people.length + (t.contacts || []).length, BLU, "contactos") + stat(active, GRN, "con acceso") + stat(live, AMB, "en sesión") + stat(sus, RED, sus === 1 ? "suspendido" : "suspendidos") + `</div>
+    ${active ? `<button class="btn danger${isArmed("sus-all") ? " armed" : ""}" data-team="sus-all" >${ic("power", isArmed("sus-all") ? "#1b0707" : "#f4a3a3", 14)}${isArmed("sus-all") ? "¿suspender a todos?" : "Cortar todo acceso"}</button>` : ""}`);
+  setHTML($("team-note"), t.totp ? `<span class="pill">${ic("lock", DIM, 11)}el onboarding pide tu código</span>` : `<span class="pill" style="color:${AMB}">${ic("warn", AMB, 11)}sin app autenticadora: nada pide tu código</span>`);
   const rows = people.map((p) => {
     const col = p.suspended ? RED : STATE_COL[p.state] || (p.state.startsWith("activo") ? GRN : MUT);
-    const rmKey = "rm-" + p.name;
-    const chips = p.grants.length ? p.grants.map((g) => `<span class="chip">${ic(grantIcon(g), DIM, 12)}${esc(grantLabel(g))}</span>`).join("") : `<span class="m dim" style="font-size:12px">sin permisos · Mark lo conoce y puede escribirle</span>`;
+    const rmKey = "rm-" + p.name, n = esc(p.name);
+    const chips = p.grants.length ? permKeys(p.grants) : `<span class="m dim" style="font-size:12px">sin permisos · Mark lo conoce y puede escribirle</span>`;
     const auth = p.onboarded && p.grants.length ? (p.auth === "active" ? "autenticador activo" : p.auth === "pending" ? "autenticador sin activar" : p.auth === "expired" ? "QR vencido, reenvía" : "") : "";
-    const onb = p.grants.length && !p.suspended ? `<button class="btn sm${p.onboarded ? "" : " pri"}" data-team="onboard" data-name="${esc(p.name)}">${p.onboarded ? "Reenviar onboarding" : "Enviar onboarding"}</button>` : "";
     const [st1, st2] = p.state.split(", ");
-    return `<div class="person${p.suspended ? " sus" : ""}">${led(col, hasAccess(p))}
-      <div style="min-width:0"><div class="nm">${esc(p.name)}</div><div class="ph">${esc(p.phone)}</div></div>
-      <div class="stt" style="color:${p.suspended ? "#f4a3a3" : MUT}">${esc(st1)}${st2 || auth ? `<div class="dim" style="font-size:11px;margin-top:3px">${esc(st2 || auth)}</div>` : ""}</div>
-      <div class="acts">
-        <button class="btn ghost sm" data-team="grants" data-name="${esc(p.name)}">Permisos</button>${onb}
-        ${!p.onboarded ? "" : p.suspended ? `<button class="btn sm" data-team="resume" data-name="${esc(p.name)}">Reactivar</button>` : `<button class="btn ghost sm" data-team="suspend" data-name="${esc(p.name)}">Suspender</button>`}
-        <button class="btn ghost sm${isArmed(rmKey) ? " armed" : ""}" data-team="rm" data-name="${esc(p.name)}">${isArmed(rmKey) ? "¿quitar?" : "Quitar"}</button></div>
+    const meta = [esc(p.phone), p.github ? "@" + esc(p.github) : "", esc(st2 || auth)].filter(Boolean).join("<i>·</i>");
+    const onb = p.grants.length && !p.suspended ? `<button class="btn sm${p.onboarded ? "" : " pri"}" data-team="onboard" data-name="${n}">${ic("send", p.onboarded ? MUT : "#1b1407", 13)}${p.onboarded ? "Reenviar onboarding" : "Enviar onboarding"}</button>` : "";
+    const pause = !p.onboarded ? "" : p.suspended ? `<button class="btn sm" data-team="resume" data-name="${n}">Reactivar</button>` : `<button class="btn ghost sm ibtn" data-team="suspend" data-name="${n}" title="Suspender a ${n}" aria-label="Suspender">${ic("power", MUT, 14)}</button>`;
+    const rm = isArmed(rmKey) ? `<button class="btn ghost sm armed" data-team="rm" data-name="${n}">¿quitar?</button>` : `<button class="btn ghost sm ibtn" data-team="rm" data-name="${n}" title="Quitar a ${n} de la agenda" aria-label="Quitar">${ic("x", MUT, 14)}</button>`;
+    return `<div class="person${p.suspended ? " sus" : ""}">${avatar(p, col, hasAccess(p))}
+      <div style="min-width:0"><div class="nm"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${n}</span><span class="badge" style="color:${col}">${esc(p.suspended ? "suspendido" : st1)}</span></div><div class="ph">${meta}</div></div>
+      <div class="acts"><button class="btn sm" data-team="grants" data-name="${n}">${ic("key", MUT, 13)}Permisos</button>${onb}${pause}${rm}</div>
       <div class="chips">${chips}</div></div>`;
   });
-  (t.contacts || []).forEach((c) => rows.push(`<div class="person">${led(BLU, false)}<div style="min-width:0"><div class="nm">${esc(c.name)}</div><div class="ph">${esc(c.phone)}</div></div>
-      <div class="stt">solo contacto<div class="dim" style="font-size:11px;margin-top:3px">en config.yaml</div></div><div></div></div>`));
+  (t.contacts || []).forEach((c) => rows.push(`<div class="person">${avatar({ name: c.name }, BLU, false)}<div style="min-width:0"><div class="nm">${esc(c.name)}<span class="badge" style="color:${BLU}">solo contacto</span></div><div class="ph">${esc(c.phone)}<i>·</i>en config.yaml</div></div><div></div></div>`));
   setHTML($("people"), rows.join("") || `<div class="empty">Nadie todavía. Agrega a alguien arriba con su número de WhatsApp: no se le avisa nada.</div>`);
   const form = $("team-form");
   if (!form.querySelector("input")) {
@@ -1150,14 +1280,14 @@ function renderTeam() {
       <div style="min-width:0"><div style="font-weight:600">${esc(c.name)}<span class="m dim" style="font-size:11px;font-weight:400;margin-left:8px">${c.app ? "" : "config.yaml"}</span></div><div class="m dim" style="font-size:11.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.cut ? "cortada para todos" : (c.people && c.people.length ? "la usan: " + esc(c.people.join(", ")) : "solo tú") + " · " + esc(c.target)}</div></div>
       <div style="display:flex;gap:4px">${c.app ? `<button class="btn ghost sm" data-team="edit-conn" data-name="${esc(c.name)}">editar</button><button class="btn ghost sm${isArmed("del-conn-" + c.name) ? " armed" : ""}" data-team="del-conn" data-name="${esc(c.name)}">${isArmed("del-conn-" + c.name) ? "¿quitar?" : "quitar"}</button>` : ""}<button class="btn ghost sm" data-team="catalog" data-name="${esc(c.name)}" title="Qué hace cada herramienta y cómo se clasifica">herramientas</button></div>
       ${c.cut ? `<button class="btn sm" data-team="uncut" data-name="${esc(c.name)}">Restaurar</button>` : `<button class="btn danger sm" data-team="cut" data-name="${esc(c.name)}">${ic("x", "#f4a3a3", 13)}Cortar</button>`}</div>`).join("")
-    : `<div class="empty">Ninguna todavía. Una conexión es un servidor MCP (tu panel de admin, deploys…); se la das a alguien desde sus permisos.</div>`);
+    : `<div class="emptyc"><span class="lv-i" style="background:#ffffff0d">${ic("plug", MUT, 14)}</span><b>Sin conexiones</b><p>Una conexión es un servidor MCP: tu panel de admin, deploys… Se la das a alguien desde sus permisos.</p><button class="btn sm" data-team="new-conn">${ic("plus", TXT, 13)}Agregar conexión</button></div>`);
 }
 // ---------- permissions, onboarding and connections made in the window ----------
 // formDlg shows a form in the dialog; save(form) resolves to an error text, or "" when done.
 function formDlg(title, body, save, okText = "Guardar", needCode = TEAM && TEAM.totp, codeNote = "") {
   setHTML($("dlg-card"), `<div class="px" style="font-size:18px">${esc(title)}</div>
     <form id="dlg-form" autocomplete="off" style="display:grid;gap:14px;margin-top:18px">${body}
-      ${needCode ? `<label class="fl">Código de tu app autenticadora${codeNote ? `<span class="dim" style="font-size:11px">${esc(codeNote)}</span>` : ""}<input class="inp code" name="code" inputmode="numeric" maxlength="6" placeholder="······" style="height:44px;margin:0"></label>` : ""}
+      ${needCode ? `<section class="pg"><div class="pg-hd">${ic("shield", MUT, 16)}<b>Tu código</b><span>${esc(codeNote || "de tu app autenticadora")}</span></div><div class="pg-bd" style="justify-content:center;padding:16px 14px">${otpHTML("code")}</div></section>` : ""}
       <div class="m" id="dlg-err" style="color:${RED};font-size:12.5px;min-height:0"></div>
       <div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" class="btn" data-dlg="0">Cancelar</button><button class="btn pri">${esc(okText)}</button></div></form>`);
   $("dlg").classList.remove("gone");
@@ -1169,7 +1299,7 @@ function formDlg(title, body, save, okText = "Guardar", needCode = TEAM && TEAM.
     const btn = f.querySelector(".btn.pri"); btn.disabled = true;
     const err = await save(f);
     btn.disabled = false;
-    if (err) { $("dlg-err").textContent = err; const c = f.querySelector("[name=code]"); if (c) c.value = ""; return; }
+    if (err) { $("dlg-err").textContent = err; otpClear(f); return; }
     closeDlg(true); loadTeam();
   };
 }
@@ -1178,22 +1308,32 @@ async function send(path, body) {
   try { await post(path, body); return ""; } catch (x) { return errText(x); }
 }
 const ckBox = (value, label, on, hint) => `<label class="ck"><input type="checkbox" class="cb" name="g" value="${esc(value)}"${on ? " checked" : ""}><span>${esc(label)}${hint ? `<span class="dim" style="display:block;font-size:11px;margin-top:2px">${esc(hint)}</span>` : ""}</span></label>`;
+// tg is one permission as a toggle chip; cls: "all" (every org/team), "me" (the owner's own), "one".
+const tg = (value, label, on, { icon = "", sub = "", title = "", cls = "one" } = {}) =>
+  `<label class="tg ${cls}"${title ? ` title="${esc(title)}"` : ""}><input type="checkbox" name="g" value="${esc(value)}"${on ? " checked" : ""}><span>${icon}${esc(label)}${sub ? `<em>${esc(sub)}</em>` : ""}</span></label>`;
+const pgroup = (icon, title, note, body) => `<section class="pg"><div class="pg-hd">${icon}<b>${title}</b>${note ? `<span>${note}</span>` : ""}</div><div class="pg-bd">${body || `<span class="none">ninguna todavía</span>`}</div></section>`;
 function grantsForm(p) {
-  const o = TEAM.options, has = (g) => p.grants.includes(g);
-  const group = (title, items, note) => `<div class="fl">${title}${note ? `<span class="dim" style="font-size:11px">${note}</span>` : ""}<div class="ckgrid">${items || `<span class="dim" style="font-size:12px">ninguno</span>`}</div></div>`;
+  const o = TEAM.options, has = (g) => p.grants.some((x) => x.toLowerCase() === g.toLowerCase());
+  const accounts = (kind, all, items, meName) => [tg(kind + ":*", all, has(kind + ":*"), { cls: "all", title: "también las que agregues después" })]
+    .concat(items).concat(meName ? [tg(kind + ":@me", "personal", has(kind + ":@me"), { cls: "me", sub: meName, title: "tu cuenta personal: solo si la marcas" })] : []).join("");
   formDlg("Permisos de " + p.name, `
-    ${group("Carpetas", (o.folders || []).map((f) => ckBox("files:" + f.path, f.label, p.grants.some((g) => g.toLowerCase() === ("files:" + f.path).toLowerCase()), f.path)).join(""), "Lee y edita dentro de esa carpeta y sus subcarpetas. La lista sale de team_folders en tu config.")}
-    ${group("Terminal", (o.clis || []).map((c) => ckBox("cli:" + c.key, c.name, has("cli:" + c.key))).join(""), "Corren con tus sesiones: tus repos y cuentas personales quedan fuera.")}
-    ${group("Conexiones MCP", (o.conns || []).map((c) => ckBox("mcp:" + c, c, has("mcp:" + c))).join(""))}
-    <p class="m dim" style="font-size:11.5px;line-height:1.55">Libre: leer, abrir issues y PRs, comentar, editar sus archivos. Con <b>su</b> código: merge, revisar o aprobar PRs, releases, workflows y todo deploy. Solo tú: borrar, renombrar, invitar, ajustes y secretos.<br>${p.onboarded ? "Los cambios aplican en su siguiente acción. No se le avisa: reenvía el onboarding si quieres que sepa." : "No se le avisa nada hasta que le envíes el onboarding."}</p>`,
-    (f) => send("/api/people/" + encodeURIComponent(p.name) + "/grants", { grants: [...f.querySelectorAll("[name=g]:checked")].map((c) => c.value), code: fval(f, "code") }),
+    <label class="fl">Usuario de GitHub<span class="dim" style="font-size:11px">Para encontrar sus PRs y firmar sus commits. Opcional.</span>
+      <span style="position:relative;display:block"><span style="position:absolute;left:12px;top:11px">${glyph("github", 15, true, false)}</span><input class="inp" name="github" value="${esc(p.github || "")}" placeholder="usuario" autocomplete="off" style="margin:0;padding-left:36px"></span></label>
+    ${pgroup(ic("folder", MUT, 16), "Carpetas", "lee y edita adentro · git solo lee", (o.folders || []).map((f) => tg("files:" + f.path, f.label, has("files:" + f.path), { icon: ic("folder", DIM, 13), title: f.path })).join(""))}
+    ${pgroup(glyph("github", 16, true, false), "GitHub", "por organización", accounts("github", "todas", (o.orgs || []).map((n) => tg("github:" + n, n, has("github:" + n))), o.github_me))}
+    ${pgroup(glyph("vercel", 15, true, false), "Vercel", "por equipo", accounts("vercel", "todos", (o.teams || []).map((t) => tg("vercel:" + t.slug, t.name || t.slug, has("vercel:" + t.slug), { sub: t.name && t.name !== t.slug ? t.slug : "" })), o.vercel_me))}
+    ${pgroup(ic("term", MUT, 16), "Otras terminales", "", (o.clis || []).map((c) => tg("cli:" + c.key, c.name.replace(/ CLI$/, ""), has("cli:" + c.key), { icon: LIT[c.key] ? glyph(c.key, 13, true, false) : "" })).join(""))}
+    ${pgroup(ic("plug", MUT, 16), "Conexiones MCP", "", (o.conns || []).map((c) => tg("mcp:" + c, c, has("mcp:" + c), { icon: ic("plug", DIM, 13) })).join(""))}
+    ${levelsHTML(true)}
+    <div class="hint">${ic("bell", DIM, 14)}<span>${p.onboarded ? "Los cambios aplican en su siguiente acción y no se le avisan. Reenvía el onboarding si quieres que sepa." : "No se le avisa nada hasta que le envíes el onboarding."}</span></div>`,
+    (f) => send("/api/people/" + encodeURIComponent(p.name) + "/grants", { grants: [...f.querySelectorAll("[name=g]:checked")].map((c) => c.value), code: fval(f, "code"), github: fval(f, "github") }),
     "Guardar", p.onboarded && TEAM.totp, "solo si agregas permisos");
 }
 function onboardForm(p) {
   const fresh = p.auth !== "active";
   formDlg((p.onboarded ? "Reenviar" : "Enviar") + " onboarding a " + p.name, `
     <div class="tx" style="margin-top:0">Mark le escribe por WhatsApp: se presenta como tu asistente y le dice a qué tiene acceso:</div>
-    <div class="chips">${p.grants.map((g) => `<span class="chip">${ic(grantIcon(g), DIM, 12)}${esc(grantLabel(g))}</span>`).join("")}</div>
+    <div class="chips">${sortGrants(p.grants).map(grantChip).join("")}</div>
     ${fresh ? `<div class="tx">También le manda un QR para su app autenticadora: con ese código confirma las acciones sensibles. El QR se borra del chat al activarlo, o en 24 h si no lo activa (y deja de servir).</div>`
       : `<label class="ck"><input type="checkbox" class="cb" name="renew"><span>Renovar su autenticador<span class="dim" style="display:block;font-size:11px;margin-top:2px">El actual deja de servir y le llega un QR nuevo.</span></span></label>`}`,
     async (f) => {
@@ -1399,12 +1539,24 @@ document.addEventListener("submit", async (e) => {
   loadState();
 });
 // One digit per box: advance on type, go back on Backspace, spread a pasted code, send when full.
-function otpFull(box) { if ([...box.querySelectorAll("input")].every((i) => i.value)) document.querySelector(`[data-approve="${box.dataset.otp}"]`).click(); }
+// In a dialog the boxes fill a hidden input (the code), and a full code submits it.
+const otpDigits = (box) => [...box.querySelectorAll("input:not([type=hidden])")];
+const otpHTML = (name, id) => `<div class="otp n" data-otp-dlg><input type="hidden"${name ? ` name="${name}"` : ""}${id ? ` id="${id}"` : ""}>${'<input inputmode="numeric" maxlength="1" autocomplete="one-time-code" aria-label="Dígito del código">'.repeat(6)}</div>`;
+function otpClear(root) { const box = root && root.querySelector(".otp"); if (!box) return; otpDigits(box).forEach((i) => (i.value = "")); const h = box.querySelector("input[type=hidden]"); if (h) h.value = ""; otpDigits(box)[0].focus(); }
+function otpFull(box) {
+  const ins = otpDigits(box), code = ins.map((i) => i.value).join("");
+  const h = box.querySelector("input[type=hidden]"); if (h) h.value = code;
+  if (code.length < ins.length) return;
+  if (box.dataset.otp) return document.querySelector(`[data-approve="${box.dataset.otp}"]`).click();
+  const form = box.closest("form");
+  if (form) return form.requestSubmit();
+  closeDlg(code);
+}
 document.addEventListener("input", (e) => {
   const box = e.target.closest(".otp"); if (!box) return;
   const digits = e.target.value.replace(/\D/g, "");
   if (digits.length > 1) {
-    const ins = [...box.querySelectorAll("input")];
+    const ins = otpDigits(box);
     let k = ins.indexOf(e.target);
     for (const ch of digits) { if (k >= ins.length) break; ins[k++].value = ch; }
     (ins[Math.min(k, ins.length - 1)]).focus();
@@ -1416,14 +1568,15 @@ document.addEventListener("input", (e) => {
 });
 document.addEventListener("keydown", (e) => {
   const box = e.target.closest && e.target.closest(".otp");
-  if (box && e.key === "Backspace" && !e.target.value && e.target.previousElementSibling) { e.target.previousElementSibling.focus(); e.target.previousElementSibling.value = ""; e.preventDefault(); }
+  const prev = e.target.previousElementSibling;
+  if (box && e.key === "Backspace" && !e.target.value && prev && prev.type !== "hidden") { prev.focus(); prev.value = ""; e.preventDefault(); }
 });
 document.addEventListener("paste", (e) => {
   const box = e.target.closest && e.target.closest(".otp"); if (!box) return;
   const digits = (e.clipboardData.getData("text") || "").replace(/\D/g, "").slice(0, 6);
   if (!digits) return;
   e.preventDefault();
-  box.querySelectorAll("input").forEach((i, k) => (i.value = digits[k] || ""));
+  otpDigits(box).forEach((i, k) => (i.value = digits[k] || ""));
   otpFull(box);
 });
 window.addEventListener("resize", () => { fitBoard(); renderTimeline(); });

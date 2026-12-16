@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"mime"
 	"net/http"
@@ -83,6 +84,8 @@ type Client struct {
 	onlineOnce    sync.Once
 	ownerMu       sync.RWMutex
 	ownerJID      types.JID // where messages to the owner go (resolved on connect)
+	// OnPicture hears that someone changed or removed their profile picture (phone number).
+	OnPicture func(phone string)
 	// QRPage, when set, also shows the login QR as a local page; OpenPage opens it once.
 	QRPage   *qrpage.Page
 	OpenPage func(path string) error
@@ -432,6 +435,14 @@ func (c *Client) onEvent(evt any) {
 				}
 			}()
 		})
+	case *events.Picture:
+		if c.OnPicture != nil {
+			go func() {
+				if phone := c.phoneOfJID(context.Background(), v.JID); phone != "" {
+					c.OnPicture(phone)
+				}
+			}()
+		}
 	case *events.Disconnected:
 		c.log.Warn("whatsapp disconnected; whatsmeow will reconnect")
 		c.state("disconnected")
@@ -612,6 +623,47 @@ func (c *Client) phoneOfJID(ctx context.Context, jid types.JID) string {
 		}
 	}
 	return ""
+}
+
+// ErrNoPicture: the person has no profile picture, or doesn't show it to Mark's number.
+var ErrNoPicture = errors.New("no profile picture visible")
+
+// ProfilePicture downloads someone's profile picture. With the id of the one
+// already saved, it returns (nil, that id, nil) when it hasn't changed.
+func (c *Client) ProfilePicture(ctx context.Context, phone, existingID string) ([]byte, string, error) {
+	if !c.cli.IsConnected() {
+		return nil, "", ErrNotConnected
+	}
+	jid, err := c.jidFor(ctx, phone)
+	if err != nil {
+		return nil, "", err
+	}
+	info, err := c.cli.GetProfilePictureInfo(ctx, jid, &whatsmeow.GetProfilePictureParams{ExistingID: existingID})
+	switch {
+	case errors.Is(err, whatsmeow.ErrProfilePictureNotSet), errors.Is(err, whatsmeow.ErrProfilePictureUnauthorized):
+		return nil, "", ErrNoPicture
+	case err != nil:
+		return nil, "", err
+	case info == nil:
+		return nil, existingID, nil // unchanged
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, info.URL, nil)
+	if err != nil {
+		return nil, "", err
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, "", fmt.Errorf("profile picture: HTTP %d", resp.StatusCode)
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 5<<20))
+	if err != nil {
+		return nil, "", err
+	}
+	return data, info.ID, nil
 }
 
 // ErrNotConnected is returned when sending before WhatsApp connects.

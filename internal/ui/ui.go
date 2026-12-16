@@ -29,6 +29,9 @@ var indexHTML []byte
 // fonts are the window's typefaces (SIL OFL, licenses next to them); the page's
 // CSP allows no outside origin, so they are served from here.
 //
+//go:embed icon.png
+var icon []byte
+
 //go:embed fonts/*.woff2
 var fonts embed.FS
 
@@ -44,7 +47,9 @@ type Bridge interface {
 	Team() (bridge.TeamView, error)
 	SavePerson(name, phone, code string) (store.Person, error)
 	SetGrants(name string, grants []string, code string) error
+	SetGitHub(name, login string) error
 	SendOnboarding(name string, renew bool, code string) (string, error)
+	Avatar(name string) (string, error)
 }
 
 // ConnIn is an MCP connection made in the window. The token goes to the
@@ -147,9 +152,11 @@ func (s *Server) Start(ctx context.Context, dataDir string) error {
 	mux.HandleFunc("POST /api/people", s.savePerson)
 	mux.HandleFunc("POST /api/people/{name}/grants", s.setGrants)
 	mux.HandleFunc("POST /api/people/{name}/onboarding", s.onboarding)
+	mux.HandleFunc("GET /api/people/{name}/avatar", s.avatar)
 	mux.HandleFunc("POST /api/connections", s.saveConn)
 	mux.HandleFunc("DELETE /api/connections/{name}", s.deleteConn)
 	mux.HandleFunc("GET /fonts/{file}", s.font)
+	mux.HandleFunc("GET /icon.png", s.icon)
 	s.srv = &http.Server{Handler: s.guard(mux), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		if err := s.srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -247,6 +254,13 @@ func (s *Server) state(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, map[string]any{"now": time.Now(), "bridge": s.Bridge.Snapshot(), "system": system, "today": t}, err)
 }
 
+// icon is the app icon (brand/mark-icon.png), at the heart of the system view.
+func (s *Server) icon(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Cache-Control", "private, max-age=86400")
+	_, _ = w.Write(icon)
+}
+
 func (s *Server) font(w http.ResponseWriter, r *http.Request) {
 	b, err := fonts.ReadFile("fonts/" + r.PathValue("file"))
 	if err != nil || !strings.HasSuffix(r.PathValue("file"), ".woff2") {
@@ -255,6 +269,29 @@ func (s *Server) font(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "font/woff2")
 	_, _ = w.Write(b)
+}
+
+// avatar serves someone's profile picture (WhatsApp's or GitHub's); 404 when
+// there is none, and the window shows their initials.
+func (s *Server) avatar(w http.ResponseWriter, r *http.Request) {
+	path, err := s.Bridge.Avatar(r.PathValue("name"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	ct := http.DetectContentType(data)
+	if !strings.HasPrefix(ct, "image/") {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", ct)
+	w.Header().Set("Cache-Control", "private, max-age=86400") // the page adds ?v= when it changes
+	_, _ = w.Write(data)
 }
 
 // kill is the window's stop-everything switch; resuming needs /start from WhatsApp.
@@ -500,10 +537,17 @@ func (s *Server) setGrants(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Grants []string `json:"grants"`
 		Code   string   `json:"code"`
+		GitHub *string  `json:"github"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 16<<10)).Decode(&in); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
+	}
+	if in.GitHub != nil {
+		if err := s.Bridge.SetGitHub(r.PathValue("name"), *in.GitHub); err != nil {
+			fail(w, err)
+			return
+		}
 	}
 	if err := s.Bridge.SetGrants(r.PathValue("name"), in.Grants, in.Code); err != nil {
 		fail(w, err)

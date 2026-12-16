@@ -34,18 +34,19 @@ type Person struct {
 	Reason    string
 	Added     time.Time
 	Onboarded time.Time // zero until the owner sends the onboarding
+	GitHub    string    // their GitHub login ("" if unknown)
 }
 
 // ErrNoPerson is returned when the agenda has no such person.
 var ErrNoPerson = errors.New("no such person in the agenda")
 
-const personCols = `id, name, phone, role, suspended, reason, added_at, onboarded_at`
+const personCols = `id, name, phone, role, suspended, reason, added_at, onboarded_at, github`
 
 func scanPerson(row interface{ Scan(...any) error }) (Person, error) {
 	var p Person
 	var susp int
 	var added, onboarded int64
-	err := row.Scan(&p.ID, &p.Name, &p.Phone, &p.Role, &susp, &p.Reason, &added, &onboarded)
+	err := row.Scan(&p.ID, &p.Name, &p.Phone, &p.Role, &susp, &p.Reason, &added, &onboarded, &p.GitHub)
 	if errors.Is(err, sql.ErrNoRows) {
 		return p, ErrNoPerson
 	}
@@ -74,6 +75,17 @@ func (s *Store) AddPerson(name, phone, role string) (Person, error) {
 // PersonByName finds someone by name (case-insensitive).
 func (s *Store) PersonByName(name string) (Person, error) {
 	return scanPerson(s.db.QueryRow(`SELECT `+personCols+` FROM people WHERE name = ?`, strings.TrimSpace(name)))
+}
+
+// SetGitHub saves someone's GitHub login.
+func (s *Store) SetGitHub(id int64, login string) error {
+	_, err := s.db.Exec(`UPDATE people SET github = ? WHERE id = ?`, strings.TrimSpace(login), id)
+	return err
+}
+
+// PersonByID finds someone by id.
+func (s *Store) PersonByID(id int64) (Person, error) {
+	return scanPerson(s.db.QueryRow(`SELECT `+personCols+` FROM people WHERE id = ?`, id))
 }
 
 // PersonByPhone finds someone by canonical phone.

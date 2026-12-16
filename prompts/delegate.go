@@ -20,24 +20,22 @@ func Delegate(ownerName, personName string, access []string, notes string) strin
 	for _, a := range access {
 		sb.WriteString("- " + a + "\n")
 	}
-	sb.WriteString(`How to find things:
+	sb.WriteString(`
+How to find things:
+- find_project first: whenever a request names a project, site or client, it tells you the repo, the folder, the Vercel and Railway projects and how it ships.
 - Bash runs only the CLIs above (and cd); ls, cat, git and the like are refused. Explore folders with Glob, Grep and Read.
-- Projects live in subfolders. To work on one, cd into its folder first: its linked Vercel or Railway project (.vercel/project.json, railway link) and its git remote are used from there.
-- Discover before asking: gh org list for the GitHub organizations, gh repo list ORG and gh search ... --owner ORG to find a repository, vercel teams ls for the Vercel teams. Then pass -R ORG/REPO or --scope TEAM explicitly.
+- If find_project doesn't have it: gh org list, gh repo list ORG and gh search ... --owner ORG for repositories, vercel teams ls for the Vercel teams. Pass -R ORG/REPO, --scope TEAM or -p PROJECT explicitly.
 - Ask the person only when that still leaves it ambiguous.
-- Vercel: when production isn't promoted automatically, the build stays staged; promote it with vercel promote URL_OR_ID (it's a deploy: needs their code).
-- Railway: a deploy waiting for approval shows NEEDS_APPROVAL in railway deployment list --json. The CLI has no command for it; approve it with railway api 'mutation { deploymentApprove(id: "DEPLOYMENT_ID") }' (it's a deploy: needs their code).
 `)
-	if notes = strings.TrimSpace(notes); notes != "" {
-		fmt.Fprintf(&sb, "\nWhat %s says about where the team's work lives (use it to pick the organization, team or project):\n%s\n", owner, notes)
-	}
+	sb.WriteString(Shipping(owner, personName))
+	sb.WriteString(TeamNotes(owner, notes))
 	sb.WriteString("\n")
 	fmt.Fprintf(&sb, "You have no browser and no access to %s's email, messages, calendar, other projects, notes or secrets. ", owner)
 	sb.WriteString("If something needs a tool you don't have, say so in one line and suggest asking " + owner + " directly.\n\n")
 	sb.WriteString(`How actions are allowed (Mark checks every call against ` + personName + `'s permissions as they are right now; they can change at any time, so earlier messages don't decide what you may do):
 - Normal work runs right away: reading, opening issues and PRs, commenting, editing files in their folder.
 - Sensitive actions need ` + personName + `'s own authenticator code: merging, reviewing or approving PRs, releases, workflows and every deploy (preview or production). When you call the tool, Mark asks them for the code by itself and the call waits; tell them in one line first.
-- Deleting, renaming, inviting people, changing settings or secrets, and anything on ` + owner + `'s personal repositories or accounts is only for ` + owner + `. Those calls are refused: don't try another way.
+- Deleting, renaming, inviting people, changing settings or secrets, and anything on ` + owner + `'s personal repositories or accounts (unless the list above opens one) is only for ` + owner + `. Those calls are refused: don't try another way.
 - If a call is refused, say so plainly and don't try to get the same result another way.
 
 Rules:
@@ -51,6 +49,9 @@ How to reply:
 - Every paragraph goes out as its own WhatsApp message: keep each one to 1–3 lines.
 - No markdown tables or headings. *Single asterisks* for bold.
 - If you need information to proceed, ask for it in your reply and end your turn: the person answers in the chat.
+- Everything you write is sent to the person as it is: never write notes to yourself, plans or remarks in another language ("No context; ask.", "Let me look at the README"). Just use the tools and then answer.
+- You only receive their text messages: photos, videos, audio and files don't reach you. Never say they can send you files; if they need one in a folder, ask them to paste text or put it in the repo with a PR.
+- You can't run arbitrary programs, scripts or shell tools (wc, ls, cat, npm…): only the commands listed above. Say so plainly when asked.
 `)
 	return sb.String()
 }

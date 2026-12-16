@@ -2,6 +2,7 @@ package bridge
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -27,7 +28,7 @@ type fakeDelegates struct {
 	closed  int
 }
 
-func (f *fakeDelegates) Open(id int64, conns []string, approve mcpserver.ApproveFunc) (string, []string, func(), error) {
+func (f *fakeDelegates) Open(id int64, conns []string, approve mcpserver.ApproveFunc, _ mcpserver.FindFunc) (string, []string, func(), error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.approve[id] = approve
@@ -184,7 +185,7 @@ func TestOnboarding(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.waitMsg(t, "Soy *Mark*, el asistente de Alex. Desde ahora puedes pedirme cosas")
-	h.waitMsg(t, "GitHub CLI")
+	h.waitMsg(t, "• GitHub: todas las organizaciones de Alex")
 	h.waitMsg(t, "guardar este número en tus contactos (por ejemplo, *Mark Alex*)")
 	h.waitMsg(t, "[image to 525512345678]")
 	h.waitMsg(t, "va en el siguiente mensaje")
@@ -210,7 +211,7 @@ func TestOnboarding(t *testing.T) {
 		len(req.AddDirs) != 1 || req.AddDirs[0] != h.b.cfg.DataDir {
 		t.Fatalf("tools %v, dirs %v", req.Tools, req.AddDirs)
 	}
-	if !strings.Contains(req.SystemPrompt, "Sam") || !strings.Contains(req.SystemPrompt, "GitHub CLI") {
+	if !strings.Contains(req.SystemPrompt, "Sam") || !strings.Contains(req.SystemPrompt, "GitHub (gh)") {
 		t.Fatalf("system prompt: %s", req.SystemPrompt)
 	}
 
@@ -412,7 +413,13 @@ func TestProjectGrantsBecomeFolders(t *testing.T) {
 	_ = h.b.Store.SetGrants(p.ID, []string{"files:mark", "cli:gh"})
 	h.b.migrateGrants()
 	g, _ := h.b.Store.Grants(p.ID)
-	if len(g) != 2 || !strings.HasPrefix(g[1], "files:") || !grants.SameDir(strings.TrimPrefix(g[1], "files:"), h.b.cfg.Projects["mark"]) {
+	var dir string
+	for _, x := range g {
+		if d, ok := strings.CutPrefix(x, "files:"); ok {
+			dir = d
+		}
+	}
+	if len(g) != 2 || !slices.Contains(g, "github:*") || !grants.SameDir(dir, h.b.cfg.Projects["mark"]) {
 		t.Fatalf("grants: %v", g)
 	}
 	if len(h.b.accessOf(p).Folders) != 1 {

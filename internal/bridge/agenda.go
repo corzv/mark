@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -114,6 +116,10 @@ func (b *Bridge) RemovePerson(name string) (store.Person, error) {
 		_ = b.Vault.Delete(personSecretName(p.ID))
 	}
 	b.forgetVerifier(p.ID)
+	// Their pictures go with them.
+	_ = os.Remove(b.waAvatar(p.ID))
+	_ = os.Remove(b.githubAvatar(p.ID))
+	_ = b.Store.Delete(avatarKey(p.ID))
 	b.contactsChanged()
 	return p, nil
 }
@@ -160,7 +166,7 @@ func (b *Bridge) agendaText() string {
 	live := b.delegateSessions()
 	for _, p := range people {
 		set := b.accessOf(p)
-		perms := strings.Join(accessLines(set), ", ")
+		perms := strings.Join(accessLines(set, b.grantsEnv().Owner, firstName(b.ownerLabel())), ", ")
 		if perms == "" {
 			perms = "sin permisos"
 		}
@@ -364,6 +370,8 @@ type PersonView struct {
 	Onboarded bool      `json:"onboarded"`
 	Auth      string    `json:"auth"` // "", pending, active, expired
 	Added     time.Time `json:"added"`
+	GitHub    string    `json:"github,omitempty"`
+	Avatar    string    `json:"avatar,omitempty"` // changes with the picture; "" when there is none
 }
 
 // ConnView is an MCP connection and whether it is cut.
@@ -387,6 +395,12 @@ type GrantOptions struct {
 	Folders []FolderOption   `json:"folders"`
 	CLIs    []grants.CLIInfo `json:"clis"`
 	Conns   []string         `json:"conns"`
+	// GitHub organizations and Vercel teams the owner can share; the owner's
+	// personal accounts go apart (GitHubMe, VercelMe: their names, "" if unknown).
+	Orgs     []string            `json:"orgs"`
+	Teams    []grants.VercelTeam `json:"teams"`
+	GitHubMe string              `json:"github_me"`
+	VercelMe string              `json:"vercel_me"`
 }
 
 // TeamView is the agenda and the connections, for the window.
@@ -414,7 +428,7 @@ func (b *Bridge) Team() (TeamView, error) {
 		auth, _ := b.Store.PersonAuth(p.ID)
 		isLive := slices.Contains(live, p.Name)
 		v.People = append(v.People, PersonView{Name: p.Name, Phone: displayPhone(p.Phone), Grants: append([]string{}, raw...), State: b.personState(p, set, isLive),
-			Suspended: p.Suspended, Reason: p.Reason, Live: isLive, Onboarded: !p.Onboarded.IsZero(), Auth: auth.State, Added: p.Added})
+			Suspended: p.Suspended, Reason: p.Reason, Live: isLive, Onboarded: !p.Onboarded.IsZero(), Auth: auth.State, Added: p.Added, GitHub: p.GitHub, Avatar: b.avatarVersion(p)})
 		for _, c := range set.Conns {
 			usedBy[c] = append(usedBy[c], p.Name)
 		}
@@ -438,6 +452,9 @@ func (b *Bridge) Team() (TeamView, error) {
 		v.Options.Folders = append(v.Options.Folders, FolderOption{Label: grants.Label(dir), Path: dir})
 	}
 	v.Options.CLIs = grants.CLIs
+	o := b.grantsEnv().Owner
+	v.Options.Orgs, v.Options.Teams = o.Orgs, o.SharedTeams()
+	v.Options.GitHubMe, v.Options.VercelMe = o.GitHub, o.Vercel
 	return v, nil
 }
 
@@ -472,12 +489,17 @@ func (b *Bridge) SetGrants(name string, list []string, code string) error {
 	if err != nil {
 		return err
 	}
-	var clean []string
+	var parsed []grants.Grant
 	for _, s := range list {
 		g, err := grants.Parse(s)
 		if err != nil {
 			return err
 		}
+		parsed = append(parsed, g)
+	}
+	parsed, _ = grants.Upgrade(parsed)
+	var clean []string
+	for _, g := range parsed {
 		switch g.Kind {
 		case grants.Files:
 			i := slices.IndexFunc(b.cfg.FolderOptions(), func(f string) bool { return grants.SameDir(f, g.Target) })
@@ -559,14 +581,24 @@ func (b *Bridge) migrateGrants() {
 	for _, p := range people {
 		old, _ := b.Store.Grants(p.ID)
 		changed := false
-		next := make([]string, 0, len(old))
+		var gs []grants.Grant
 		for _, raw := range old {
 			g, err := grants.Parse(raw)
-			if err == nil && g.Kind == grants.Files && !filepath.IsAbs(g.Target) {
+			if err != nil {
+				continue
+			}
+			if g.Kind == grants.Files && !filepath.IsAbs(g.Target) {
 				if dir, ok := b.cfg.Projects[g.Target]; ok {
 					g.Target, changed = filepath.Clean(dir), true
 				}
 			}
+			gs = append(gs, g)
+		}
+		// cli:gh and cli:vercel became organizations and teams.
+		gs, upgraded := grants.Upgrade(gs)
+		changed = changed || upgraded
+		next := make([]string, 0, len(gs))
+		for _, g := range gs {
 			next = append(next, g.String())
 		}
 		if changed {
@@ -643,6 +675,8 @@ func (b *Bridge) SavePerson(name, phone, code string) (store.Person, error) {
 	}
 	if !exists || moved {
 		b.contactsChanged()
+		_ = b.Store.Set(avatarKey(p.ID), "")
+		go b.refreshAvatar(p)
 	}
 	return p, nil
 }
@@ -683,3 +717,52 @@ func personErr(err error, usage string) string {
 	}
 	return "⚠️ " + err.Error()
 }
+
+// githubLogins tells the owner's session who is who on GitHub, so "Sam's PR"
+// finds its author.
+func (b *Bridge) githubLogins() string {
+	people, err := b.Store.People()
+	if err != nil {
+		return ""
+	}
+	var parts []string
+	for _, p := range people {
+		if p.GitHub != "" {
+			parts = append(parts, p.Name+" = "+p.GitHub)
+		}
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return "GitHub logins of people in the agenda (to find their PRs: --author LOGIN): " + strings.Join(parts, ", ") + ".\n"
+}
+
+// SetGitHub saves someone's GitHub login (no code needed: it opens nothing).
+func (b *Bridge) SetGitHub(name, login string) error {
+	login = strings.TrimPrefix(strings.TrimSpace(login), "@")
+	if login != "" && !githubLogin.MatchString(login) {
+		return fmt.Errorf("%q no parece un usuario de GitHub", login)
+	}
+	p, err := b.Store.PersonByName(name)
+	if err != nil {
+		return err
+	}
+	if p.GitHub == login {
+		return nil
+	}
+	if login != "" {
+		// Catch typos; if GitHub can't be reached, keep it anyway.
+		if _, err := b.githubID(login); errors.Is(err, errNoGitHubUser) {
+			return fmt.Errorf("%q no existe en GitHub", login)
+		}
+	}
+	if err := b.Store.SetGitHub(p.ID, login); err != nil {
+		return err
+	}
+	_ = os.Remove(b.githubAvatar(p.ID)) // the next one is theirs
+	b.refreshDelegate(p.ID)
+	b.contactsChanged()
+	return nil
+}
+
+var githubLogin = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$`)

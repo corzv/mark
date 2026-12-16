@@ -33,7 +33,37 @@ var SafeTools = []string{
 	"mcp__mark__ask_user", "mcp__mark__send_file", "mcp__mark__send_voice", "mcp__mark__recent_messages",
 	"mcp__mark__show_on_screen", "mcp__mark__list_secrets", "mcp__mark__write_secret_env",
 	"mcp__mark__gmail_search", "mcp__mark__gmail_read", "mcp__mark__gmail_draft",
-	"mcp__mark__notes_list", "mcp__mark__notes_add", "mcp__mark__notes_done",
+	"mcp__mark__notes_list", "mcp__mark__notes_add", "mcp__mark__notes_done", FindProjectTool,
+}
+
+// FindProjectTool looks a project up in Mark's index; it only reads.
+const FindProjectTool = "mcp__mark__find_project"
+
+// FindFunc answers a find_project search.
+type FindFunc func(query string) string
+
+// Projects is implemented by hosts that keep the project index.
+type Projects interface {
+	FindProject(query string) string
+}
+
+type findIn struct {
+	Query string `json:"query" jsonschema:"project, repo, Vercel or Railway name, domain or folder; a word or two is enough (shop, api, landing web)"`
+}
+
+const findDesc = "Find a project in the owner's index: its GitHub repo, local folder, the Vercel projects and Railway " +
+	"services that deploy it, their production branch, and whether production needs a manual step (deploy by hand, " +
+	"vercel promote, Railway approval). Call it FIRST whenever a request names a project, a site or a client, before " +
+	"searching folders or running gh/vercel/railway to find it."
+
+func addFind(server *mcp.Server, find FindFunc) {
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "find_project",
+		Description: findDesc,
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+	}, func(_ context.Context, _ *mcp.CallToolRequest, in findIn) (*mcp.CallToolResult, any, error) {
+		return text(find(in.Query)), nil, nil
+	})
 }
 
 // Notes is the owner's list of to-dos and ideas; hosts that keep one implement it.
@@ -104,8 +134,8 @@ type ApproveFunc func(ctx context.Context, tool string, input map[string]any) (b
 // Delegate opens a separate endpoint for a session run for someone in the agenda:
 // its own token, and only the approve tool, answered by approve. It returns the
 // mcpServers entry (named ServerName, so the permission tool keeps its name) and
-// a func that closes the endpoint.
-func (s *Server) Delegate(approve ApproveFunc) (entry map[string]any, remove func(), err error) {
+// a func that closes the endpoint. With find, the session also gets find_project.
+func (s *Server) Delegate(approve ApproveFunc, find FindFunc) (entry map[string]any, remove func(), err error) {
 	buf := make([]byte, 32)
 	if _, err := rand.Read(buf); err != nil {
 		return nil, nil, err
@@ -113,6 +143,9 @@ func (s *Server) Delegate(approve ApproveFunc) (entry map[string]any, remove fun
 	token := hex.EncodeToString(buf)
 	server := mcp.NewServer(&mcp.Implementation{Name: ServerName, Version: "0.3.0"}, nil)
 	addApprove(server, approve)
+	if find != nil {
+		addFind(server, find)
+	}
 	h := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, nil)
 	s.mu.Lock()
 	if s.delegates == nil {
@@ -329,6 +362,9 @@ func (s *Server) Serve(host Host, mail Mail) {
 	}
 
 	addApprove(server, host.Approve)
+	if p, ok := host.(Projects); ok {
+		addFind(server, p.FindProject)
+	}
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "ask_user",
