@@ -98,6 +98,7 @@ type Snapshot struct {
 	Project     string            `json:"project"`
 	ProjectDir  string            `json:"projectDir"`
 	Projects    map[string]string `json:"projects"`
+	FolderRepos map[string]int    `json:"folderRepos"` // git repositories right inside each work folder
 	Session     string            `json:"session"`
 	Rate        claude.RateLimit  `json:"rate"`
 	TOTP        bool              `json:"totp"`
@@ -122,8 +123,9 @@ func (b *Bridge) Snapshot() Snapshot {
 		s.ClaudePID = p.PID()
 	}
 	b.mu.Unlock()
-	s.ProjectDir = b.cfg.Projects[s.Project]
-	s.Projects = b.cfg.Projects
+	s.ProjectDir, _ = b.cfg.ProjectDir(s.Project)
+	s.Projects = b.cfg.WorkFolders()
+	s.FolderRepos = b.folderRepos(s.Projects)
 	s.Accounts = b.cfg.AccountNames()
 	if sid, _ := b.Store.Get(sessionKey(s.Account, s.Project)); sid != "" {
 		s.Session = sid

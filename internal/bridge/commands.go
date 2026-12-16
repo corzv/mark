@@ -88,7 +88,7 @@ func (b *Bridge) runCommand(say func(string), text string) {
 	case "/account":
 		b.switchOption(say, args, "cuenta", b.cfg.AccountNames(), keyAccount, &b.account)
 	case "/project":
-		b.switchOption(say, args, "proyecto", b.cfg.ProjectNames(), keyProject, &b.project)
+		b.switchOption(say, args, "proyecto", b.cfg.WorkFolderNames(), keyProject, &b.project)
 	case "/agenda":
 		b.agendaCommand(say, args)
 	case "/suspend":
@@ -224,7 +224,8 @@ func (b *Bridge) statusText() string {
 		fmt.Fprintf(&sb, "Preguntas pendientes: %d\n", n)
 	}
 	fmt.Fprintf(&sb, "Cuenta: %s\n", account)
-	fmt.Fprintf(&sb, "Proyecto: %s (%s)\n", project, b.cfg.Projects[project])
+	dir, _ := b.cfg.ProjectDir(project)
+	fmt.Fprintf(&sb, "Proyecto: %s (%s)\n", project, dir)
 	if sid, _ := b.Store.Get(sessionKey(account, project)); sid != "" {
 		fmt.Fprintf(&sb, "Sesión: %s\n", sid[:min(8, len(sid))])
 	} else {

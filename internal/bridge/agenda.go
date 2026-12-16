@@ -26,7 +26,7 @@ const agendaHelp = `*Agenda* (las personas que Mark conoce)
 /agenda rm NOMBRE
 Los permisos y el onboarding se dan desde la agenda en la ventana de Mark.
 /suspend NOMBRE|todos · corta su acceso al instante
-/resume NOMBRE [código]
+/resume NOMBRE|todos [código] · se lo devuelve
 /cut CONEXIÓN · apaga una conexión para todos (tú incluido)
 /uncut CONEXIÓN [código]
 /catalog [CONEXIÓN] · qué hace cada herramienta (con conexión: la vuelve a leer)`
@@ -186,6 +186,9 @@ func ledFor(p store.Person) string {
 	return "🟢"
 }
 
+// byOwner is the reason of a suspension the owner made (/suspend, the window).
+const byOwner = "suspendido por ti"
+
 func (b *Bridge) suspendCommand(say func(string), args []string) {
 	if b.Delegates == nil || len(args) == 0 {
 		say("Uso: /suspend NOMBRE o /suspend todos")
@@ -193,7 +196,7 @@ func (b *Bridge) suspendCommand(say func(string), args []string) {
 	}
 	args = []string{strings.Join(args, " ")}
 	if strings.EqualFold(args[0], "todos") || strings.EqualFold(args[0], "all") {
-		n, err := b.Store.SuspendAll("suspendido por ti")
+		n, err := b.Store.SuspendAll(byOwner)
 		if err != nil {
 			say("⚠️ " + err.Error())
 			return
@@ -206,7 +209,7 @@ func (b *Bridge) suspendCommand(say func(string), args []string) {
 	}
 	p, err := b.Store.PersonByName(args[0])
 	if err == nil {
-		err = b.Store.Suspend(p.Name, "suspendido por ti")
+		err = b.Store.Suspend(p.Name, byOwner)
 	}
 	if err != nil {
 		say(agendaErr(err, args[0]))
@@ -218,7 +221,7 @@ func (b *Bridge) suspendCommand(say func(string), args []string) {
 }
 
 func (b *Bridge) resumeCommand(say func(string), args []string) {
-	const usage = "Uso: /resume NOMBRE [código]"
+	const usage = "Uso: /resume NOMBRE|todos [código]"
 	args, ok := b.requireCode(say, args, usage)
 	if !ok {
 		return
@@ -228,6 +231,38 @@ func (b *Bridge) resumeCommand(say func(string), args []string) {
 		return
 	}
 	args = []string{strings.Join(args, " ")}
+	if strings.EqualFold(args[0], "todos") || strings.EqualFold(args[0], "all") {
+		// Back on, everyone the owner cut; whoever Mark suspended by itself (too many
+		// refusals, wrong codes) stays off until the owner looks at them one by one.
+		people, err := b.Store.People()
+		if err != nil {
+			say("⚠️ " + err.Error())
+			return
+		}
+		var back, kept int
+		for _, p := range people {
+			if !p.Suspended {
+				continue
+			}
+			if p.Reason != byOwner {
+				kept++
+				continue
+			}
+			if b.Store.Unsuspend(p.Name) == nil {
+				b.dmu.Lock()
+				delete(b.usage, p.ID)
+				b.dmu.Unlock()
+				back++
+			}
+		}
+		b.Alerts.Send("Agenda reactivada", fmt.Sprintf("%d personas reactivadas.", back), true)
+		msg := fmt.Sprintf("🟢 Reactivé a %d con sus mismos permisos.", back)
+		if kept > 0 {
+			msg += fmt.Sprintf(" %d siguen suspendidos porque Mark los cortó solo: reactívalos uno por uno.", kept)
+		}
+		say(msg)
+		return
+	}
 	p, err := b.Store.PersonByName(args[0])
 	if err == nil {
 		err = b.Store.Unsuspend(p.Name)

@@ -315,6 +315,45 @@ func (c *Config) FolderOptions() []string {
 	return out
 }
 
+// WorkFolders are the folders the owner's session can work in, by name: the
+// shared folders (team_folders, named by their path under home: dev, dev/acme)
+// when there are any, else the projects. A project that is also a shared folder
+// keeps its project name.
+func (c *Config) WorkFolders() map[string]string {
+	if len(c.TeamFolders) == 0 {
+		return c.Projects
+	}
+	byDir := map[string]string{}
+	for name, dir := range c.Projects {
+		byDir[strings.ToLower(filepath.Clean(dir))] = name
+	}
+	home, _ := os.UserHomeDir()
+	out := map[string]string{}
+	for _, dir := range c.TeamFolders {
+		name := byDir[strings.ToLower(dir)]
+		if name == "" {
+			name = filepath.ToSlash(dir)
+			if rel, err := filepath.Rel(home, dir); err == nil && home != "" && !strings.HasPrefix(rel, "..") {
+				name = filepath.ToSlash(rel)
+			}
+		}
+		out[name] = dir
+	}
+	return out
+}
+
+// ProjectDir finds a work folder or project by name.
+func (c *Config) ProjectDir(name string) (string, bool) {
+	if dir, ok := c.WorkFolders()[name]; ok {
+		return dir, true
+	}
+	dir, ok := c.Projects[name]
+	return dir, ok
+}
+
+// WorkFolderNames returns WorkFolders' names, sorted.
+func (c *Config) WorkFolderNames() []string { return sortedKeys(c.WorkFolders()) }
+
 // ContactNames returns contact names sorted alphabetically.
 func (c *Config) ContactNames() []string { return sortedKeys(c.Contacts) }
 

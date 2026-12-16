@@ -427,7 +427,7 @@ func (b *Bridge) WriteSecretEnv(_ context.Context, name, file, key string) (stri
 		return "", fmt.Errorf("invalid variable name %q", key)
 	}
 	b.mu.Lock()
-	project := b.cfg.Projects[b.project]
+	project := b.projectDir()
 	b.mu.Unlock()
 	path := file
 	if !filepath.IsAbs(path) {

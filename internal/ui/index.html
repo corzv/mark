@@ -107,8 +107,6 @@ main{position:relative;min-height:0}
 #composer input{flex:1;min-width:0;height:40px;border:0;background:transparent;outline:none;font:13.5px var(--mono)}
 #hilo-aside{width:340px;flex:none;border-left:1px solid var(--line);padding:26px 28px;overflow-y:auto;background:var(--side)}
 .hr{height:1px;background:var(--line);margin:24px 0 18px}
-.proj{display:flex;align-items:center;gap:10px;height:28px;padding:0 10px;margin:0 -10px;border-radius:6px;font:12.5px var(--mono);color:var(--mut)}
-.proj.on{background:#171512;color:var(--txt)}
 .live{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px;font:11px var(--mono);color:var(--dim)}
 .live>div{display:flex;flex-direction:column;gap:8px}
 .live b{font-weight:500;color:var(--txt)}
@@ -200,10 +198,41 @@ main{position:relative;min-height:0}
 .sec>div{padding:24px 30px 26px;border-right:1px solid var(--line);display:flex;gap:16px;align-items:flex-start;min-width:0}
 .sec>div:first-child{padding-left:40px}.sec>div:last-child{border-right:0;padding-right:40px;align-items:center}
 .sec .t{font-size:15px;font-weight:600}.sec p{margin-top:6px;font-size:13px;line-height:1.5;color:var(--mut)}
-.switch{position:relative;width:58px;height:30px;flex:none}
-.switch i{position:absolute;inset:0;border-radius:4px;background:#2a1413;border:1px solid #6b2f2b}
-.switch b{position:absolute;top:3px;left:31px;width:22px;height:22px;border-radius:3px;background:var(--red);box-shadow:0 0 14px rgba(240,128,128,.6)}
-.switch.down i{background:#151311;border-color:#34302a}.switch.down b{left:3px;background:#4a463f;box-shadow:none}
+/* Work folders in the thread's side panel: where the owner's session works. */
+.wf{margin-top:12px;border:1px solid #23201c;border-radius:10px;background:#0d0c0b;overflow:hidden}
+.wf-r{position:relative;display:flex;align-items:center;gap:10px;height:38px;padding:0 12px;font:12.5px var(--mono);color:var(--mut);cursor:pointer;transition:background .15s,color .15s}
+.wf-r+.wf-r{border-top:1px solid #1a1815}
+.wf-r:hover{background:#141210;color:var(--txt)}
+.wf-r small{margin-left:auto;font-size:11px;color:var(--off)}
+.wf-r.on{cursor:default;color:var(--txt);background:linear-gradient(90deg,rgba(232,184,106,.10),rgba(232,184,106,0) 70%)}
+.wf-r.on::before{content:"";position:absolute;left:0;top:7px;bottom:7px;width:2px;background:var(--amb);box-shadow:0 0 8px rgba(232,184,106,.7)}
+.wf-r.on small{color:var(--amb)}
+.wf-ft{display:flex;align-items:center;gap:8px;padding:9px 12px;border-top:1px solid #1a1815;font:11px var(--mono);color:var(--dim)}
+/* Mark's own tooltips (instead of the browser's): any title="…" shows here. */
+#tip{position:fixed;z-index:60;max-width:300px;padding:7px 10px;border-radius:7px;border:1px solid #3a342b;background:#171513;box-shadow:0 10px 30px -8px #000;font:11.5px/1.45 var(--mono);color:#e6e1d7;pointer-events:none;opacity:0;transform:translateY(3px);transition:opacity .14s,transform .14s;white-space:pre-line}
+#tip.on{opacity:1;transform:none}
+#tip::after{content:"";position:absolute;left:var(--ax,50%);width:8px;height:8px;margin-left:-4px;background:#171513;border:solid #3a342b;transform:rotate(45deg)}
+#tip.up::after{bottom:-5px;border-width:0 1px 1px 0}
+#tip.dn::after{top:-5px;border-width:1px 0 0 1px}
+@media (prefers-reduced-motion:reduce){#tip{transition:none}}
+/* sw: a real switch. On, the knob sits right and glows (red: the kill switch, green .g: team access);
+   one press arms it (the knob leans and pulses), the second one flips it off. */
+.sw{--k:var(--red);--kg:rgba(240,128,128,.6);position:relative;width:60px;height:32px;flex:none;padding:0;border-radius:6px;border:1px solid #6b2f2b;background:#2a1413;cursor:pointer;transition:background .3s,border-color .3s,box-shadow .3s}
+.sw.g{--k:var(--grn);--kg:rgba(127,212,155,.55);border-color:#2d5a3c;background:#10231a}
+.sw::after{content:"";position:absolute;top:4px;left:32px;width:22px;height:22px;border-radius:4px;background:var(--k);box-shadow:0 0 14px var(--kg);transition:left .38s cubic-bezier(.34,1.45,.55,1),width .22s ease,background .3s,box-shadow .3s}
+.sw:hover::after{box-shadow:0 0 20px var(--kg)}
+.sw:focus-visible{outline:2px solid var(--amb);outline-offset:3px}
+.sw.armed{border-color:var(--red);box-shadow:0 0 0 3px rgba(240,128,128,.16)}
+.sw.armed::after{left:17px;width:28px;background:var(--red);animation:swpulse .7s ease-in-out infinite}
+.sw.off{background:#151311;border-color:#34302a}
+.sw.off::after{left:4px;background:#4a463f;box-shadow:none}
+.sw.off.pick:hover{border-color:#4a4237}
+.sw.off.pick:hover::after{left:8px;background:#6d675d}
+.sw:disabled{cursor:default}
+@keyframes swpulse{50%{box-shadow:0 0 24px rgba(240,128,128,.95)}}
+@media (prefers-reduced-motion:reduce){.sw,.sw::after{transition:none}.sw.armed::after{animation:none}}
+.swt{display:flex;align-items:center;gap:12px;padding:0 16px;white-space:nowrap;border:1px solid #23201c;border-radius:12px;background:#0d0c0b;font:11px var(--mono);color:var(--dim)}
+.swt b{display:block;font:600 13px var(--sans);color:var(--txt);margin-bottom:3px}
 
 /* splash */
 #splash{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(760px 360px at 50% 34%,rgba(232,184,106,.11),rgba(232,184,106,0) 70%),var(--bg);transition:opacity .35s}
@@ -255,8 +284,9 @@ main{position:relative;min-height:0}
 
 /* toasts and dialog */
 #toasts{position:fixed;right:20px;bottom:56px;z-index:30;display:flex;flex-direction:column;gap:10px;align-items:flex-end;pointer-events:none}
-.toast{max-width:480px;padding:13px 16px;border-radius:9px;border:1px solid #3a342b;background:#141210;box-shadow:0 18px 40px -12px rgba(0,0,0,.85);font-size:13.5px;line-height:1.5;pointer-events:auto;transition:opacity .3s}
+.toast{display:flex;align-items:flex-start;gap:11px;max-width:480px;padding:12px 16px 12px 12px;border-radius:9px;border:1px solid #3a342b;background:#141210;box-shadow:0 18px 40px -12px rgba(0,0,0,.85);font-size:13.5px;line-height:1.5;pointer-events:auto;transition:opacity .3s}
 .toast.bad{border-color:#5a2a26}
+.toast-i{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:6px;margin-top:-1px}
 .toast code{font:12px var(--mono);background:#1b1916;border:1px solid #2a2622;border-radius:4px;padding:0 4px}
 #dlg{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(5,4,3,.72)}
 #dlg.gone{display:none}
@@ -319,15 +349,17 @@ main{position:relative;min-height:0}
 .step h4{display:flex;align-items:baseline;gap:10px;margin:0;font:500 10.5px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--c)}
 .step h4 small{margin-left:auto;letter-spacing:0;text-transform:none;font-size:11px;color:var(--dim)}
 .step p{margin:7px 0 0;font:12.5px var(--mono);color:var(--mut);line-height:1.55}
-.ladder.h{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:0;padding:16px 0 0}
-.ladder.h::before{left:4px;right:4px;top:3px;bottom:auto;width:auto;height:2px;background:linear-gradient(90deg,var(--grn),var(--amb),var(--red))}
-.ladder.h .step{padding:12px 0 0}
-.ladder.h .step::before{left:0;top:-1px}
-.ladder.h .step h4 small{display:none}
+/* The levels in the dialog: one strip, a light and a short line each; the full list in its tooltip. */
+.lgd{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #23201c;border-radius:10px;background:#0d0c0b;overflow:hidden}
+.lgd>div{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 10px;align-items:center;padding:11px 14px;cursor:default}
+.lgd>div+div{border-left:1px solid #1d1b18}
+.lgd i{width:8px;height:8px;background:var(--c);box-shadow:0 0 8px var(--c)}
+.lgd b{font:500 10.5px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--c)}
+.lgd span{grid-column:2;font:11.5px var(--mono);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Agenda header: counts as one segmented strip, like the tab bar. */
-.stats{margin-left:auto;display:flex;align-items:stretch;gap:10px;flex-wrap:wrap}
+.stats{margin-left:auto;display:flex;align-items:stretch;gap:10px;flex:none}
 .tstrip{display:flex;border:1px solid #23201c;border-radius:12px;background:#0d0c0b;overflow:hidden}
-.stat{display:grid;gap:7px;min-width:92px;padding:11px 16px;font:11px var(--mono);color:var(--dim)}
+.stat{display:grid;gap:7px;min-width:78px;padding:11px 14px;font:11px var(--mono);color:var(--dim);white-space:nowrap}
 .stat+.stat{border-left:1px solid #1d1b18}
 .stat .px{font-size:24px;line-height:1}
 .stats>.btn{height:auto;padding:0 16px}
@@ -489,7 +521,7 @@ main{position:relative;min-height:0}
 
     <section class="view scroll" id="v-agenda">
       <div class="page">
-        <div class="phead"><div style="max-width:620px"><h1>Agenda</h1><p class="sub" style="line-height:1.6">Las personas que Mark conoce. Agregarlas no les avisa nada; con permisos y el onboarding pueden pedirle cosas por WhatsApp, cada una en su propia sesión.</p></div><div class="stats" id="team-counts"></div></div>
+        <div class="phead" style="flex-wrap:nowrap;align-items:flex-end"><div style="flex:1 1 300px;min-width:0;max-width:600px"><h1>Agenda</h1><p class="sub" style="line-height:1.6">Las personas que Mark conoce. Agregarlas no les avisa nada; con permisos y el onboarding pueden pedirle cosas por WhatsApp, cada una en su propia sesión.</p></div><div class="stats" id="team-counts"></div></div>
         <div class="tgrid">
           <section><div class="cap nhead">Contactos<span class="r" id="team-note"></span></div>
             <form id="team-form" autocomplete="off"></form><div id="people"></div></section>
@@ -521,6 +553,7 @@ main{position:relative;min-height:0}
 
 <div id="pop" hidden></div>
 <div id="toasts" aria-live="polite"></div>
+<div id="tip" role="tooltip"></div>
 <div id="dlg" class="gone" role="dialog" aria-modal="true"><div class="card" id="dlg-card"></div></div>
 
 <div id="splash" class="gone">
@@ -785,11 +818,23 @@ function hourChart(hours) {
   const labels = vals.map((_, i) => `<span style="width:${cw}px;text-align:center">${from + i}</span>`).join("");
   return `<svg aria-hidden="true" width="${vals.length * (cw + 6) - 6}" height="${lv * (ch + g) - g}" shape-rendering="crispEdges" style="display:block">${r}</svg><div class="m dim" style="display:flex;gap:6px;margin-top:8px;font-size:10.5px">${labels}</div>`;
 }
+// workFolders lists where the owner's session can work; a tap moves it there (each keeps its own session).
+function workFolders(b) {
+  const names = Object.keys(b.projects || {}).sort((a, c) => a.localeCompare(c));
+  if (b.project && !names.includes(b.project)) names.unshift(b.project);
+  const repos = b.folderRepos || {};
+  const rows = names.map((n) => {
+    const on = n === b.project, r = repos[n];
+    const count = on ? "activa" : r ? r + (r === 1 ? " repo" : " repos") : "";
+    return `<div class="wf-r${on ? " on" : ""}"${on ? "" : ` data-proj="${esc(n)}"`} title="${esc((b.projects || {})[n] || b.projectDir || n)}${on ? "" : "\nTócala para que tu sesión trabaje aquí"}">${ic("folder", on ? AMB : DIM, 14)}<span>${esc(n)}</span><small>${count}</small></div>`;
+  }).join("");
+  const sess = b.session ? `${b.live ? led(GRN, true) : led(OFF, false)}sesión ${esc(b.session.slice(0, 8))}${b.live ? " abierta" : ""}` : `${led(OFF, false)}sin sesión en esta carpeta`;
+  return `<div class="wf">${rows}<div class="wf-ft" title="Cada carpeta guarda su propia conversación con Claude">${sess}</div></div>`;
+}
 function renderHiloAside() {
   const b = S.bridge, t = S.today || {}, sys = S.system || {};
   const five = win("five_hour"), week = win("seven_day");
   const meter = (label, w, col) => w ? `<div style="margin-top:16px"><div class="m" style="display:flex;align-items:baseline;font-size:12px"><span class="mut">${label}</span><span class="dim" style="margin-left:auto;font-size:11px">${resets(w)}</span><span style="margin-left:10px">${pct(w)}%</span></div><div style="margin-top:8px">${cells(pct(w), 34, 6, 12, 2, col, "#211e1b")}</div></div>` : "";
-  const projects = Object.keys(b.projects || {}).sort().map((p) => `<div class="proj${p === b.project ? " on" : ""}" title="${esc(b.projects[p])}"${p === b.project ? "" : ` data-proj="${esc(p)}" style="cursor:pointer"`}>${ic("folder", p === b.project ? AMB : DIM, 13)}<span>${esc(p)}</span>${p === b.project ? `<span style="margin-left:auto;font-size:11px;color:${AMB}">activo</span>` : ""}</div>`).join("");
   const wa = sys.whatsapp === "connected", pend = (b.pending || []).length;
   const claudeTxt = b.paused ? ["detenido", RED] : b.busy ? ["trabajando", AMB] : b.live ? ["en espera", TXT] : ["sin sesión", MUT];
   setHTML($("hilo-aside"), `
@@ -803,9 +848,8 @@ function renderHiloAside() {
     <div class="cap">Límites de Claude</div>
     ${five || week ? meter("5 h", five, five && five.Utilization > 0.8 ? RED : AMB) + meter("semana", week, "#cfc9bd") : `<p class="m dim" style="margin-top:12px;font-size:12px">Se conocen con el próximo turno de Claude.</p>`}
     <div class="hr"></div>
-    <div class="cap">Proyectos<span class="r" style="display:inline-flex;align-items:center;gap:6px">${glyph("claude", 12, true, false)}${esc(b.account)}</span></div>
-    <div style="margin-top:10px">${projects}</div>
-    ${b.session ? `<div class="m dim" style="margin-top:10px;font-size:11px">sesión ${esc(b.session.slice(0, 8))}</div>` : ""}
+    <div class="cap">Carpetas de trabajo<span class="r" style="display:inline-flex;align-items:center;gap:6px" title="Cuenta de Claude de tu sesión">${glyph("claude", 12, true, false)}${esc(b.account)}</span></div>
+    ${workFolders(b)}
     <div class="hr"></div>
     <div class="cap">En vivo<a class="r" data-goto="sistema" style="display:inline-flex;align-items:center;gap:4px;color:${MUT}">sistema${ic("chr", MUT, 12)}</a></div>
     <div class="live">
@@ -927,10 +971,11 @@ function node(x, y, c) {
 }
 // levelsHTML is how a person's requests are approved: a ladder of three lights (row: across, for the dialog).
 function levelsHTML(row) {
-  const L = [["var(--grn)", "Libre", "al momento", "leer y buscar · issues, PRs y comentarios · editar sus archivos"],
-    ["var(--amb)", "Con su código", "le pido su código", "merge y revisiones de PRs · releases y workflows · todo deploy"],
-    ["var(--red)", "Solo tú", "se le niega", "borrar, renombrar, invitar · ajustes y secretos · tus cuentas personales"]];
-  return `<div class="ladder${row ? " h" : ""}">${L.map(([c, t, sub, items]) => `<div class="step" style="--c:${c}"><h4>${t}<small>${sub}</small></h4><p>${items}</p></div>`).join("")}</div>`;
+  const L = [["var(--grn)", "Libre", "al momento", "leer y buscar · issues, PRs y comentarios · editar sus archivos", "Libre: leer y buscar, issues, PRs y comentarios, editar sus archivos.\nCorre al momento."],
+    ["var(--amb)", "Con su código", "merge y deploys", "merge y revisiones de PRs · releases y workflows · todo deploy", "Con su código: merge y revisiones de PRs, releases, workflows y todo deploy.\nMark le pide el código de su autenticador."],
+    ["var(--red)", "Solo tú", "se le niega", "borrar, renombrar, invitar · ajustes y secretos · tus cuentas personales", "Solo tú: borrar, renombrar, invitar, ajustes, secretos y tus cuentas personales.\nSiempre se le niega."]];
+  if (row) return `<div class="lgd">${L.map(([c, t, short, , tip]) => `<div style="--c:${c}" title="${tip}"><i></i><b>${t}</b><span>${short}</span></div>`).join("")}</div>`;
+  return `<div class="ladder">${L.map(([c, t, sub, items]) => `<div class="step" style="--c:${c}"><h4>${t}<small>${sub}</small></h4><p>${items}</p></div>`).join("")}</div>`;
 }
 // coreHTML is Mark itself at the center of the board: what it's doing, where, and how much it has left.
 function coreHTML(b) {
@@ -1082,12 +1127,13 @@ function renderSystem() {
   }).join("");
   setHTML($("svc"), `<div class="svc head cap"><span>Estado</span><span>Servicio</span><span>Detalle</span><span class="hm" style="display:flex;justify-content:space-between;max-width:442px;padding-right:24px"><span>hace 60 min</span><span>ahora</span></span><span style="text-align:right">Medida</span></div>` + rows);
   const slots = Array.from({ length: b.maxBadCodes || 3 }, (_, i) => `<span style="width:26px;height:26px;display:inline-block;${i < b.badCodes ? `background:${RED};box-shadow:0 0 10px ${RED}88` : "border:1.5px dashed #4a463f"}"></span>`).join("");
-  const killBtn = b.paused ? "" : `<button class="btn no" data-kill>${ic("power", "#f4a3a3", 14, 2)}${killArmed > Date.now() ? "Confirmar: detener todo" : "Detener todo"}</button>`;
+  const armedKill = !b.paused && killArmed > Date.now();
+  const killSw = `<button class="sw${b.paused ? " off" : armedKill ? " armed" : ""}" role="switch" aria-checked="${!b.paused}" aria-label="Interruptor de Mark"${b.paused ? " disabled title=\"Se reanuda con /start y tu código por WhatsApp\"" : " data-kill title=\"Detener todo\""}></button>`;
   setHTML($("sec"), `
     <div><span style="filter:drop-shadow(0 0 8px ${b.totp ? "rgba(127,212,155,.45)" : "rgba(240,128,128,.4)"})">${ic("shield", b.totp ? GRN : RED, 26, 1.6)}</span><div><div class="t">${b.totp ? "Autenticador activo" : "Sin autenticador"}</div><p>${b.totp ? "Las acciones críticas piden un código de 6 dígitos." : "Configura TOTP para aprobar acciones críticas."}${b.tainted ? "<br>Hay contenido externo en la sesión; las aprobaciones llevan aviso." : ""}</p></div></div>
     <div><div style="display:flex;gap:6px;margin-top:2px">${slots}</div><div><div class="t">${b.badCodes} de ${b.maxBadCodes} códigos fallidos</div><p>Al llegar a ${b.maxBadCodes}, Mark se detiene solo.</p></div></div>
-    <div style="background:radial-gradient(380px 140px at 20% 50%,rgba(240,128,128,.07),rgba(240,128,128,0) 70%)"><span class="switch${b.paused ? " down" : ""}" aria-hidden="true"><i></i><b></b></span>
-      <div style="flex:1;min-width:0"><div class="t">${b.paused ? "Mark está detenido" : "Interruptor armado"}</div><p class="m" style="font-size:12px">${b.paused ? "Manda /start con tu código por WhatsApp para reanudar" : "/kill desde WhatsApp o este botón lo detiene todo"}</p></div>${killBtn}</div>`);
+    <div style="background:radial-gradient(380px 140px at 20% 50%,rgba(240,128,128,.07),rgba(240,128,128,0) 70%)">${killSw}
+      <div style="flex:1;min-width:0"><div class="t" id="kill-t">${b.paused ? "Mark está detenido" : armedKill ? "¿Detener todo?" : "Interruptor armado"}</div><p class="m" style="font-size:12px" id="kill-p">${b.paused ? "Manda /start con tu código por WhatsApp para reanudar" : armedKill ? "Toca otra vez el interruptor para detener a Mark y a todo el equipo" : "Tócalo dos veces, o manda /kill por WhatsApp, y Mark se detiene"}</p></div></div>`);
 }
 function hoursBar(hours) {
   const now = new Date(nowMs()).getHours(), vals = hours.slice(0, now + 1), max = Math.max(1, ...vals);
@@ -1109,10 +1155,20 @@ function hideSplash() { $("splash").classList.add("gone"); clearTimeout(splashTi
 function showSplash() { $("splash").classList.remove("gone"); if (S) renderSplash(); }
 
 // ---------- toasts, dialog and commands ----------
+// Mark's replies start with an emoji (they also go to WhatsApp); here it becomes one of the app's icons.
+const TOAST_ICON = { "✅": ["check", GRN, "Listo"], "🟢": ["check", GRN, "Activo"], "⚠️": ["warn", AMB, "Atención"], "❌": ["x", RED, "No se pudo"], "🔴": ["power", RED, "Cortado"],
+  "🛑": ["stop", RED, "Detenido"], "⏹️": ["stop", MUT, "Cancelado"], "✂️": ["x", RED, "Cortado"], "🗑️": ["x", MUT, "Quitado"], "🔐": ["lock", AMB, "Tu código"],
+  "🔑": ["key", AMB, "Acceso"], "💬": ["reply", BLU, "Mensaje"], "↩️": ["reply", BLU, "Respuesta"], "🎙️": ["mic", MUT, "Voz"], "📤": ["send", BLU, "Enviado"],
+  "🧹": ["refresh", MUT, "Limpio"], "💡": ["idea", AMB, "Idea"], "ℹ️": ["bell", MUT, "Mark"] };
+const LEAD_EMOJI = /^\s*(\p{Extended_Pictographic}\uFE0F?)\s*/u;
 function toast(text, bad) {
   const el = document.createElement("div");
+  const m = text.match(LEAD_EMOJI), hit = m && (TOAST_ICON[m[1]] || TOAST_ICON[m[1].replace("\uFE0F", "")]);
+  const [name, col] = hit || (bad ? ["warn", RED] : ["check", GRN]);
+  if (m) text = text.slice(m[0].length);
+  bad = bad || col === RED;
   el.className = "toast" + (bad ? " bad" : "");
-  el.innerHTML = md(text);
+  el.innerHTML = `<span class="toast-i" style="color:${col};background:${col}1a">${ic(name, col, 13, 2)}</span><span>${md(text)}</span>`;
   $("toasts").appendChild(el);
   setTimeout(() => { el.style.opacity = "0"; setTimeout(() => el.remove(), 350); }, Math.min(14000, 4500 + text.length * 25));
 }
@@ -1244,13 +1300,23 @@ const hasAccess = (p) => p.onboarded && p.grants.length && !p.suspended;
 const initials = (n) => n.trim().split(/\s+/).slice(0, 2).map((w) => w[0] || "").join("").toUpperCase();
 // avatar: their picture over their initials (the picture disappears if it fails), with the state light in the corner.
 const avatar = (p, col, lit) => `<span class="av">${esc(initials(p.name))}${p.avatar ? `<img src="/api/people/${encodeURIComponent(p.name)}/avatar?v=${encodeURIComponent(p.avatar)}" alt="" loading="lazy" onerror="this.remove()">` : ""}${led(col, lit)}</span>`;
+// teamSwitch turns the whole team's access off (two presses) or back on (with your code).
+function teamSwitch(active, cut) {
+  if (!active && !cut) return "";
+  const armedSw = active && isArmed("sus-all");
+  const sw = active ? `<button class="sw g${armedSw ? " armed" : ""}" role="switch" aria-checked="true" aria-label="Acceso del equipo" data-team="sus-all"></button>`
+    : `<button class="sw off pick" role="switch" aria-checked="false" aria-label="Acceso del equipo" data-team="resume-all"></button>`;
+  const sub = armedSw ? "toca otra vez" : active ? "dos toques lo cortan" : `${cut} ${cut === 1 ? "cortado" : "cortados"}`;
+  const tip = active ? "Dos toques cortan el acceso de todos al instante y detienen sus sesiones." : "Un toque, con tu código, devuelve el acceso a quienes cortaste.";
+  return `<div class="swt" title="${tip}">${sw}<div><b>${armedSw ? "¿Cortar a todos?" : active ? "Acceso del equipo" : "Acceso cortado"}</b>${sub}</div></div>`;
+}
 function renderTeam() {
   const t = TEAM; if (!t) return;
   const people = t.people, active = people.filter(hasAccess).length, sus = people.filter((p) => p.suspended).length, live = people.filter((p) => p.live).length;
   const stat = (n, c, label) => `<div class="stat"><span class="px" style="color:${n ? c : OFF}">${n}</span>${label}</div>`;
   setHTML($("team-levels"), levelsHTML(false));
   setHTML($("team-counts"), `<div class="tstrip">` + stat(people.length + (t.contacts || []).length, BLU, "contactos") + stat(active, GRN, "con acceso") + stat(live, AMB, "en sesión") + stat(sus, RED, sus === 1 ? "suspendido" : "suspendidos") + `</div>
-    ${active ? `<button class="btn danger${isArmed("sus-all") ? " armed" : ""}" data-team="sus-all" >${ic("power", isArmed("sus-all") ? "#1b0707" : "#f4a3a3", 14)}${isArmed("sus-all") ? "¿suspender a todos?" : "Cortar todo acceso"}</button>` : ""}`);
+    ${teamSwitch(active, people.filter((p) => p.suspended && p.reason === "suspendido por ti").length)}`);
   setHTML($("team-note"), t.totp ? `<span class="pill">${ic("lock", DIM, 11)}el onboarding pide tu código</span>` : `<span class="pill" style="color:${AMB}">${ic("warn", AMB, 11)}sin app autenticadora: nada pide tu código</span>`);
   const rows = people.map((p) => {
     const col = p.suspended ? RED : STATE_COL[p.state] || (p.state.startsWith("activo") ? GRN : MUT);
@@ -1369,7 +1435,20 @@ async function savePerson(name, phone) {
 async function teamAction(d, el) {
   const name = d.name, person = () => TEAM.people.find((p) => p.name === name);
   switch (d.team) {
-    case "sus-all": if (!arm("sus-all", renderTeam)) return; return runCmd("/suspend todos");
+    case "sus-all": {
+      if (!arm("sus-all", renderTeam)) return;
+      el.classList.remove("armed"); el.classList.add("off");
+      await new Promise((r) => setTimeout(r, 420));
+      return runCmd("/suspend todos");
+    }
+    case "resume-all": {
+      const c = await codeFor("Devolver el acceso al equipo", "Reactiva a quienes cortaste. Quien Mark suspendió solo se revisa uno por uno.");
+      if (c === null) return;
+      const sw = document.querySelector("[data-team=resume-all]");
+      if (sw) { sw.classList.remove("off", "pick"); sw.classList.add("g"); }
+      await new Promise((r) => setTimeout(r, 420));
+      return runCmd(("/resume todos " + c).trim());
+    }
     case "suspend": return runCmd("/suspend " + name);
     case "resume": { const c = await codeFor("Reactivar a " + name); if (c === null) return; return runCmd(("/resume " + name + " " + c).trim()); }
     case "rm": if (!arm("rm-" + name, renderTeam)) return; return runCmd("/agenda rm " + name);
@@ -1503,7 +1582,8 @@ document.addEventListener("click", async (e) => {
   if ("kill" in d) {
     if (killArmed < Date.now()) { killArmed = Date.now() + 4000; renderSystem(); setTimeout(() => S && renderSystem(), 4100); return; }
     killArmed = 0;
-    await post("/api/kill").catch(() => {});
+    el.classList.remove("armed"); el.classList.add("off"); // let the knob travel before the redraw
+    await Promise.all([post("/api/kill").catch(() => {}), new Promise((r) => setTimeout(r, 420))]);
     return loadState();
   }
   if (d.conn) {
@@ -1579,6 +1659,37 @@ document.addEventListener("paste", (e) => {
   otpDigits(box).forEach((i, k) => (i.value = digits[k] || ""));
   otpFull(box);
 });
+// ---------- tooltips ----------
+// Every title="…" becomes data-tip (so the browser's own never shows) and appears in #tip,
+// above the element (below if there's no room), after a short pause.
+const TIP = $("tip");
+let tipEl = null, tipTimer = 0;
+function tipShow(el) {
+  const text = el.dataset.tip; if (!text) return;
+  TIP.textContent = text;
+  const r = el.getBoundingClientRect(), w = TIP.offsetWidth, h = TIP.offsetHeight;
+  const up = r.top > h + 14, x = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+  TIP.style.left = x + "px";
+  TIP.style.top = (up ? r.top - h - 9 : r.bottom + 9) + "px";
+  TIP.style.setProperty("--ax", Math.max(10, Math.min(w - 10, r.left + r.width / 2 - x)) + "px");
+  TIP.className = "on " + (up ? "up" : "dn");
+}
+function tipHide() { clearTimeout(tipTimer); tipEl = null; TIP.className = ""; }
+function tipTarget(t) {
+  const el = t && t.closest && t.closest("[title],[data-tip]");
+  if (el && el.hasAttribute("title")) { el.dataset.tip = el.getAttribute("title"); el.removeAttribute("title"); }
+  return el && el.dataset.tip ? el : null;
+}
+document.addEventListener("mouseover", (e) => {
+  const el = tipTarget(e.target);
+  if (el === tipEl) return;
+  tipHide();
+  if (!el) return;
+  tipEl = el; tipTimer = setTimeout(() => tipEl === el && el.isConnected && tipShow(el), 350);
+});
+document.addEventListener("focusin", (e) => { const el = tipTarget(e.target); if (el && e.target.matches(":focus-visible")) { tipEl = el; tipShow(el); } });
+document.addEventListener("focusout", tipHide);
+["mousedown", "scroll", "keydown"].forEach((ev) => document.addEventListener(ev, tipHide, true));
 window.addEventListener("resize", () => { fitBoard(); renderTimeline(); });
 
 // ---------- start ----------

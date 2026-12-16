@@ -426,3 +426,17 @@ func TestProjectGrantsBecomeFolders(t *testing.T) {
 		t.Fatal("the migrated folder is not usable")
 	}
 }
+
+func TestResumeAll(t *testing.T) {
+	h := newTeamHarness(t)
+	a, _ := h.b.Store.AddPerson("Sam", "525512345678", "")
+	c, _ := h.b.Store.AddPerson("Leo", "525587654321", "")
+	h.b.HandleIncoming(ownerText("/suspend todos"))
+	_ = h.b.Store.Suspend("Leo", "demasiadas acciones negadas") // Mark cut this one by itself
+	h.b.HandleIncoming(ownerText("/resume todos " + h.freshCode(t)))
+	p, _ := h.b.Store.PersonByID(a.ID)
+	q, _ := h.b.Store.PersonByID(c.ID)
+	if p.Suspended || !q.Suspended {
+		t.Fatalf("Sam suspended=%v (want false), Leo suspended=%v (want true)", p.Suspended, q.Suspended)
+	}
+}

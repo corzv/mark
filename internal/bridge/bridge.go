@@ -142,6 +142,9 @@ type turn struct {
 
 // Bridge is Mark's core.
 type Bridge struct {
+	reposMu sync.Mutex
+	repos   map[string]int // folderRepos' last count
+	reposAt time.Time
 	Deps
 	cfg       *config.Config
 	root      context.Context
@@ -222,7 +225,7 @@ func New(ctx context.Context, d Deps) *Bridge {
 		}
 	}
 	if v, _ := d.Store.Get(keyProject); v != "" {
-		if _, ok := cfg.Projects[v]; ok {
+		if _, ok := cfg.ProjectDir(v); ok {
 			b.project = v
 		}
 	}
@@ -301,7 +304,7 @@ func (b *Bridge) startProcLocked() ([]string, error) {
 	req := claude.Request{
 		SessionID:          sessionID,
 		ConfigDir:          acc.ConfigDir,
-		WorkDir:            b.cfg.Projects[b.project],
+		WorkDir:            b.projectDir(),
 		AppendSystemPrompt: b.Style + prompts.Context(b.cfg.OwnerName, b.knownContacts()) + b.githubLogins() + prompts.Shipping(b.cfg.OwnerName, "") + prompts.TeamNotes(b.cfg.OwnerName, b.cfg.TeamNotes),
 		AllowedTools:       b.cfg.Claude.AllowedTools,
 		DisallowedTools:    []string{"AskUserQuestion"}, // replaced by mcp__mark__ask_user

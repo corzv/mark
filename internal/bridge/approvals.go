@@ -22,7 +22,7 @@ const maxBadCodes = 3
 func (b *Bridge) Approve(ctx context.Context, tool string, input map[string]any) (bool, map[string]any, string) {
 	b.mu.Lock()
 	paused, tainted := b.paused, b.tainted
-	projectDir := b.cfg.Projects[b.project]
+	projectDir, _ := b.cfg.ProjectDir(b.project)
 	b.mu.Unlock()
 	if paused {
 		return false, nil, "Mark is stopped (/kill). Do nothing else."
