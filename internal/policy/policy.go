@@ -61,7 +61,9 @@ var Builtins = []Rule{
 		`\brailway\s+(down|delete)\b`, `\bgh\s+repo\s+delete\b`,
 		`\b(npm|pnpm|yarn|bun)\s+publish\b`,
 	}, "|")},
-	{Tool: shells, Match: `\bgit\s+push\b|\bgh\s+pr\s+merge\b`, Level: Ask, Reason: "publica cambios"},
+	// Merging a PR is free for the owner (asking Mark to merge is the order); people in
+	// the agenda still confirm merges with their own code (grants).
+	{Tool: shells, Match: `\bgit\s+push\b`, Level: Ask, Reason: "publica cambios"},
 	{Tool: `^mcp__.*supabase.*__execute_sql$`, Match: `\b(drop|delete|truncate|alter|update|insert|grant|revoke|create)\b`, Level: TOTP, Reason: "SQL que modifica la base"},
 	{Tool: `^mcp__.*supabase.*__(apply_migration|reset_branch|merge_branch|pause_project|restore_project|create_project|create_branch)$`, Level: TOTP, Reason: "operación de Supabase"},
 	{Tool: `^mcp__.*__(delete|remove|destroy|drop)\w*$`, Level: TOTP, Reason: "borra recursos"},

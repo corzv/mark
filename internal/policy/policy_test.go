@@ -56,3 +56,16 @@ func TestInvalidRule(t *testing.T) {
 		t.Fatal("expected level error")
 	}
 }
+
+func TestOwnerMergesFreely(t *testing.T) {
+	p, err := New(nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := p.Evaluate("PowerShell", map[string]any{"command": "gh pr merge 21 -R acme/web --merge"}, ""); d.Level != Allow {
+		t.Errorf("merge: %+v", d)
+	}
+	if d := p.Evaluate("Bash", map[string]any{"command": "git push origin feat"}, ""); d.Level != Ask {
+		t.Errorf("push: %+v", d)
+	}
+}
