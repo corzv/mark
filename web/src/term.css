@@ -129,7 +129,16 @@
 .tv-mode{cursor:pointer;font-weight:500;color:var(--tm);border-color:#2e2e2e}
 .tv-mode:hover{color:var(--tt);border-color:#444}
 .tv-mode.on{color:#1b1407;background:var(--amb);border-color:var(--amb)}
-.tv-in textarea{resize:none;border:0;outline:none;background:transparent;color:var(--tt);font:14.5px/1.55 var(--term-font);padding:0;min-height:23px;max-height:260px;overflow-y:auto}
+.tv-edit{position:relative;display:grid}
+.tv-edit>*{grid-area:1/1}
+.tv-in textarea,.tv-hl{font:14.5px/1.55 var(--term-font);padding:0;margin:0;border:0;white-space:pre-wrap;word-break:break-word;tab-size:4}
+.tv-in textarea{resize:none;outline:none;background:transparent;color:var(--tt);min-height:23px;max-height:260px;overflow-y:auto;position:relative}
+.tv-hl{max-height:260px;pointer-events:none;color:var(--tt);overflow:hidden;visibility:hidden}
+.tv-edit.hl .tv-hl{visibility:visible}
+.tv-edit.hl textarea{color:transparent;caret-color:var(--tt)}
+.tv-edit.hl textarea::selection{color:transparent;background:rgba(120,160,255,.35)}
+.hl-cmd{color:#7ec699;font-weight:600}.hl-cmd0{color:var(--tt);font-weight:600}.hl-bad{color:#f07178;font-weight:600}
+.hl-flag{color:#9a9a9a}.hl-str{color:#c3e88d}.hl-op{color:#c792ea}
 .tv-in textarea::placeholder{color:#6a6a6a}
 .tv-in textarea:disabled{opacity:.5}
 .tv-hint{display:flex;align-items:center;gap:5px;font:12px var(--term-font);color:#6a6a6a;white-space:nowrap;overflow:hidden}

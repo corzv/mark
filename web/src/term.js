@@ -102,7 +102,7 @@ function layout() {
         <div class="tv-mark" hidden></div>
         <form class="tv-in" autocomplete="off">
           <div class="tv-chips"></div>
-          <textarea rows="1" spellcheck="false" aria-label="Escribir"></textarea>
+          <div class="tv-edit"><pre class="tv-hl" aria-hidden="true"></pre><textarea rows="1" spellcheck="false" aria-label="Escribir"></textarea></div>
           <div class="tv-hint"></div>
         </form>
       </div>
@@ -198,7 +198,7 @@ function bind(tab, info) {
 }
 
 async function newTab(opts = {}) {
-  const cwd = opts.cwd || (T.active && T.active.info.cwd) || load("mark.lastCwd", "") || HOME;
+  const cwd = opts.cwd || (T.active && T.active.info.cwd) || ""; // "": Mark's start folder (~\dev)
   const tab = makeTab();
   showMain("term");
   showPane(tab);
@@ -466,6 +466,7 @@ function renderInput() {
     : t && t.info.state === "running" ? "Algo corre: lo que escribas le llega a ese programa"
     : "Escribe un comando, o Ctrl+I para pedírselo a Mark";
   ta.disabled = !mark && !!t && t.info.state === "exited";
+  highlight();
   q(".tv-hint").innerHTML = mark
     ? `<span class="k">⏎</span> enviar a Mark <span class="k">⇧⏎</span> línea <span class="k">Ctrl</span><span class="k">I</span> volver a la terminal`
     : `<span class="k">⏎</span> ${claude ? "enviar a Claude" : "ejecutar"} <span class="k">⇧⏎</span> línea <span class="k">Ctrl</span><span class="k">I</span> Mark <span class="k">Esc</span> terminal`;
@@ -480,6 +481,49 @@ function grow() {
   const ta = q(".tv-in textarea");
   ta.style.height = "auto";
   ta.style.height = Math.min(ta.scrollHeight, 260) + "px";
+  highlight();
+}
+
+// highlight colors the command line as you type, as Warp does: the command in
+// green when the shell knows it (red when it doesn't), flags dim, strings green.
+const known = new Map(); // name -> true | false | "?" (asking)
+let knownTimer;
+function highlight() {
+  const ta = q(".tv-in textarea"), hl = q(".tv-hl");
+  const t = T.active, shell = T.mode === "term" && t && t.info.kind !== "claude";
+  q(".tv-edit").classList.toggle("hl", !!shell);
+  if (!shell) { hl.textContent = ""; return; }
+  const text = ta.value;
+  let html = "", expectCmd = true, ask = [];
+  const re = /("[^"]*"?|'[^']*'?)|(\s+)|(\|\||&&|[|;&])|([^\s|;&"']+)/g;
+  let m;
+  while ((m = re.exec(text))) {
+    const [tok, str, ws, op, word] = m;
+    if (ws) { html += esc(ws); if (ws.includes("\n")) expectCmd = true; continue; }
+    if (op) { html += `<span class="hl-op">${esc(op)}</span>`; expectCmd = true; continue; }
+    if (str) { html += `<span class="hl-str">${esc(str)}</span>`; expectCmd = false; continue; }
+    if (expectCmd) {
+      expectCmd = false;
+      const k = known.get(word);
+      if (k === undefined) { known.set(word, "?"); ask.push(word); }
+      html += `<span class="${k === true ? "hl-cmd" : k === false ? "hl-bad" : "hl-cmd0"}">${esc(word)}</span>`;
+      continue;
+    }
+    html += word.startsWith("-") ? `<span class="hl-flag">${esc(word)}</span>` : esc(word);
+  }
+  hl.innerHTML = html + "\n";
+  hl.scrollTop = ta.scrollTop;
+  if (ask.length) {
+    clearTimeout(knownTimer);
+    knownTimer = setTimeout(async () => {
+      const names = [...known].filter(([, v]) => v === "?").map(([k]) => k);
+      if (!names.length) return;
+      const r = await api("/api/term/known?names=" + encodeURIComponent(names.join(","))).catch(() => null);
+      if (!r) { names.forEach((n) => known.delete(n)); return; }
+      for (const [k, v] of Object.entries(r)) known.set(k, v);
+      highlight();
+    }, 120);
+  }
 }
 
 function pushHist(kind, text) {
@@ -917,6 +961,7 @@ function wire() {
   const ta = q(".tv-in textarea");
   ta.addEventListener("keydown", inputKey);
   ta.addEventListener("input", grow);
+  ta.addEventListener("scroll", () => { q(".tv-hl").scrollTop = ta.scrollTop; });
   q(".tv-in").addEventListener("submit", (e) => { e.preventDefault(); submit(); });
   q(".tv-in").addEventListener("mousedown", (e) => { if (!e.target.closest("textarea,button")) { e.preventDefault(); ta.focus(); } });
   const qo = q(".tv-qo input");

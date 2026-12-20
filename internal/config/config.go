@@ -92,6 +92,30 @@ type Terminal struct {
 	// OwnPrompt keeps your shell's own prompt instead of Mark's blocks (the folder
 	// on its own line above each command, as Warp shows it).
 	OwnPrompt bool `yaml:"own_prompt"`
+	// StartDir is where new terminals open. Default: ~/dev when it exists, else home.
+	StartDir string `yaml:"start_dir"`
+}
+
+// TerminalStart is the folder new terminals open in.
+func (c *Config) TerminalStart() string {
+	home, _ := os.UserHomeDir()
+	if d := c.Terminal.StartDir; d != "" {
+		if strings.HasPrefix(d, "~") {
+			d = filepath.Join(home, d[1:])
+		}
+		if st, err := os.Stat(d); err == nil && st.IsDir() {
+			return d
+		}
+	}
+	if d := filepath.Join(home, "dev"); dirExists(d) {
+		return d
+	}
+	return home
+}
+
+func dirExists(p string) bool {
+	st, err := os.Stat(p)
+	return err == nil && st.IsDir()
 }
 
 // Desktop configures talking to Mark at the PC.

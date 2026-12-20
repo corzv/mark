@@ -39,6 +39,7 @@ func (s *Server) routeTerms(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/fs/stat", s.fsStat)
 	mux.HandleFunc("GET /api/fs/find", s.fsFind)
 	mux.HandleFunc("GET /api/fs/git", s.fsGit)
+	mux.HandleFunc("GET /api/term/known", s.termKnown)
 	mux.HandleFunc("POST /api/fs/create", s.fsCreate)
 	mux.HandleFunc("POST /api/open", s.open)
 }
@@ -639,6 +640,49 @@ func gitOut(ctx context.Context, dir string, args ...string) (string, error) {
 	hideWindow(cmd)
 	b, err := cmd.Output()
 	return string(b), err
+}
+
+// shellWords are commands a shell knows without a program on the PATH: its
+// builtins and the usual PowerShell aliases.
+var shellWords = map[string]bool{}
+
+func init() {
+	for _, w := range strings.Fields(`cd ls dir cls clear echo cat type copy cp move mv del rm erase rd rmdir md mkdir pwd pushd popd
+		set exit start where which history kill ps sleep sort select tee foreach % ? gci gc sc ii iwr irm sls measure fl ft
+		write cd.. if for while do function return break continue param try catch throw source export alias unalias
+		ren rename gl sl gi ni ri mi cpi clc cli gal gcm gps spps man help sudo code explorer`) {
+		shellWords[w] = true
+	}
+}
+
+// termKnown tells the input which command names exist, to color them as you
+// type (green, or red when the shell would not find them).
+func (s *Server) termKnown(w http.ResponseWriter, r *http.Request) {
+	out := map[string]bool{}
+	for _, name := range strings.Split(r.URL.Query().Get("names"), ",") {
+		name = strings.TrimSpace(name)
+		if name == "" || len(out) > 40 {
+			continue
+		}
+		low := strings.ToLower(name)
+		known := shellWords[low] || verbNoun(name)
+		if !known && !strings.ContainsAny(name, `/\`) {
+			_, err := exec.LookPath(name)
+			known = err == nil
+		}
+		if !known && strings.ContainsAny(name, `/\`) { // a path to a script or program
+			_, err := os.Stat(name)
+			known = err == nil
+		}
+		out[name] = known
+	}
+	writeJSON(w, out, nil)
+}
+
+// verbNoun reports whether name looks like a PowerShell cmdlet (Get-ChildItem).
+func verbNoun(name string) bool {
+	v, n, ok := strings.Cut(name, "-")
+	return ok && len(v) > 1 && len(n) > 1 && v[0] >= 'A' && v[0] <= 'Z' && !strings.ContainsAny(n, " -")
 }
 
 // fsCreate makes a new empty file or folder from the explorer.

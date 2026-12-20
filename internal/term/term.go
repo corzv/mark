@@ -96,6 +96,8 @@ type Spec struct {
 type Manager struct {
 	DataDir string
 	Shell   string // default shell name or path
+	// StartDir is where a terminal opens when nothing says otherwise.
+	StartDir string
 	// Blocks gives integrated shells a Warp-style prompt (folder on its own line)
 	// instead of their own; Mark's window draws a block per command around it.
 	Blocks bool
@@ -140,6 +142,9 @@ type Session struct {
 // Create starts a terminal.
 func (m *Manager) Create(spec Spec) (*Session, error) {
 	cwd := spec.Cwd
+	if cwd == "" {
+		cwd = m.StartDir
+	}
 	if cwd == "" {
 		cwd, _ = os.UserHomeDir()
 	}

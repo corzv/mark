@@ -312,6 +312,7 @@ func run(configPath string, log *slog.Logger) error {
 	mcpSrv.Serve(br, mail)
 	terms := term.NewManager(cfg.DataDir, cfg.Terminal.Shell, log)
 	terms.Blocks = !cfg.Terminal.OwnPrompt
+	terms.StartDir = cfg.TerminalStart()
 	defer terms.CloseAll()
 	claudeTerms := &claudeTerminals{cfg: cfg, terms: terms, runner: runner, br: br, log: log,
 		settings: terminalHookSettings(exe, hookArgs, cfg.Permissions.Timeout), gitEnv: gitguard.Env(os.Environ(), hooksDir)}
