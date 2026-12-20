@@ -1260,6 +1260,8 @@ function placePop(btn) {
   pop.style.top = r.bottom + 8 + "px";
 }
 window.addEventListener("resize", () => { if (popKind) requestAnimationFrame(() => placePop()); });
+// The window never zooms like a browser page (Ctrl+wheel, Ctrl+=): the terminal sizes its own type.
+window.addEventListener("wheel", (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
 async function openPop(kind, btn) {
   if (popKind === kind) return closePop();
   popKind = kind;

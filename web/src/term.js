@@ -193,7 +193,7 @@ function makeTab() {
   el.className = "tv-pane";
   q(".tv-stack").appendChild(el);
   const term = new Terminal({
-    fontFamily: FONT, fontSize: load("mark.fontSize", 14), lineHeight: 1.1, letterSpacing: 0,
+    fontFamily: FONT, fontSize: load("mark.fontSize", FONT_SIZE), lineHeight: 1.15, letterSpacing: 0,
     theme: THEME, cursorBlink: true, cursorStyle: "bar", cursorWidth: 2, scrollback: 20000,
     allowProposedApi: true, drawBoldTextInBrightColors: false, minimumContrastRatio: 1,
     overviewRuler: { width: 6 },
@@ -337,6 +337,9 @@ function sendCtl(tab, obj) { if (tab.ws && tab.ws.readyState === 1) tab.ws.send(
 function updateInfo(tab, info, type) {
   const before = tab.info;
   tab.info = info;
+  // A full-screen program (Claude Code…) repaints the screen as it likes: the
+  // block marks would sit over its text, so they hide while something runs.
+  tab.el.classList.toggle("busy", info.state === "running" || info.kind === "claude");
   if (info.state === "running" && before.state !== "running") {
     tab.runningSince = performance.now();
     // A program that keeps running gets the keyboard, as in Warp.
@@ -550,6 +553,8 @@ function blocks(tab) {
       const secs = (performance.now() - last.start) / 1000;
       last.label = "(" + (secs < 10 ? secs.toFixed(3) + "s" : secs < 60 ? secs.toFixed(1) + "s" : Math.floor(secs / 60) + "m " + Math.round(secs % 60) + "s") + ")";
       decorate(tab, last);
+      // A long or full-screen run may have moved lines (repaints, resizes): place every mark again.
+      if (secs > 1) requestAnimationFrame(() => redecorate(tab));
     }
     return false;
   });
@@ -649,12 +654,17 @@ function globalKey(e) {
   return false;
 }
 
+// zoom changes the terminals' type size (Ctrl+= / Ctrl+- / Ctrl+0, Ctrl+wheel),
+// between 9 and 26 px; the window itself never zooms.
+const FONT_SIZE = 16;
 function zoom(k) {
-  let s = load("mark.fontSize", 14);
-  s = k === "0" ? 14 : Math.min(26, Math.max(9, s + (k === "-" ? -1 : 1)));
+  const was = load("mark.fontSize", FONT_SIZE);
+  const s = k === "0" ? FONT_SIZE : Math.min(26, Math.max(9, was + (k === "-" ? -1 : 1)));
+  if (s === was && k !== "0") return;
   save("mark.fontSize", s);
   for (const t of T.tabs) t.term.options.fontSize = s;
   refit();
+  requestAnimationFrame(() => { for (const t of T.tabs) { anchor(t); redecorate(t); } });
 }
 
 // ---------- the input ----------
@@ -1599,6 +1609,15 @@ function wire() {
   const list = q(".tv-vtabs");
   list.addEventListener("mouseover", (e) => { const t = e.target.closest(".tv-vtab[data-item^='t:']"); if (t && !t.contains(e.relatedTarget)) hoverCard(t); });
   list.addEventListener("mouseleave", () => hoverCard(null));
+  // Ctrl+wheel sizes the terminal's type (the browser would zoom the whole window).
+  let wheelAt = 0;
+  T.root.addEventListener("wheel", (e) => {
+    if (!e.ctrlKey) return;
+    e.preventDefault(); e.stopPropagation();
+    if (e.target.closest(".cm-editor") || performance.now() - wheelAt < 60) return;
+    wheelAt = performance.now();
+    zoom(e.deltaY < 0 ? "+" : "-");
+  }, { passive: false, capture: true });
   // Menus and cards are placed where they were opened: a resize closes them.
   addEventListener("resize", () => { const m = q(".tv-menu"); if (m) m.hidden = true; hoverCard(null); });
   list.addEventListener("mousedown", () => hoverCard(null));

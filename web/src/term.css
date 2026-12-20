@@ -160,7 +160,7 @@
 .tv-mode.on{color:#1b1407;background:var(--amb);border-color:var(--amb)}
 .tv-edit{position:relative;display:grid}
 .tv-edit>*{grid-area:1/1}
-.tv-in textarea,.tv-hl{font:14.5px/1.55 var(--term-font);padding:0;margin:0;border:0;white-space:pre-wrap;word-break:break-word;tab-size:4}
+.tv-in textarea,.tv-hl{font:15.5px/1.55 var(--term-font);padding:0;margin:0;border:0;white-space:pre-wrap;word-break:break-word;tab-size:4}
 .tv-in textarea{resize:none;outline:none;background:transparent;color:var(--tt);min-height:23px;max-height:260px;overflow-y:auto;position:relative}
 .tv-hl{max-height:260px;pointer-events:none;color:var(--tt);overflow:hidden;visibility:hidden}
 .tv-edit.hl .tv-hl{visibility:visible}
@@ -323,3 +323,6 @@ button.tv-chip.acct:hover{background:#1f1f1f;border-color:#4a4a4a}
 /* the grey rest of a suggestion, and the key that takes it */
 .hl-ghost{color:#5c5c5c;font-weight:400}
 .hl-tab{display:inline-block;margin-left:8px;padding:0 5px;border:1px solid #3a3a3a;border-radius:4px;font:11px/16px var(--sans);color:#7a7a7a;vertical-align:1px}
+
+/* while a program runs, block marks (rules, durations) step aside */
+.tv-pane.busy .tv-blk,.tv-pane.busy .tv-dur{visibility:hidden}

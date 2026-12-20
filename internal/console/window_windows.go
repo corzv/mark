@@ -208,6 +208,7 @@ func (w *window) create() error {
 		_ = s.PutAreDevToolsEnabled(false)
 		_ = s.PutIsStatusBarEnabled(false)
 		_ = s.PutAreDefaultContextMenusEnabled(false)
+		_ = s.PutIsZoomControlEnabled(false) // Ctrl+wheel sizes the terminal's type, not the page
 	}
 	// The page asks the window to open files in their app: the window is in
 	// front, so the app it starts comes to the front (Mark's background process
