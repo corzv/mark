@@ -380,7 +380,14 @@ async function closeItem(item) {
   renderTabs();
 }
 
+// Files that are not text open in their default app (Windows decides which).
+const NOT_TEXT = /\.(png|jpe?g|gif|webp|bmp|ico|tiff?|svgz|heic|avif|pdf|mp4|mov|avi|mkv|webm|mp3|wav|ogg|flac|m4a|zip|7z|rar|gz|tar|docx?|xlsx?|pptx?|odt|ods|psd|ai|fig|sketch|ttf|otf|woff2?|exe|msi|dll)$/i;
+function openOutside(path) {
+  post("/api/open", { target: path }).then(() => toast("Abierto con la app predeterminada.", true)).catch((e) => toast("No se pudo abrir: " + e.message));
+}
+
 async function openFile(path, line, col) {
+  if (NOT_TEXT.test(path)) return openOutside(path);
   try {
     const f = await T.editor.open(path);
     if (!T.order.includes(f)) {
@@ -388,7 +395,10 @@ async function openFile(path, line, col) {
       T.order.splice(i + 1, 0, f);
     }
     activate(f, line, col);
-  } catch (e) { toast("No se pudo abrir: " + e.message); }
+  } catch (e) {
+    if (/binary file|too big/.test(e.message)) return openOutside(path); // not text after all
+    toast("No se pudo abrir: " + e.message);
+  }
 }
 
 function renderTabs() {

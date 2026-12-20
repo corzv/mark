@@ -816,7 +816,14 @@ func (s *Server) fsStat(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"exists": true, "mtime": st.ModTime().UnixNano(), "size": st.Size(), "dir": st.IsDir()}, nil)
 }
 
-// open shows a web link from a terminal in the browser.
+// runnable are extensions Windows would run rather than show: a click must not
+// start a program or a script.
+var runnable = map[string]bool{".exe": true, ".com": true, ".bat": true, ".cmd": true, ".ps1": true, ".psm1": true, ".vbs": true,
+	".vbe": true, ".js": true, ".jse": true, ".wsf": true, ".wsh": true, ".msi": true, ".msp": true, ".scr": true, ".pif": true,
+	".hta": true, ".cpl": true, ".jar": true, ".reg": true, ".lnk": true, ".url": true, ".appref-ms": true, ".application": true, ".sys": true, ".dll": true}
+
+// open shows a web link in the browser, or a file (an image, a PDF, a video)
+// in its default app. Programs and scripts are refused.
 func (s *Server) open(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Target string `json:"target"`
@@ -825,9 +832,23 @@ func (s *Server) open(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	if !strings.HasPrefix(in.Target, "https://") && !strings.HasPrefix(in.Target, "http://") {
-		http.Error(w, "only web links", http.StatusBadRequest)
-		return
+	web := strings.HasPrefix(in.Target, "https://") || strings.HasPrefix(in.Target, "http://")
+	if !web {
+		p, err := cleanPath(in.Target)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		st, err := os.Stat(p)
+		if err != nil || st.IsDir() {
+			http.Error(w, "no such file", http.StatusNotFound)
+			return
+		}
+		if runnable[strings.ToLower(filepath.Ext(p))] {
+			http.Error(w, "es un programa o script: no se abre con un clic", http.StatusForbidden)
+			return
+		}
+		in.Target = p
 	}
 	if s.Open == nil {
 		http.Error(w, "unavailable", http.StatusServiceUnavailable)
