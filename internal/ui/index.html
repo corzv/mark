@@ -468,7 +468,7 @@ main{position:relative;min-height:0}
 </svg>
 <div id="app">
   <header id="top">
-    <div id="top-left"><a data-goto="hilo" id="wm" aria-label="Mark, ir al hilo" style="display:inline-flex;flex:none"></a>
+    <div id="top-left">
     <div id="crumb"></div></div>
     <form id="cmd" autocomplete="off"><svg class="i" style="color:var(--dim)"><use href="#i-search"/></svg><input id="cmd-in" aria-label="Pídele algo a Mark" placeholder="Pídele algo a Mark o empieza con anota"><span class="k">Ctrl</span><span class="k">K</span></form>
     <div id="top-right"></div>
@@ -1700,7 +1700,6 @@ document.addEventListener("focusout", tipHide);
 window.addEventListener("resize", () => { fitBoard(); renderTimeline(); });
 
 // ---------- start ----------
-$("wm").innerHTML = wordmark(15, TXT, "#7a5a26", 1);
 $("home").innerHTML = monogram(16, "#0b0a09");
 $("splash-wm").innerHTML = wordmark(150, "#f6f1e7", "#c98f3a", 2, ["rgba(232,184,106,.30)", 26]);
 document.querySelectorAll(".pm").forEach((el) => (el.innerHTML = pm(AMB, el.closest(".howto") ? 10 : 11)));
