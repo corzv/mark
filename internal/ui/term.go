@@ -864,11 +864,32 @@ var runnable = map[string]bool{".exe": true, ".com": true, ".bat": true, ".cmd":
 	".vbe": true, ".js": true, ".jse": true, ".wsf": true, ".wsh": true, ".msi": true, ".msp": true, ".scr": true, ".pif": true,
 	".hta": true, ".cpl": true, ".jar": true, ".reg": true, ".lnk": true, ".url": true, ".appref-ms": true, ".application": true, ".sys": true, ".dll": true}
 
+// OpenableFile checks that target is an existing file that opens in an app
+// rather than running (not a program or a script), and returns its clean path.
+func OpenableFile(target string) (string, error) {
+	p, err := cleanPath(target)
+	if err != nil {
+		return "", err
+	}
+	st, err := os.Stat(p)
+	if err != nil || st.IsDir() {
+		return "", errors.New("no such file")
+	}
+	if runnable[strings.ToLower(filepath.Ext(p))] {
+		return "", errors.New("es un programa o script: no se abre con un clic")
+	}
+	return p, nil
+}
+
+// OpenLocal opens a file in its default app, as Explorer does.
+func OpenLocal(path string) error { return openLocal(path) }
+
 // open shows a web link in the browser, or a file (an image, a PDF, a video)
 // in its default app. Programs and scripts are refused.
 func (s *Server) open(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Target string `json:"target"`
+		Check  bool   `json:"check"` // only say whether it may be opened
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&in); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -876,18 +897,13 @@ func (s *Server) open(w http.ResponseWriter, r *http.Request) {
 	}
 	web := strings.HasPrefix(in.Target, "https://") || strings.HasPrefix(in.Target, "http://")
 	if !web {
-		p, err := cleanPath(in.Target)
+		p, err := OpenableFile(in.Target)
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
+			http.Error(w, err.Error(), http.StatusForbidden)
 			return
 		}
-		st, err := os.Stat(p)
-		if err != nil || st.IsDir() {
-			http.Error(w, "no such file", http.StatusNotFound)
-			return
-		}
-		if runnable[strings.ToLower(filepath.Ext(p))] {
-			http.Error(w, "es un programa o script: no se abre con un clic", http.StatusForbidden)
+		if in.Check { // the window opens it itself, in front
+			writeJSON(w, map[string]any{"ok": true, "path": p}, nil)
 			return
 		}
 		open := openLocal

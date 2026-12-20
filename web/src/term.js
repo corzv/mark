@@ -32,6 +32,21 @@ const enc = new TextEncoder();
 let HOME = "";
 const tilde = (p) => (HOME && p && p.toLowerCase().startsWith(HOME.toLowerCase()) ? "~" + p.slice(HOME.length) : p || "");
 const icon = (id, size = 14) => `<svg class="i" style="width:${size}px;height:${size}px"><use href="#i-${id}"/></svg>`;
+// Line icons (Lucide's shapes, MIT) for the terminal view.
+const LI = {
+  panel: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>',
+  tabs: '<rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/>',
+  files: '<path d="M20 17a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2z"/><path d="M8 11h8M8 14h5"/>',
+  sparkles: '<path d="M12 3l1.7 4.6L18 9.3l-4.3 1.7L12 15.6l-1.7-4.6L6 9.3l4.3-1.7z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  terminal: '<path d="m5 8 4 4-4 4M12 16h7"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  more: '<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',
+  chevl: '<path d="m15 18-6-6 6-6"/>',
+};
+const li = (n, size = 15, sw = 1.7) => `<svg class="li" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${LI[n]}</svg>`;
 const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
 
 // Nerd Font icons (Terminal-Icons, oh-my-posh, starship) come from Mark's own
@@ -72,16 +87,16 @@ function layout() {
     <canvas class="tv-bg" aria-hidden="true"></canvas><div class="tv-shade"></div>
     <aside class="tv-side">
       <div class="tv-sidetop">
-        <button class="tv-ib" data-t="panel-tabs" title="Pestañas">${icon("bar", 15)}</button>
-        <button class="tv-ib" data-t="panel-files" title="Explorador (Ctrl+B)">${icon("folder", 15)}</button>
+        <button class="tv-ib" data-t="side" title="Ocultar el panel">${li("panel")}</button>
+        <button class="tv-ib" data-t="panel-tabs" title="Pestañas">${li("tabs")}</button>
+        <button class="tv-ib" data-t="panel-files" title="Explorador (Ctrl+B)">${li("files")}</button>
         <span class="tv-sp"></span>
-        <button class="tv-ib tv-bgbtn" data-t="bg" title="Fondo animado (el prisma)">✦</button>
-        <button class="tv-ib tv-hide" data-t="side" title="Ocultar el panel">${icon("chev", 13)}</button>
+        <button class="tv-ib tv-bgbtn" data-t="bg" title="Fondo animado">${li("sparkles")}</button>
       </div>
       <div class="tv-pnl tv-pnl-tabs">
-        <div class="tv-search">${icon("search", 13)}<input placeholder="Buscar pestañas…" spellcheck="false" aria-label="Buscar pestañas">
-          <button class="tv-ib" data-t="newmenu" title="Shell o Claude Code">${icon("chev", 12)}</button>
-          <button class="tv-ib" data-t="new" title="Nueva pestaña (Ctrl+Shift+T)">${icon("plus", 14)}</button></div>
+        <div class="tv-search">${li("search", 14)}<input placeholder="Buscar pestañas…" spellcheck="false" aria-label="Buscar pestañas">
+          <button class="tv-ib" data-t="newmenu" title="Elegir shell o Claude Code">${li("sliders")}</button>
+          <button class="tv-ib" data-t="new" title="Nueva pestaña (Ctrl+Shift+T)">${li("plus", 16)}</button></div>
         <div class="tv-vtabs" role="tablist"></div>
       </div>
       <div class="tv-pnl tv-pnl-files">
@@ -99,7 +114,8 @@ function layout() {
       </div>
     </aside>
     <section class="tv-main">
-      <button class="tv-showside" data-t="side" title="Mostrar el panel">${icon("chr", 14)}</button>
+      <button class="tv-showside" data-t="side" title="Mostrar el panel">${li("panel")}</button>
+      <div class="tv-ftabs" hidden role="tablist"></div>
       <div class="tv-left">
         <div class="tv-stack"></div>
         <div class="tv-find" hidden><input placeholder="Buscar en la terminal" spellcheck="false"><button class="tv-ib" data-t="findx">×</button></div>
@@ -383,7 +399,12 @@ async function closeItem(item) {
 // Files that are not text open in their default app (Windows decides which).
 const NOT_TEXT = /\.(png|jpe?g|gif|webp|bmp|ico|tiff?|svgz|heic|avif|pdf|mp4|mov|avi|mkv|webm|mp3|wav|ogg|flac|m4a|zip|7z|rar|gz|tar|docx?|xlsx?|pptx?|odt|ods|psd|ai|fig|sketch|ttf|otf|woff2?|exe|msi|dll)$/i;
 function openOutside(path) {
-  post("/api/open", { target: path }).catch((e) => toast("No se pudo abrir: " + e.message));
+  const host = window.chrome && window.chrome.webview;
+  if (!host) return post("/api/open", { target: path }).catch((e) => toast("No se pudo abrir: " + e.message));
+  // In Mark's window the window opens it, so the app comes up in front.
+  post("/api/open", { target: path, check: true })
+    .then((r) => host.postMessage(JSON.stringify({ open: r.path })))
+    .catch((e) => toast("No se pudo abrir: " + e.message));
 }
 
 async function openFile(path, line, col) {
@@ -405,7 +426,8 @@ function renderTabs() {
   const list = q(".tv-vtabs");
   if (!list || T.renaming) return;
   const f = T.filter.toLowerCase();
-  list.innerHTML = T.order.filter((it) => it.kind === "file" || it.id).filter((it) => {
+  renderFileTabs();
+  list.innerHTML = T.order.filter((it) => it.kind !== "file" && it.id).filter((it) => {
     const text = it.kind === "file" ? it.path : it.info.title + " " + it.info.cwd;
     return !f || text.toLowerCase().includes(f);
   }).map((it) => {
@@ -422,10 +444,32 @@ function renderTabs() {
     const wa = inf.remote === "whatsapp" ? `<span class="tv-wa" title="WhatsApp sigue esta sesión">wa</span>` : "";
     const color = TAB_COLORS[inf.color] || "";
     return `<div class="tv-vtab${on ? " on" : ""}${color ? " colored" : ""}" data-item="t:${it.id}" role="tab" aria-selected="${on}" title="${esc(inf.cwd)}"${color ? ` style="--tc:${color}"` : ""}>
-      <span class="tv-ico${claude ? " cl" : ""}">${claude ? "✻" : "&gt;_"}</span>
+      <span class="tv-ico${claude ? " cl" : ""}">${claude ? "✻" : li("terminal", 15, 2)}</span>
       <span class="tv-vt"><span class="tv-vn">${inf.pinned ? `<span class="tv-pin" title="Fijada">📌</span>` : ""}${esc(inf.title)}${wa}</span><span class="tv-vp">${esc(tilde(inf.cwd))}</span></span>
-      ${state}<span class="tv-more" data-tmenu="t:${it.id}" title="Más opciones">⋮</span><span class="tv-x" data-close="t:${it.id}" aria-label="Cerrar">×</span></div>`;
+      ${state}<span class="tv-more" data-tmenu="t:${it.id}" title="Más opciones">${li("more", 15, 2.2)}</span><span class="tv-x" data-close="t:${it.id}" aria-label="Cerrar">${li("x", 13, 2)}</span></div>`;
   }).join("");
+}
+
+// renderFileTabs draws the open files as tabs across the top (as code editors
+// do), after one for the terminal, to go back to it; hidden with no files open.
+function renderFileTabs() {
+  const bar = q(".tv-ftabs");
+  if (!bar) return;
+  const files = T.order.filter((it) => it.kind === "file");
+  bar.hidden = !files.length;
+  if (!files.length) { refit(); return; }
+  const t = T.active, onTerm = T.cur && T.cur.kind === "term";
+  const term = t ? `<div class="ft term${onTerm ? " on" : ""}" data-item="t:${t.id}" title="Volver a la terminal (Ctrl+\`)">
+      <span class="ft-i">${t.info.kind === "claude" ? "✻" : li("terminal", 14, 2)}</span><span class="ft-n">${esc(t.info.title)}</span></div><span class="ft-sep"></span>` : "";
+  bar.innerHTML = term + files.map((f) => {
+    const on = f === T.cur, dirty = T.editor.dirty(f);
+    return `<div class="ft${on ? " on" : ""}" data-item="${esc(f.id)}" title="${esc(f.path)}" role="tab" aria-selected="${on}">
+      <span class="ft-i">${fileIcon(base(f.path))}</span><span class="ft-n">${esc(base(f.path))}</span>
+      <span class="ft-x${dirty ? " dirty" : ""}" data-close="${esc(f.id)}" aria-label="Cerrar">${dirty ? "●" : li("x", 12, 2)}</span></div>`;
+  }).join("");
+  const on = bar.querySelector(".ft.on");
+  if (on) on.scrollIntoView({ block: "nearest", inline: "nearest" });
+  refit();
 }
 
 function itemById(id) { return T.order.find((it) => (it.kind === "file" ? it.id : "t:" + it.id) === id); }
@@ -1257,7 +1301,12 @@ function wire() {
     }
   });
   new ResizeObserver(() => refit()).observe(q(".tv-stack"));
-  document.addEventListener("keydown", (e) => { if (T.root.offsetParent && !e.target.closest(".xterm,.tv-in,.cm-editor") && globalKey(e)) e.stopPropagation(); }, true);
+  document.addEventListener("keydown", (e) => {
+    if (!T.root.offsetParent || e.target.closest(".xterm,.tv-in")) return; // those call globalKey themselves
+    // In the editor only the view's own shortcuts are taken; the rest is typing.
+    if (e.target.closest(".cm-editor") && !(e.ctrlKey && (/^[pP]$/.test(e.key) || e.key === "Tab" || e.key === "`" || e.code === "Backquote" || (e.shiftKey && /^[tTwW]$/.test(e.key))))) return;
+    if (globalKey(e)) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
   addEventListener("beforeunload", (e) => { if (T.editor.hasDirty()) { e.preventDefault(); e.returnValue = ""; } });
 }
 

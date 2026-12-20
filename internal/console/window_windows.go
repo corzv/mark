@@ -5,6 +5,7 @@ package console
 import (
 	_ "embed"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -207,6 +208,20 @@ func (w *window) create() error {
 		_ = s.PutAreDevToolsEnabled(false)
 		_ = s.PutIsStatusBarEnabled(false)
 		_ = s.PutAreDefaultContextMenusEnabled(false)
+	}
+	// The page asks the window to open files in their app: the window is in
+	// front, so the app it starts comes to the front (Mark's background process
+	// can't bring it there).
+	web.MessageCallback = func(msg string) {
+		var m struct {
+			Open string `json:"open"`
+		}
+		if json.Unmarshal([]byte(msg), &m) != nil || m.Open == "" {
+			return
+		}
+		if p, err := ui.OpenableFile(m.Open); err == nil {
+			_ = ui.OpenLocal(p)
+		}
 	}
 	web.Resize()
 	w.connect()

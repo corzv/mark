@@ -116,7 +116,7 @@ export class Editor {
     this.poll = setInterval(() => this.checkDisk(), 2000);
   }
 
-  dirty(f) { return !!f && (f === this.cur ? this.view.state : f.state).doc.toString() !== f.saved; }
+  dirty(f) { return !!f && (f === this.cur ? this.view.state : f.state).sliceDoc() !== f.saved; }
   hasDirty() { return this.files.some((f) => this.dirty(f)); }
 
   // open loads a file (or finds it open) and returns it; show it with show().
@@ -159,7 +159,7 @@ export class Editor {
   async save(force = false) {
     const f = this.cur;
     if (!f) return;
-    const content = this.view.state.doc.toString();
+    const content = this.view.state.sliceDoc(); // with the file's own line endings (doc.toString() joins with \n)
     try {
       const r = await this.api("/api/fs/write", { method: "POST", body: JSON.stringify({ path: f.path, content, mtime: f.mtime, force }) });
       f.mtime = r.mtime; f.saved = content; f.banner = null;

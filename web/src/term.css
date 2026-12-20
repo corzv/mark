@@ -26,7 +26,6 @@
 /* left panel */
 .tv-side{display:flex;flex-direction:column;min-height:0;background:var(--tp);border-right:1px solid #1f1f1f;overflow:hidden}
 .tv-sidetop{display:flex;align-items:center;gap:4px;height:42px;padding:0 10px;flex:none}
-.tv-hide svg{transform:rotate(90deg)}
 .tv-pnl{display:flex;flex-direction:column;min-height:0;flex:1}
 .tv-pnl[hidden]{display:none}
 .tv-search{display:flex;align-items:center;gap:6px;margin:0 10px 8px;padding:0 4px 0 9px;height:32px;border-radius:7px;color:var(--td)}
@@ -216,3 +215,27 @@
 #tv-toast{position:fixed;left:50%;bottom:56px;transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:60;padding:9px 14px;border-radius:8px;border:1px solid #47231f;background:#160d0c;color:#f4a3a3;font:12.5px var(--sans);transition:.2s}
 #tv-toast.on{opacity:1;transform:translate(-50%,0)}
 #tv-toast.ok{border-color:#1f4a2e;background:#0c160f;color:var(--grn)}
+
+/* line icons */
+.li{display:block;flex:none}
+.tv-sidetop .tv-ib{width:28px;height:28px}
+.tv-search .li{color:var(--td)}
+.tv-showside{width:28px;height:28px;top:6px;left:8px}
+
+/* open files: tabs across the top, the terminal first */
+.tv-ftabs{display:flex;align-items:stretch;height:36px;flex:none;padding:0 8px 0 6px;gap:2px;border-bottom:1px solid #262626;background:rgba(12,12,12,.85);backdrop-filter:blur(6px);overflow-x:auto;scrollbar-width:none;position:relative;z-index:2}
+.tv-ftabs::-webkit-scrollbar{display:none}
+.tv-ftabs[hidden]{display:none}
+.tv.noside .tv-ftabs{padding-left:44px}
+.ft{display:flex;align-items:center;gap:7px;padding:0 8px 0 12px;margin-top:4px;border-radius:7px 7px 0 0;border:1px solid transparent;border-bottom:0;color:var(--tm);font:13px var(--sans);cursor:pointer;white-space:nowrap;max-width:240px;flex:none}
+.ft:hover{color:var(--tt);background:rgba(255,255,255,.04)}
+.ft.on{background:#1f1f1f;border-color:#2e2e2e;color:var(--tt);margin-bottom:-1px}
+.ft.term.on{background:rgba(22,22,22,.95)}
+.ft-i{display:inline-flex;align-items:center;justify-content:center;width:16px;color:var(--tm)}
+.ft.term .ft-i{color:#cfcfcf}
+.ft-n{overflow:hidden;text-overflow:ellipsis}
+.ft-x{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:4px;color:var(--td);opacity:0}
+.ft:hover .ft-x,.ft.on .ft-x,.ft-x.dirty{opacity:1}
+.ft-x:hover{background:#333;color:var(--tt)}
+.ft-x.dirty{color:var(--amb);font-size:10px}
+.ft-sep{width:1px;margin:10px 6px 8px;background:#333;flex:none}
