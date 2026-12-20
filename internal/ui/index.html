@@ -43,7 +43,19 @@ input::placeholder{color:var(--dim)}
 .empty{color:var(--dim);font:12.5px var(--mono);padding:28px 0}
 
 /* frame */
-#app{height:100%;display:grid;grid-template-rows:46px minmax(0,1fr) 40px}
+#app{height:100%;display:grid;grid-template-rows:46px minmax(0,1fr) 26px;grid-template-columns:48px minmax(0,1fr)}
+#top,#status{grid-column:1 / -1}
+/* activity bar, like a code editor's: one icon per view, its count as a badge */
+#act{display:flex;flex-direction:column;align-items:center;padding:4px 0 6px;background:#0d0c0b;border-right:1px solid var(--line);min-height:0}
+#act a{position:relative;display:flex;align-items:center;justify-content:center;width:48px;height:48px;color:#6f6a62;flex:none}
+#act a:hover{color:#d9d4ca}
+#act a.on{color:#f3eee4}
+#act a.on::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:2px;border-radius:0 2px 2px 0;background:var(--amb)}
+#act a .i{width:24px;height:24px;stroke-width:1.5}
+#act .bd{position:absolute;right:7px;bottom:8px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;font:700 10px/16px var(--sans);text-align:center;color:#141210;box-shadow:0 0 0 2px #0d0c0b}
+#act .sp{flex:1}
+#act .home{opacity:.75}
+#act .home:hover{opacity:1}
 #top{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,470px) minmax(0,1fr);align-items:center;gap:18px;padding:0 20px;border-bottom:1px solid var(--line);background:var(--bar)}
 #top-left{display:flex;align-items:center;gap:18px;min-width:0}
 #crumb{display:flex;align-items:center;gap:6px;font:12.5px var(--mono);color:var(--mut);white-space:nowrap;min-width:0;overflow:hidden}
@@ -56,17 +68,10 @@ main{position:relative;min-height:0}
 .in-term #cmd{visibility:hidden}
 .view{position:absolute;inset:0;display:none}.view.on{display:flex}
 .scroll{overflow-y:auto}
-#status{display:flex;align-items:center;gap:4px;border-top:1px solid var(--line);background:var(--bar);font:500 12px var(--mono);white-space:nowrap;overflow:hidden}
-#status .home{height:40px;width:52px;display:inline-flex;align-items:center;justify-content:center;background:var(--txt);clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%);margin-right:6px;flex:none}
-.seg{display:inline-flex;align-items:center;gap:8px;height:28px;padding:0 18px 0 16px;font:500 12.5px var(--mono);color:var(--mut);clip-path:polygon(9px 0,100% 0,calc(100% - 9px) 100%,0 100%);margin-right:-4px}
-.seg:hover{color:var(--txt);background:#171512}
-.seg.on{background:var(--amb);color:#1b1407}
-.seg .n{color:var(--dim)}.seg.on .n{color:#1b1407;opacity:.7}
-.seg .b{display:inline-flex;align-items:center;gap:5px}
-#keys{margin-left:14px;display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--dim)}
-#meters{margin-left:auto;display:flex;align-items:center;gap:22px}
-#meters>span{display:inline-flex;align-items:center;gap:8px}
-#clock{height:40px;display:inline-flex;align-items:center;gap:8px;padding:0 18px 0 22px;background:#1b1916;clip-path:polygon(10px 0,100% 0,100% 100%,0 100%)}
+#status{display:flex;align-items:center;gap:4px;padding-left:12px;border-top:1px solid var(--line);background:var(--bar);font:500 11.5px var(--mono);white-space:nowrap;overflow:hidden;color:var(--mut)}
+#meters{margin-left:auto;display:flex;align-items:center;gap:20px}
+#meters>span{display:inline-flex;align-items:center;gap:7px}
+#clock{height:26px;display:inline-flex;align-items:center;gap:7px;padding:0 14px}
 
 /* hilo */
 #v-hilo .col{flex:1;min-width:0;display:flex;flex-direction:column}
@@ -389,7 +394,6 @@ main{position:relative;min-height:0}
 
 /* narrower windows */
 @media (max-width:1320px){
-  #keys{display:none}
   .svc{grid-template-columns:110px 190px minmax(0,1fr) 300px 130px}
   .ngrid{grid-template-columns:minmax(0,1fr) 330px;gap:40px}
   #conn-side{width:390px;padding:22px 26px 30px}
@@ -447,6 +451,11 @@ main{position:relative;min-height:0}
 <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></symbol>
 <symbol id="i-reply" viewBox="0 0 24 24"><path d="M5 5v6a4 4 0 0 0 4 4h10M15 11l4 4-4 4"/></symbol>
 <symbol id="i-hash" viewBox="0 0 24 24"><path d="M5 9h15M4 15h15M10 3 8 21M16 3l-2 18"/></symbol>
+<symbol id="i-act-term" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></symbol>
+<symbol id="i-act-chat" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+<symbol id="i-act-todo" viewBox="0 0 24 24"><path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8"/></symbol>
+<symbol id="i-act-people" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+<symbol id="i-act-pulse" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
 <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></symbol>
 <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2"/></symbol>
 <symbol id="i-speak" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
@@ -474,6 +483,7 @@ main{position:relative;min-height:0}
     <div id="top-right"></div>
   </header>
 
+  <nav id="act" aria-label="Vistas"></nav>
   <main>
     <section class="view" id="v-terminal" aria-label="Terminal"></section>
     <section class="view" id="v-hilo">
@@ -547,9 +557,6 @@ main{position:relative;min-height:0}
   </main>
 
   <footer id="status">
-    <a class="home" data-splash aria-label="Pantalla de inicio" id="home"></a>
-    <nav aria-label="Vistas" id="segs" style="display:flex;align-items:center"></nav>
-    <span id="keys"><span class="k">Alt</span><span class="k">1</span><span>a</span><span class="k">6</span></span>
     <div id="meters"></div>
   </footer>
 </div>
@@ -710,14 +717,21 @@ function renderFrame() {
   const sBad = svcs.filter((s) => s.state === "bad").length, sWarn = svcs.filter((s) => s.state === "warn").length;
   const sus = TEAM ? TEAM.people.filter((p) => p.suspended).length : 0, inSession = TEAM ? TEAM.people.filter((p) => p.live).length : 0;
   const badge = { pendientes: todos ? [todos, AMB] : null, conexiones: cBad ? [cBad, RED] : cWarn ? [cWarn, AMB] : null, agenda: sus ? [sus, RED] : inSession ? [inSession, GRN] : null, sistema: sBad ? [sBad, RED] : sWarn ? [sWarn, AMB] : null };
-  const names = [["terminal", "terminal"], ["hilo", "hilo"], ["pendientes", "pendientes"], ["conexiones", "conexiones"], ["agenda", "agenda"], ["sistema", "sistema"]];
-  setHTML($("segs"), names.map(([k, n], i) => {
-    const on = k === view, bd = badge[k];
-    return `<a href="#${k}" data-goto="${k}" class="seg${on ? " on" : ""}"${on ? ' aria-current="page"' : ""}><span class="n">${i + 1}</span><span>${n}</span>${bd ? `<span class="b" style="color:${on ? "#1b1407" : bd[1]}">${led(on ? "#1b1407" : bd[1], !on)}${bd[0]}</span>` : ""}</a>`;
-  }).join(""));
+  renderAct(badge);
   const meter = (lbl, p, col, cls = "") => p == null ? "" : `<span class="${cls}"><span style="color:${DIM}">${lbl}</span>${cells(p, 12, 3, 10, 2, col, "#2a2622")}<span>${p}%</span></span>`;
   setHTML($("meters"), meter("5 h", pct(win("five_hour")), AMB) + meter("semana", pct(win("seven_day")), "#cfc9bd", "opt") +
     `<span class="opt"><span style="color:${DIM}">hoy</span>$${(t.cost || 0).toFixed(2)}</span><span id="clock">${ic("clock", MUT, 13)}${hm(S.now)}</span>`);
+}
+
+// ---------- activity bar ----------
+const ACT = [["terminal", "Terminal", "act-term"], ["hilo", "Hilo", "act-chat"], ["pendientes", "Pendientes", "act-todo"], ["conexiones", "Conexiones", "plug"], ["agenda", "Agenda", "act-people"], ["sistema", "Sistema", "act-pulse"]];
+let actBadge = {};
+function renderAct(badge) {
+  if (badge) actBadge = badge;
+  setHTML($("act"), ACT.map(([k, n, icon], i) => {
+    const on = k === view, bd = actBadge[k];
+    return `<a href="#${k}" data-goto="${k}" class="${on ? "on" : ""}"${on ? ' aria-current="page"' : ""} title="${n} (Alt+${i + 1})" aria-label="${n}"><svg class="i"><use href="#i-${icon}"/></svg>${bd ? `<span class="bd" style="background:${bd[1]}">${bd[0] > 99 ? "99+" : bd[0]}</span>` : ""}</a>`;
+  }).join("") + `<span class="sp"></span><a class="home" data-splash title="Pantalla de inicio: estado de los servicios" aria-label="Pantalla de inicio">${monogram(18, "#e8e2d6")}</a>`);
 }
 
 // ---------- hilo ----------
@@ -1496,7 +1510,7 @@ function show(v) {
   document.body.classList.toggle("in-term", v === "terminal"); // the terminal's own input talks to Mark there
   if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v);
   hideSplash();
-  if (S) renderFrame();
+  if (S) renderFrame(); else renderAct();
   if (v === "conexiones") fitBoard();
   if (v === "pendientes") renderTimeline();
   if (v === "agenda") loadTeam();
@@ -1701,7 +1715,7 @@ window.addEventListener("resize", () => { fitBoard(); renderTimeline(); });
 
 // ---------- start ----------
 $("wm").innerHTML = wordmark(15, TXT, "#7a5a26", 1);
-$("home").innerHTML = monogram(16, "#0b0a09");
+renderAct();
 $("splash-wm").innerHTML = wordmark(150, "#f6f1e7", "#c98f3a", 2, ["rgba(232,184,106,.30)", 26]);
 document.querySelectorAll(".pm").forEach((el) => (el.innerHTML = pm(AMB, el.closest(".howto") ? 10 : 11)));
 const first = location.hash.slice(1);
