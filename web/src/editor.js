@@ -237,22 +237,7 @@ export function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
 
-// fileIcon is a small VS Code (Seti)-like mark for a file name.
-const ICONS = {
-  json: ["{}", "#cbcb41"], jsonc: ["{}", "#cbcb41"], js: ["JS", "#cbcb41"], mjs: ["JS", "#cbcb41"], cjs: ["JS", "#cbcb41"], jsx: ["⚛", "#519aba"],
-  ts: ["TS", "#519aba"], mts: ["TS", "#519aba"], tsx: ["⚛", "#519aba"], go: ["GO", "#519aba"], py: ["PY", "#4b8bbe"], rs: ["RS", "#d6764a"],
-  md: ["M↓", "#519aba"], mdx: ["M↓", "#519aba"], html: ["<>", "#e37933"], htm: ["<>", "#e37933"], css: ["#", "#519aba"], scss: ["#", "#f55385"],
-  yaml: ["!", "#a074c4"], yml: ["!", "#a074c4"], toml: ["⚙", "#8a8a8a"], sql: ["DB", "#f55385"], sh: ["$", "#8dc149"], ps1: ["PS", "#519aba"],
-  svg: ["◇", "#e37933"], png: ["▣", "#a074c4"], jpg: ["▣", "#a074c4"], jpeg: ["▣", "#a074c4"], gif: ["▣", "#a074c4"], ico: ["▣", "#cbcb41"],
-  lock: ["🔒", "#8a8a8a"], txt: ["≡", "#8a8a8a"], log: ["≡", "#8a8a8a"], env: ["⚙", "#8a8a8a"], exe: ["▶", "#8a8a8a"], mod: ["GO", "#e37933"], sum: ["GO", "#e37933"],
-  woff2: ["A", "#8a8a8a"], ttf: ["A", "#8a8a8a"], zip: ["▤", "#8a8a8a"], pdf: ["▤", "#e05252"], csv: ["≡", "#8dc149"], xml: ["<>", "#e37933"],
-};
-const NAMES = {
-  ".gitignore": ["◆", "#e05535"], ".gitattributes": ["◆", "#e05535"], "package.json": ["{}", "#8dc149"], "license": ["🎗", "#cbcb41"],
-  "dockerfile": ["🐳", "#519aba"], "makefile": ["⚙", "#e37933"], "readme.md": ["ⓘ", "#519aba"], ".nvmrc": ["≡", "#8dc149"], "go.mod": ["GO", "#e37933"],
-};
-export function fileIcon(name) {
-  const low = name.toLowerCase();
-  let [g, c] = NAMES[low] || (low.startsWith(".env") ? ["⚙", "#8a8a8a"] : ICONS[extOf(low)] || ["≡", "#8a8a8a"]);
-  return `<span class="fi" style="color:${c}">${g}</span>`;
+// fileIcon is a plain grey line file, like Warp's explorer (Lucide's shape, MIT).
+export function fileIcon() {
+  return `<span class="fi"><svg class="li" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg></span>`;
 }

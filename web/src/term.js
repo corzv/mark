@@ -37,7 +37,6 @@ const LI = {
   panel: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>',
   tabs: '<rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/>',
   files: '<path d="M20 17a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2z"/><path d="M8 11h8M8 14h5"/>',
-  sparkles: '<path d="M12 3l1.7 4.6L18 9.3l-4.3 1.7L12 15.6l-1.7-4.6L6 9.3l4.3-1.7z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -45,6 +44,15 @@ const LI = {
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
   more: '<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',
   chevl: '<path d="m15 18-6-6 6-6"/>',
+  chevr: '<path d="m9 18 6-6-6-6"/>',
+  folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+  file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
+  fileplus: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M12 12v6M9 15h6"/>',
+  folderplus: '<path d="M12 10v6M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+  refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+  collapse: '<path d="m7 20 5-5 5 5M7 4l5 5 5-5"/>',
+  up: '<path d="m18 15-6-6-6 6"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
 };
 const li = (n, size = 15, sw = 1.7) => `<svg class="li" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${LI[n]}</svg>`;
 const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
@@ -87,11 +95,9 @@ function layout() {
     <canvas class="tv-bg" aria-hidden="true"></canvas><div class="tv-shade"></div>
     <aside class="tv-side">
       <div class="tv-sidetop">
-        <button class="tv-ib" data-t="side" title="Ocultar el panel">${li("panel")}</button>
+        <button class="tv-ib" data-t="side" title="Mostrar u ocultar el panel">${li("panel")}</button>
         <button class="tv-ib" data-t="panel-tabs" title="Pestañas">${li("tabs")}</button>
         <button class="tv-ib" data-t="panel-files" title="Explorador (Ctrl+B)">${li("files")}</button>
-        <span class="tv-sp"></span>
-        <button class="tv-ib tv-bgbtn" data-t="bg" title="Fondo animado">${li("sparkles")}</button>
       </div>
       <div class="tv-pnl tv-pnl-tabs">
         <div class="tv-search">${li("search", 14)}<input placeholder="Buscar pestañas…" spellcheck="false" aria-label="Buscar pestañas">
@@ -101,20 +107,19 @@ function layout() {
       </div>
       <div class="tv-pnl tv-pnl-files">
         <div class="tv-xhead"><span>Explorador</span><span class="tv-sp"></span>
-          <button class="tv-ib" data-t="follow" title="Seguir a la terminal">${icon("link", 13)}</button></div>
+          <button class="tv-ib" data-t="follow" title="Seguir a la terminal">${li("link", 14)}</button></div>
         <div class="tv-places"></div>
         <div class="tv-root"><span class="tv-rootname" title=""></span><span class="tv-sp"></span>
-          <button class="tv-ib" data-t="newfile" title="Archivo nuevo">${icon("plus", 13)}</button>
-          <button class="tv-ib" data-t="newdir" title="Carpeta nueva">${icon("folder", 13)}</button>
-          <button class="tv-ib" data-t="refresh" title="Refrescar">${icon("refresh", 13)}</button>
-          <button class="tv-ib" data-t="collapse" title="Colapsar todo">${icon("chev", 13)}</button>
-          <button class="tv-ib tv-up" data-t="up" title="Subir una carpeta">${icon("chev", 13)}</button></div>
+          <button class="tv-ib" data-t="newfile" title="Archivo nuevo">${li("fileplus", 14)}</button>
+          <button class="tv-ib" data-t="newdir" title="Carpeta nueva">${li("folderplus", 14)}</button>
+          <button class="tv-ib" data-t="refresh" title="Refrescar">${li("refresh", 14)}</button>
+          <button class="tv-ib" data-t="collapse" title="Colapsar todo">${li("collapse", 14)}</button>
+          <button class="tv-ib" data-t="up" title="Subir una carpeta">${li("up", 14)}</button></div>
         <div class="tv-tree" role="tree"></div>
         <form class="tv-path" autocomplete="off"><input aria-label="Ir a una ruta" spellcheck="false" placeholder="Ir a… (Enter abre, Ctrl+Enter hace cd)"></form>
       </div>
     </aside>
     <section class="tv-main">
-      <button class="tv-showside" data-t="side" title="Mostrar el panel">${li("panel")}</button>
       <div class="tv-ftabs" hidden role="tablist"></div>
       <div class="tv-left">
         <div class="tv-stack"></div>
@@ -146,7 +151,6 @@ function layout() {
 function applyBg() {
   const on = load("mark.bg", true) && !(T.cur && T.cur.kind === "file");
   q(".tv").classList.toggle("bg", load("mark.bg", true));
-  q(".tv-bgbtn").classList.toggle("on", load("mark.bg", true));
   if (on) T.prism.start(); else T.prism.stop();
 }
 
@@ -154,15 +158,17 @@ const q = (sel) => T.root.querySelector(sel);
 
 function applySide() {
   q(".tv").classList.toggle("noside", !T.side);
-  q(".tv-showside").hidden = T.side;
   q(".tv-pnl-tabs").hidden = T.panel !== "tabs";
   q(".tv-pnl-files").hidden = T.panel !== "files";
-  q('[data-t="panel-tabs"]').classList.toggle("on", T.panel === "tabs");
-  q('[data-t="panel-files"]').classList.toggle("on", T.panel === "files");
+  // The three buttons stay put (Warp's do); only the panel under them comes and goes.
+  q('[data-t="side"]').classList.toggle("on", T.side);
+  q('[data-t="panel-tabs"]').classList.toggle("on", T.side && T.panel === "tabs");
+  q('[data-t="panel-files"]').classList.toggle("on", T.side && T.panel === "files");
+  if (T.editor) renderFileTabs();
   refit();
 }
 function setPanel(p) {
-  if (T.panel === p && T.side) T.side = false; else { T.panel = p; T.side = true; }
+  T.panel = p; T.side = true;
   save("mark.panel", T.panel); save("mark.side", T.side);
   applySide();
   // The explorer opens where the terminal is (unless you unlinked it to browse elsewhere).
@@ -456,11 +462,11 @@ function renderFileTabs() {
   const bar = q(".tv-ftabs");
   if (!bar) return;
   const files = T.order.filter((it) => it.kind === "file");
-  bar.hidden = !files.length;
-  if (!files.length) { refit(); return; }
+  bar.hidden = !files.length && T.side;
+  if (bar.hidden) { refit(); return; }
   const t = T.active, onTerm = T.cur && T.cur.kind === "term";
   const term = t ? `<div class="ft term${onTerm ? " on" : ""}" data-item="t:${t.id}" title="Volver a la terminal (Ctrl+\`)">
-      <span class="ft-i">${t.info.kind === "claude" ? "✻" : li("terminal", 14, 2)}</span><span class="ft-n">${esc(t.info.title)}</span></div><span class="ft-sep"></span>` : "";
+      <span class="ft-i">${t.info.kind === "claude" ? "✻" : li("terminal", 14, 2)}</span><span class="ft-n">${esc(t.info.title)}</span></div>${files.length ? `<span class="ft-sep"></span>` : ""}` : "";
   bar.innerHTML = term + files.map((f) => {
     const on = f === T.cur, dirty = T.editor.dirty(f);
     return `<div class="ft${on ? " on" : ""}" data-item="${esc(f.id)}" title="${esc(f.path)}" role="tab" aria-selected="${on}">
@@ -618,7 +624,7 @@ function globalKey(e) {
   if (ctrl && !shift && (k === "g" || k === "G") && tuiMode(T.active) && T.cur === T.active) { e.preventDefault(); rich(!T.rich); return true; }
   if (ctrl && !shift && (k === "i" || k === "I") && !e.target.closest(".cm-editor")) { e.preventDefault(); if (T.cur && T.cur.kind === "file" && T.active) activate(T.active); setMode(T.mode === "mark" ? "term" : "mark"); return true; }
   if (ctrl && k === "Tab") { e.preventDefault(); const n = T.order.length; if (n) activate(T.order[(idx + (shift ? n - 1 : 1)) % n]); return true; }
-  if (ctrl && !shift && (k === "b" || k === "B") && !e.target.closest(".cm-editor")) { e.preventDefault(); setPanel("files"); return true; }
+  if (ctrl && !shift && (k === "b" || k === "B") && !e.target.closest(".cm-editor")) { e.preventDefault(); if (T.side && T.panel === "files") { T.side = false; save("mark.side", false); applySide(); } else setPanel("files"); return true; }
   if (ctrl && (k === "`" || e.code === "Backquote")) { e.preventDefault(); if (T.cur && T.cur.kind === "file" && T.active) return activate(T.active), true; toggleInputFocus(); return true; }
   if (ctrl && !shift && /^[1-9]$/.test(k) && !e.altKey) { const t = T.order[+k - 1]; if (t) { e.preventDefault(); activate(t); return true; } }
   if (ctrl && (k === "=" || k === "+" || k === "-" || k === "0") && !e.target.closest(".cm-editor")) { e.preventDefault(); zoom(k); return true; }
@@ -915,7 +921,7 @@ async function treeHTML(dir, depth) {
     const changed = en.dir && T.git.dirs && T.git.dirs.has(key);
     const cls = `tv-row${en.dir ? " dir" : ""}${ignored ? " hid" : ""}${st ? " g" + st : ""}${changed ? " gdir" : ""}`;
     parts.push(`<div class="${cls}" style="--d:${depth}" data-path="${esc(p)}" data-dir="${en.dir ? 1 : ""}" role="treeitem" title="${esc(p)}">
-      <span class="tv-tw">${en.dir ? `<span class="chev${open ? " open" : ""}">›</span>` : ""}</span>${en.dir ? "" : fileIcon(en.name)}<span class="tv-fn">${esc(en.name)}</span>
+      <span class="tv-tw">${en.dir ? `<span class="chev${open ? " open" : ""}">${li("chevr", 14)}</span>` : ""}</span>${en.dir ? `<span class="fi">${li("folder", 15)}</span>` : fileIcon(en.name)}<span class="tv-fn">${esc(en.name)}</span>
       ${en.dir ? `<span class="tv-ra"><span data-cd="${esc(p)}" title="cd aquí en la terminal">cd</span><span data-here="${esc(p)}" title="Nueva terminal aquí">+</span></span>` : ""}
       ${st ? `<span class="tv-gs">${GIT_LABEL[st] || st}</span>` : changed ? `<span class="tv-gd"></span>` : ""}</div>`);
     if (open) parts.push(`<div class="tv-kids" style="--d:${depth}">${await treeHTML(p, depth + 1)}</div>`);
@@ -1069,6 +1075,8 @@ function newMenu(x, y) {
     { label: `<span class="tv-claude">✻</span> Claude Code aquí`, hint: "WhatsApp puede seguirla", run: () => newTab({ kind: "claude" }) },
     "-",
     ...T.shells.map((s) => ({ label: names[s] || s, run: () => newTab({ shell: s }) })),
+    "-",
+    { label: load("mark.bg", true) ? "Quitar el fondo animado" : "Poner el fondo animado", run: () => { save("mark.bg", !load("mark.bg", true)); applyBg(); } },
   ]);
 }
 
