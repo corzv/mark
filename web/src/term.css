@@ -51,7 +51,7 @@
 @keyframes tvpulse{50%{opacity:.35}}
 .tv-wa{font:600 9.5px var(--mono);color:#0b0a09;background:var(--grn);border-radius:3px;padding:1px 4px}
 .tv-x{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:5px;color:var(--td);font-size:15px;line-height:1;cursor:pointer;flex:none;opacity:0}
-.tv-vtab:hover .tv-x,.tv-place:hover .tv-x,.tv-vtab:hover .tv-more{opacity:1}
+.tv-vtab:hover .tv-x,.tv-vtab:hover .tv-more{opacity:1}
 .tv-more{display:inline-flex;align-items:center;justify-content:center;width:18px;height:20px;border-radius:5px;color:var(--td);font-size:14px;cursor:pointer;opacity:0;flex:none}
 .tv-more:hover{background:#333;color:var(--tt)}
 /* a colored tab is tinted whole, as in Warp */
@@ -73,13 +73,7 @@
 .tv-ico.f .fi{font-size:10.5px}
 
 /* explorer, VS Code-like */
-.tv-xhead{display:flex;align-items:center;gap:4px;height:30px;padding:0 10px 0 16px;font:500 11px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:#bbb;flex:none}
-.tv-places{display:flex;flex-wrap:wrap;gap:4px;padding:2px 12px 8px;flex:none}
-.tv-place{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:11px;border:1px solid #2c2c2c;cursor:pointer;font:12px var(--sans);color:var(--tm);max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tv-place:hover{border-color:#444;color:var(--tt)}
-.tv-place.on{background:#262626;border-color:#3a3a3a;color:var(--tt)}
-.tv-place .tv-x{width:14px;height:14px;font-size:12px}
-.tv-root{display:flex;align-items:center;gap:1px;height:26px;padding:0 6px 0 10px;flex:none;border-top:1px solid #1f1f1f}
+.tv-root{display:flex;align-items:center;gap:1px;height:26px;padding:0 6px 0 10px;flex:none}
 .tv-rootname{font:700 11px var(--sans);letter-spacing:.05em;text-transform:uppercase;color:#ccc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tv-root .tv-ib{width:22px;height:22px;opacity:0;transition:opacity .1s}
 .tv-pnl-files:hover .tv-root .tv-ib{opacity:1}

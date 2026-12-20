@@ -76,7 +76,7 @@ const T = {
   order: [],    // what the tab list shows, in order: terminals and open files
   cur: null,    // the item shown: a terminal or a file
   active: null, // the last terminal shown (the input writes to it)
-  places: load("mark.places", []), recent: load("mark.recent", []),
+  recent: load("mark.recent", []),
   browse: null, follow: true,
   open: new Set(load("mark.tree.open", [])),
   side: load("mark.side", true),
@@ -106,9 +106,6 @@ function layout() {
         <div class="tv-vtabs" role="tablist"></div>
       </div>
       <div class="tv-pnl tv-pnl-files">
-        <div class="tv-xhead"><span>Explorador</span><span class="tv-sp"></span>
-          <button class="tv-ib" data-t="follow" title="Seguir a la terminal">${li("link", 14)}</button></div>
-        <div class="tv-places"></div>
         <div class="tv-root"><span class="tv-rootname" title=""></span><span class="tv-sp"></span>
           <button class="tv-ib" data-t="newfile" title="Archivo nuevo">${li("fileplus", 14)}</button>
           <button class="tv-ib" data-t="newdir" title="Carpeta nueva">${li("folderplus", 14)}</button>
@@ -370,7 +367,9 @@ function activate(item, line, col) {
     applyBg();
     renderInput();
     requestAnimationFrame(() => { fitTab(item); anchor(item); focusInput(); });
-    if (T.follow && item.info.cwd && T.panel === "files" && T.side) browse(item.info.cwd);
+    // Going to a terminal makes the explorer follow it again, after browsing elsewhere.
+    T.follow = true;
+    if (item.info.cwd && T.panel === "files" && T.side) browse(item.info.cwd);
   }
   renderTabs();
 }
@@ -852,16 +851,6 @@ function showMark(prompt, reply, state, tools = 0) {
 function remember(p) {
   T.recent = [p, ...T.recent.filter((x) => x.toLowerCase() !== p.toLowerCase())].slice(0, 8);
   save("mark.recent", T.recent);
-  if (T.panel === "files") renderPlaces();
-}
-
-function renderPlaces() {
-  const el = q(".tv-places");
-  if (!el) return;
-  const chip = (p, label, cls = "") => `<span class="tv-place${cls}${T.browse && p.toLowerCase() === T.browse.toLowerCase() ? " on" : ""}" data-place="${esc(p)}" title="${esc(p)}">${esc(label)}${cls.includes("pin") ? `<span class="tv-x" data-unpin="${esc(p)}" title="Quitar">×</span>` : ""}</span>`;
-  // The folders you work in most (how often and how lately, like zoxide).
-  const used = (T.dirs || []).map((d) => d.path).filter((p) => !T.places.some((x) => x.toLowerCase() === p.toLowerCase()) && p.toLowerCase() !== HOME.toLowerCase()).slice(0, 6);
-  el.innerHTML = chip(HOME, "~") + T.places.map((p) => chip(p, "★ " + base(p), " pin")).join("") + used.map((p) => chip(p, base(p))).join("");
 }
 
 let treeSig = "";
@@ -895,15 +884,12 @@ function lowerGit(g) {
 
 async function browse(dir) {
   if (!dir) return;
-  api("/api/term/dirs?n=12").then((d) => { T.dirs = d; renderPlaces(); }).catch(() => {});
   treeSig = "";
   T.browse = dir;
   const input = q(".tv-path input");
   if (input && document.activeElement !== input) input.value = "";
   const rn = q(".tv-rootname");
   rn.textContent = base(dir) || dir; rn.title = dir;
-  q(`[data-t="follow"]`).classList.toggle("on", T.follow);
-  renderPlaces();
   T.git = lowerGit(await api("/api/fs/git?path=" + encodeURIComponent(dir)).catch(() => ({ files: {} })));
   q(".tv-tree").innerHTML = await treeHTML(dir, 0);
 }
@@ -1213,8 +1199,6 @@ function wire() {
     if (t.dataset.close) { e.stopPropagation(); return closeItem(itemById(t.dataset.close)); }
     if (t.dataset.tmenu) { e.stopPropagation(); const r = t.getBoundingClientRect(); return tabMenu(itemById(t.dataset.tmenu), r.left, r.bottom + 4); }
     if (t.dataset.item) return activate(itemById(t.dataset.item));
-    if (t.dataset.unpin) { e.stopPropagation(); T.places = T.places.filter((p) => p !== t.dataset.unpin); save("mark.places", T.places); return renderPlaces(); }
-    if (t.dataset.place) { T.follow = false; return browse(t.dataset.place); }
     if (t.dataset.cd) { e.stopPropagation(); return cd(t.dataset.cd); }
     if (t.dataset.here) { e.stopPropagation(); return newTab({ cwd: t.dataset.here }); }
     if (t.classList.contains("tv-row") && t.dataset.path) return t.dataset.dir ? toggleRow(t) : openFile(t.dataset.path);
@@ -1233,7 +1217,6 @@ function wire() {
       case "refresh": return refreshTree(true);
       case "collapse": T.open = new Set(); save("mark.tree.open", []); return browse(T.browse);
       case "up": { const p = T.browse && T.browse.replace(/[\\/]+$/, "").replace(/[\\/][^\\/]+$/, ""); if (p && p !== T.browse) { T.follow = false; browse(/^[A-Za-z]:$/.test(p) ? p + "\\" : p); } return; }
-      case "follow": T.follow = !T.follow; if (T.follow && T.active) browse(T.active.info.cwd); else q(`[data-t="follow"]`).classList.toggle("on", T.follow); return;
       case "findx": q(".tv-find").hidden = true; return focusActive();
     }
   });
@@ -1263,7 +1246,6 @@ function wire() {
         : [{ label: "Abrir", run: () => openFile(p) }]),
       "-",
       { label: "Copiar ruta", run: () => navigator.clipboard.writeText(p) },
-      { label: "Fijar en lugares", run: () => { if (!T.places.includes(p)) { T.places.push(isDir ? p : dirOf(p)); save("mark.places", T.places); renderPlaces(); } } },
     ]);
   });
   q(".tv-search input").addEventListener("input", (e) => { T.filter = e.target.value; renderTabs(); });
