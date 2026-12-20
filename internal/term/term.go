@@ -90,6 +90,8 @@ type Spec struct {
 	Rows  int
 	// Claude and Account describe a claude session (Kind claude).
 	Claude, Account string
+	// Prev is output from before (a restored tab) shown above the new console.
+	Prev []byte
 }
 
 // Manager owns the open terminals.
@@ -105,9 +107,12 @@ type Manager struct {
 	// OnChange, if set, hears every event of every terminal (WhatsApp follows them).
 	OnChange func(Event)
 
-	mu    sync.Mutex
-	next  int
-	terms map[string]*Session
+	mu        sync.Mutex
+	next      int
+	terms     map[string]*Session
+	st        state
+	saveTimer *time.Timer
+	restoring bool
 }
 
 // NewManager returns a manager; shell is the default shell ("" picks pwsh, then
@@ -116,7 +121,14 @@ func NewManager(dataDir, shell string, log *slog.Logger) *Manager {
 	if log == nil {
 		log = slog.Default()
 	}
-	return &Manager{DataDir: dataDir, Shell: shell, Blocks: true, Log: log, terms: map[string]*Session{}}
+	m := &Manager{DataDir: dataDir, Shell: shell, Blocks: true, Log: log, terms: map[string]*Session{}}
+	m.loadState()
+	go func() {
+		for range time.Tick(5 * time.Second) {
+			m.keepOutput()
+		}
+	}()
+	return m
 }
 
 const backlogSize = 768 << 10 // what a viewer that (re)attaches gets to see
@@ -128,8 +140,13 @@ type Session struct {
 	mu sync.Mutex
 	in Info
 
-	backlog []byte
-	carry   []byte // an unfinished OSC sequence from the last read
+	backlog  []byte
+	key      string // names the output kept for next time
+	prev     []byte // output from before Mark restarted, shown above
+	shown    []byte // what the window draws, as lines (it sends it); kept for next time
+	shownSeq int
+	savedSeq int    // the shownSeq kept on disk
+	carry    []byte // an unfinished OSC sequence from the last read
 	// screen is a copy of what the terminal shows, so Mark can read it (WhatsApp's
 	// /pantalla) without the window.
 	screen  vt10x.Terminal
@@ -143,10 +160,7 @@ type Session struct {
 func (m *Manager) Create(spec Spec) (*Session, error) {
 	cwd := spec.Cwd
 	if cwd == "" {
-		cwd = m.StartDir
-	}
-	if cwd == "" {
-		cwd, _ = os.UserHomeDir()
+		cwd = m.startDir()
 	}
 	if st, err := os.Stat(cwd); err != nil || !st.IsDir() {
 		return nil, fmt.Errorf("no such folder: %s", cwd)
@@ -193,6 +207,7 @@ func (m *Manager) Create(spec Spec) (*Session, error) {
 		}
 	}
 	s := &Session{m: m, p: p, subs: map[chan Msg]struct{}{}, done: make(chan struct{}), screen: vt10x.New(vt10x.WithSize(cols, rows)),
+		key: newKey(), prev: spec.Prev,
 		in: Info{ID: id, Title: title, Kind: kind, Shell: shellName, Cwd: cwd, Started: time.Now(), LastOutput: time.Now(),
 			Claude: spec.Claude, Account: spec.Account, Cols: cols, Rows: rows}}
 	m.mu.Lock()
@@ -206,6 +221,10 @@ func (m *Manager) Create(spec Spec) (*Session, error) {
 		s.mu.Unlock()
 		s.emit("exit")
 	}()
+	m.visit(cwd)
+	m.mu.Lock()
+	m.saveLater()
+	m.mu.Unlock()
 	m.Log.Info("terminal opened", "id", id, "kind", kind, "cmd", argv[0], "cwd", cwd)
 	return s, nil
 }
@@ -243,13 +262,21 @@ func (m *Manager) Close(id string) bool {
 		return false
 	}
 	s.close()
+	m.forget(s) // closed on purpose: not opened again next time
 	m.Log.Info("terminal closed", "id", id)
 	return true
 }
 
-// CloseAll kills every terminal (Mark is stopping).
+// CloseAll kills every terminal (Mark is stopping); they open again next time.
 func (m *Manager) CloseAll() {
+	m.keepOutput()
+	m.saveState()
 	m.mu.Lock()
+	if m.saveTimer != nil {
+		m.saveTimer.Stop()
+		m.saveTimer = nil
+	}
+	m.restoring = true // what closes now must not be saved as gone
 	all := m.terms
 	m.terms = map[string]*Session{}
 	m.mu.Unlock()
@@ -409,6 +436,22 @@ func (s *Session) Subscribe() ([]byte, <-chan Msg, func()) {
 	}
 }
 
+// SetShown records what the window draws for this terminal, as plain lines
+// with colors: what opens above it after Mark restarts.
+func (s *Session) SetShown(b []byte) {
+	s.mu.Lock()
+	s.shown = b
+	s.shownSeq++
+	s.mu.Unlock()
+}
+
+// Prev is the output this terminal showed before Mark restarted (nil if new).
+func (s *Session) Prev() []byte {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.prev
+}
+
 // Tail returns the last n bytes of output.
 func (s *Session) Tail(n int) []byte {
 	s.mu.Lock()
@@ -436,6 +479,7 @@ func (s *Session) read() {
 
 func (s *Session) output(data []byte) {
 	s.mu.Lock()
+
 	s.in.LastOutput = time.Now()
 	s.backlog = append(s.backlog, data...)
 	if len(s.backlog) > backlogSize {
@@ -558,6 +602,14 @@ func (s *Session) emit(typ string) {
 		}
 	}
 	s.mu.Unlock()
+	switch typ {
+	case "cwd":
+		s.m.visit(ev.Info.Cwd)
+	case "title", "claude", "exit":
+		s.m.mu.Lock()
+		s.m.saveLater()
+		s.m.mu.Unlock()
+	}
 	if f := s.m.OnChange; f != nil {
 		f(ev)
 	}

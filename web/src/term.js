@@ -8,6 +8,7 @@ import { WebglAddon } from "@xterm/addon-webgl";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { SearchAddon } from "@xterm/addon-search";
+import { SerializeAddon } from "@xterm/addon-serialize";
 import "@xterm/xterm/css/xterm.css";
 import "./term.css";
 import { Editor, esc, fileIcon } from "./editor.js";
@@ -149,24 +150,32 @@ function makeTab() {
     fontFamily: FONT, fontSize: load("mark.fontSize", 14), lineHeight: 1.1, letterSpacing: 0,
     theme: THEME, cursorBlink: true, cursorStyle: "bar", cursorWidth: 2, scrollback: 20000,
     allowProposedApi: true, drawBoldTextInBrightColors: false, minimumContrastRatio: 1,
-    windowsPty: { backend: "conpty", buildNumber: 22621 }, overviewRuler: { width: 6 },
+    overviewRuler: { width: 6 },
     rightClickSelectsWord: false,
   });
-  const fit = new FitAddon(), search = new SearchAddon();
+  const fit = new FitAddon(), search = new SearchAddon(), serial = new SerializeAddon();
   term.loadAddon(fit);
+  term.loadAddon(serial);
   term.loadAddon(search);
   term.loadAddon(new Unicode11Addon());
   term.unicode.activeVersion = "11";
   term.loadAddon(new WebLinksAddon((e, uri) => { e.preventDefault(); post("/api/open", { target: uri }).catch(() => {}); }));
   term.open(el);
   try { const gl = new WebglAddon(); gl.onContextLoss(() => gl.dispose()); term.loadAddon(gl); } catch (e) { /* DOM renderer */ }
-  const tab = { kind: "term", id: null, info: { title: "…", cwd: "", state: "" }, term, fit, search, el, ws: null, blocks: [], closed: false, retry: 0 };
+  const tab = { kind: "term", id: null, info: { title: "…", cwd: "", state: "" }, term, fit, search, serial, el, ws: null, blocks: [], closed: false, retry: 0 };
   term.onData((d) => send(tab, enc.encode(d)));
   term.onBinary((d) => send(tab, Uint8Array.from(d, (c) => c.charCodeAt(0))));
   term.onResize(({ cols, rows }) => { sendCtl(tab, { type: "resize", cols, rows }); anchor(tab); redrawLater(tab); });
-  term.onWriteParsed(() => anchor(tab));
+  term.onWriteParsed(() => { anchor(tab); tab.changed = true; });
+  term.onScroll(() => anchor(tab));
   term.attachCustomKeyEventHandler((e) => keyInTerminal(tab, e));
   el.addEventListener("contextmenu", (e) => { e.preventDefault(); paneMenu(tab, e); });
+  // The empty space above output that sits on the input scrolls the terminal too.
+  el.addEventListener("wheel", (e) => {
+    if (term.element && term.element.contains(e.target)) return;
+    e.preventDefault();
+    term.scrollLines(Math.round(e.deltaY / 40) || Math.sign(e.deltaY));
+  }, { passive: false });
   blocks(tab);
   term.registerLinkProvider(pathLinks(tab));
   return tab;
@@ -200,7 +209,7 @@ function anchor(tab) {
   if (!screen) return;
   const buf = term.buffer.active;
   let off = 0;
-  if (buf.type === "normal" && buf.baseY === 0) {
+  if (buf.type === "normal" && buf.viewportY === buf.baseY) { // at the bottom (scrolled up: as is)
     let used = buf.cursorY + 1;
     for (let y = term.rows - 1; y > buf.cursorY; y--) { const l = buf.getLine(y); if (l && l.translateToString(true).trim()) { used = y + 1; break; } }
     const cell = screen.querySelector(".xterm-screen").offsetHeight / term.rows;
@@ -212,6 +221,7 @@ function anchor(tab) {
 function bind(tab, info) {
   tab.id = info.id;
   tab.info = info;
+  fitHidden(tab); // its real size before any output arrives (restored output depends on it)
   if (!T.tabs.includes(tab)) T.tabs.push(tab);
   if (!T.order.includes(tab)) T.order.push(tab);
   connect(tab);
@@ -247,10 +257,17 @@ function connect(tab) {
     if (typeof m.data === "string") {
       const ev = JSON.parse(m.data);
       if (ev.type === "hello") { tab.term.reset(); tab.blocks = []; tab.retry = 0; }
+      if (ev.type === "prev") { tab.prevNext = true; return; }
       if (ev.info) updateInfo(tab, ev.info, ev.type);
       return;
     }
     tab.term.write(new Uint8Array(m.data));
+    if (tab.prevNext) {
+      // Output from before Mark restarted: push it out of the screen, which the
+      // new console clears, so it stays above in the scrollback.
+      tab.prevNext = false;
+      tab.term.write("\r\n".repeat(tab.term.rows));
+    }
   };
   ws.onopen = () => { fitTab(tab); const { cols, rows } = tab.term; sendCtl(tab, { type: "resize", cols, rows }); };
   ws.onclose = (e) => {
@@ -376,6 +393,17 @@ function renderTabs() {
 }
 
 function itemById(id) { return T.order.find((it) => (it.kind === "file" ? it.id : "t:" + it.id) === id); }
+
+// fitHidden sizes a terminal whose pane is not shown, by showing it invisibly
+// for a moment.
+function fitHidden(tab) {
+  const el = tab.el;
+  if (el.offsetParent) return fitTab(tab);
+  const was = el.style.cssText;
+  el.style.display = "block"; el.style.visibility = "hidden";
+  try { tab.fit.fit(); } catch (e) {}
+  el.style.cssText = was;
+}
 
 function fitTab(tab) {
   if (!tab || !tab.el.offsetParent) return;
@@ -702,8 +730,9 @@ function renderPlaces() {
   const el = q(".tv-places");
   if (!el) return;
   const chip = (p, label, cls = "") => `<span class="tv-place${cls}${T.browse && p.toLowerCase() === T.browse.toLowerCase() ? " on" : ""}" data-place="${esc(p)}" title="${esc(p)}">${esc(label)}${cls.includes("pin") ? `<span class="tv-x" data-unpin="${esc(p)}" title="Quitar">×</span>` : ""}</span>`;
-  const recent = T.recent.filter((p) => !T.places.some((x) => x.toLowerCase() === p.toLowerCase()) && p !== HOME).slice(0, 4);
-  el.innerHTML = chip(HOME, "~") + T.places.map((p) => chip(p, "★ " + base(p), " pin")).join("") + recent.map((p) => chip(p, base(p))).join("");
+  // The folders you work in most (how often and how lately, like zoxide).
+  const used = (T.dirs || []).map((d) => d.path).filter((p) => !T.places.some((x) => x.toLowerCase() === p.toLowerCase()) && p.toLowerCase() !== HOME.toLowerCase()).slice(0, 6);
+  el.innerHTML = chip(HOME, "~") + T.places.map((p) => chip(p, "★ " + base(p), " pin")).join("") + used.map((p) => chip(p, base(p))).join("");
 }
 
 let treeSig = "";
@@ -737,6 +766,7 @@ function lowerGit(g) {
 
 async function browse(dir) {
   if (!dir) return;
+  api("/api/term/dirs?n=12").then((d) => { T.dirs = d; renderPlaces(); }).catch(() => {});
   treeSig = "";
   T.browse = dir;
   const input = q(".tv-path input");
@@ -1045,6 +1075,7 @@ function wire() {
     if (e.target.classList.contains("tv-qo")) qoClose();
   });
   setInterval(() => refreshTree(), 4000);
+  setInterval(keepShown, 5000);
   addEventListener("focus", () => refreshTree());
   const find = q(".tv-find input");
   find.addEventListener("keydown", (e) => {
@@ -1072,10 +1103,40 @@ async function mount(el) {
   HOME = r.home; T.shells = r.shells || [];
   T.editor.home = HOME;
   renderInput();
+  T.dirs = r.dirs || [];
   for (const info of r.terms) { const tab = makeTab(); tab.ran = true; bind(tab, info); } // the page reloaded: the terminals are still there (and may hold your output)
+  if (!T.tabs.length && r.saved) await restore();
   if (T.tabs.length) activate(T.tabs[T.tabs.length - 1]);
   else await newTab();
   if (T.panel === "files" && T.side) browse((T.active && T.active.info.cwd) || HOME);
+}
+
+// keepShown sends Mark what each changed terminal shows, as plain lines with
+// their colors, so after a restart the tab opens again with it above. Every
+// few seconds: Mark can be stopped hard (an update).
+function keepShown() {
+  for (const t of T.tabs) {
+    if (!t.changed || !t.id || t.info.kind === "claude") continue;
+    t.changed = false;
+    let data;
+    try { data = t.serial.serialize({ scrollback: 3000, excludeAltBuffer: true, excludeModes: true }); } catch (e) { continue; }
+    fetch(`/api/term/${t.id}/shown`, { method: "POST", headers: { "X-Mark": "1", "Content-Type": "text/plain" }, body: data }).catch(() => {});
+  }
+}
+
+// restore opens again the tabs that were open when Mark last ran, as Warp does
+// on launch: shells in their folders with their earlier output above, Claude
+// Code resuming its session.
+async function restore() {
+  const probe = makeTab();
+  showMain("term");
+  showPane(probe);
+  await frame();
+  fitTab(probe);
+  const { cols, rows } = probe.term;
+  probe.term.dispose(); probe.el.remove();
+  const infos = await post("/api/term/restore", { cols, rows }).catch(() => []);
+  for (const info of infos) { const tab = makeTab(); tab.ran = true; bind(tab, info); } // their earlier output must not be cleared by a redraw
 }
 
 function show() { if (T.mounted) { refit(); setTimeout(focusInput, 0); } }
@@ -1083,4 +1144,13 @@ function show() { if (T.mounted) { refit(); setTimeout(focusInput, 0); } }
 // focusMark is Ctrl+K in this view: the one input, talking to Mark.
 function focusMark() { if (!T.mounted) return; if (T.cur && T.cur.kind === "file" && T.active) activate(T.active); setMode("mark"); }
 
-window.MarkTerm = { mount, show, openFile, focusMark, newTab: (o) => newTab(o), get tabs() { return T.tabs.map((t) => t.info); } };
+// text is what the active terminal holds, scrollback included (for tests).
+function text() {
+  const b = T.active && T.active.term.buffer.active;
+  if (!b) return "";
+  const out = [];
+  for (let i = 0; i < b.length; i++) out.push(b.getLine(i).translateToString(true));
+  return { lines: b.length, baseY: b.baseY, viewportY: b.viewportY, text: out.join("\n") };
+}
+
+window.MarkTerm = { mount, show, openFile, focusMark, text, newTab: (o) => newTab(o), get tabs() { return T.tabs.map((t) => t.info); } };

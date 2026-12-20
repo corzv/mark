@@ -31,6 +31,7 @@ func (s *Server) routeTerms(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/term/{id}/input", s.termInput)
 	mux.HandleFunc("GET /api/term/{id}/ws", s.termWS)
 	mux.HandleFunc("POST /api/term/{id}/follow", s.termFollow)
+	mux.HandleFunc("POST /api/term/{id}/shown", s.termShown)
 	mux.HandleFunc("POST /api/hook/terminal", s.termHook)
 	mux.HandleFunc("GET /api/fs/list", s.fsList)
 	mux.HandleFunc("GET /api/fs/read", s.fsRead)
@@ -40,6 +41,8 @@ func (s *Server) routeTerms(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/fs/find", s.fsFind)
 	mux.HandleFunc("GET /api/fs/git", s.fsGit)
 	mux.HandleFunc("GET /api/term/known", s.termKnown)
+	mux.HandleFunc("GET /api/term/dirs", s.termDirs)
+	mux.HandleFunc("POST /api/term/restore", s.termRestore)
 	mux.HandleFunc("POST /api/fs/create", s.fsCreate)
 	mux.HandleFunc("POST /api/open", s.open)
 }
@@ -57,7 +60,63 @@ func (s *Server) termList(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	home, _ := os.UserHomeDir()
-	writeJSON(w, map[string]any{"terms": m.List(), "shells": term.Shells(), "home": home}, nil)
+	writeJSON(w, map[string]any{"terms": m.List(), "shells": term.Shells(), "home": home,
+		"saved": len(m.Saved()), "dirs": m.Dirs(8)}, nil)
+}
+
+// termDirs are the folders you work in most (frecency), for the explorer and
+// for jumping.
+func (s *Server) termDirs(w http.ResponseWriter, r *http.Request) {
+	m := s.terms(w)
+	if m == nil {
+		return
+	}
+	n, _ := strconv.Atoi(r.URL.Query().Get("n"))
+	if n <= 0 || n > 200 {
+		n = 30
+	}
+	writeJSON(w, m.Dirs(n), nil)
+}
+
+// termRestore opens again the tabs that were open when Mark last ran: shells
+// in their folders with their earlier output above, Claude Code resuming its
+// session. Only when no terminal is open.
+func (s *Server) termRestore(w http.ResponseWriter, r *http.Request) {
+	m := s.terms(w)
+	if m == nil {
+		return
+	}
+	var in struct{ Cols, Rows int }
+	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&in)
+	if len(m.List()) > 0 {
+		writeJSON(w, []term.Info{}, nil)
+		return
+	}
+	saved := m.Saved()
+	m.BeginRestore()
+	out := []term.Info{}
+	for _, t := range saved {
+		spec := m.RestoreSpec(t, in.Cols, in.Rows)
+		var (
+			sess *term.Session
+			err  error
+		)
+		if t.Kind == "claude" {
+			if s.Claude == nil {
+				continue
+			}
+			sess, err = s.Claude(spec)
+		} else {
+			sess, err = m.Create(spec)
+		}
+		if err != nil {
+			s.Log.Warn("terminal not restored", "cwd", t.Cwd, "err", err)
+			continue
+		}
+		out = append(out, sess.Info())
+	}
+	m.FinishRestore(saved)
+	writeJSON(w, out, nil)
 }
 
 func (s *Server) termCreate(w http.ResponseWriter, r *http.Request) {
@@ -150,6 +209,27 @@ func (s *Server) termInput(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]bool{"ok": err == nil}, err)
 }
 
+// termShown keeps what the window draws for a terminal, to open it again after
+// Mark restarts.
+func (s *Server) termShown(w http.ResponseWriter, r *http.Request) {
+	m := s.terms(w)
+	if m == nil {
+		return
+	}
+	sess := m.Get(r.PathValue("id"))
+	if sess == nil {
+		http.NotFound(w, r)
+		return
+	}
+	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4<<20))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	sess.SetShown(b)
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // termFollow is the window's "follow on WhatsApp" switch for a terminal.
 func (s *Server) termFollow(w http.ResponseWriter, r *http.Request) {
 	var in struct {
@@ -216,6 +296,13 @@ func (s *Server) termWS(w http.ResponseWriter, r *http.Request) {
 	hello, _ := json.Marshal(term.Event{Type: "hello", Info: sess.Info()})
 	if err := c.Write(ctx, websocket.MessageText, hello); err != nil {
 		return
+	}
+	// A restored tab's earlier output goes first, apart: the page pushes it into
+	// the scrollback, by its own height, before the new console clears the screen.
+	if prev := sess.Prev(); len(prev) > 0 {
+		if c.Write(ctx, websocket.MessageText, []byte(`{"type":"prev"}`)) != nil || c.Write(ctx, websocket.MessageBinary, prev) != nil {
+			return
+		}
 	}
 	if len(backlog) > 0 {
 		if err := c.Write(ctx, websocket.MessageBinary, backlog); err != nil {
