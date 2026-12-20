@@ -165,6 +165,9 @@ function makeTab() {
     theme: THEME, cursorBlink: true, cursorStyle: "bar", cursorWidth: 2, scrollback: 20000,
     allowProposedApi: true, drawBoldTextInBrightColors: false, minimumContrastRatio: 1,
     overviewRuler: { width: 6 },
+    // ConPTY reflows and repaints the screen itself on a resize; xterm must not
+    // reflow it too, or lines get doubled and cut (VS Code sets the same).
+    windowsPty: { backend: "conpty", buildNumber: 22621 },
     rightClickSelectsWord: false, allowTransparency: true,
   });
   const fit = new FitAddon(), search = new SearchAddon(), serial = new SerializeAddon();
@@ -179,7 +182,12 @@ function makeTab() {
   const tab = { kind: "term", id: null, info: { title: "…", cwd: "", state: "" }, term, fit, search, serial, el, ws: null, blocks: [], closed: false, retry: 0 };
   term.onData((d) => send(tab, enc.encode(d)));
   term.onBinary((d) => send(tab, Uint8Array.from(d, (c) => c.charCodeAt(0))));
-  term.onResize(({ cols, rows }) => { sendCtl(tab, { type: "resize", cols, rows }); anchor(tab); redrawLater(tab); });
+  term.onResize(({ cols, rows }) => {
+    // The console gets the size once the resize settles, not on every step of a drag.
+    clearTimeout(tab.sizeTimer);
+    tab.sizeTimer = setTimeout(() => { sendCtl(tab, { type: "resize", cols, rows }); setTimeout(() => redecorate(tab), 250); }, 120);
+    anchor(tab); redrawLater(tab);
+  });
   term.onWriteParsed(() => { anchor(tab); tab.changed = true; });
   term.onScroll(() => anchor(tab));
   term.onRender(() => anchor(tab)); // the cursor also moves on resizes, with no write
@@ -445,15 +453,14 @@ function blocks(tab) {
     if (kind === "A") {
       const marker = term.registerMarker(0);
       if (!marker) return false;
-      const b = { marker, code: null, start: 0, cwd: tab.info.cwd || "", decos: [] };
+      const b = { marker, code: null, start: 0, cwd: tab.info.cwd || "", decos: [], rule: tab.blocks.length > 0, label: "" };
       tab.blocks.push(b);
-      if (tab.blocks.length > 1) {
-        const d = term.registerDecoration({ marker, width: term.cols, layer: "bottom" });
-        if (d) { b.decos.push(d); d.onRender((el) => el.classList.add("tv-blk")); }
-      }
+      decorate(tab, b);
       if (tab.blocks.length > 2000) tab.blocks.shift();
     } else if (kind === "C" && last) {
       last.start = performance.now();
+      const h = term.buffer.active.getLine(last.marker.line);
+      last.header = h ? h.translateToString(true).trim() : ""; // to find the block again after a resize
       if (tab.redrawing) { tab.redrawing = false; last.redraw = true; } else tab.ran = true; // something you ran: no more redraws
     } else if (kind === "D" && last && last.redraw) {
       // Mark's own redraw is not a block: the screen starts over, without marks.
@@ -462,16 +469,60 @@ function blocks(tab) {
     } else if (kind === "D" && last && last.code == null && last.start) {
       last.code = code === undefined ? 0 : +code;
       const secs = (performance.now() - last.start) / 1000;
-      const label = "(" + (secs < 10 ? secs.toFixed(3) + "s" : secs < 60 ? secs.toFixed(1) + "s" : Math.floor(secs / 60) + "m " + Math.round(secs % 60) + "s") + ")";
-      const header = term.buffer.active.getLine(last.marker.line);
-      const used = header ? header.translateToString(true).length : tilde(last.cwd).length;
-      const x = Math.min(term.cols - label.length - 1, used + 1);
-      const d = term.registerDecoration({ marker: last.marker, x: Math.max(0, x), width: label.length, layer: "top" });
-      if (d) { last.decos.push(d); d.onRender((el) => { el.textContent = label; el.classList.add("tv-dur"); if (last.code) el.classList.add("bad"); }); }
-      if (last.code) { const r = term.registerDecoration({ marker: last.marker, overviewRulerOptions: { color: "#f07178", position: "full" } }); if (r) last.decos.push(r); }
+      last.label = "(" + (secs < 10 ? secs.toFixed(3) + "s" : secs < 60 ? secs.toFixed(1) + "s" : Math.floor(secs / 60) + "m " + Math.round(secs % 60) + "s") + ")";
+      decorate(tab, last);
     }
     return false;
   });
+}
+
+// decorate draws a block's marks: the rule above it, its duration after the
+// folder (placed by the header line as it is now), and red on the scrollbar if
+// it failed. Drawn again after a resize, when lines move and rewrap.
+function decorate(tab, b) {
+  const term = tab.term;
+  for (const d of b.decos) d.dispose();
+  b.decos = [];
+  if (b.marker.isDisposed || b.marker.line < 0) return;
+  if (b.rule) {
+    const d = term.registerDecoration({ marker: b.marker, width: term.cols, layer: "bottom" });
+    if (d) { b.decos.push(d); d.onRender((el) => el.classList.add("tv-blk")); }
+  }
+  if (b.label) {
+    const header = term.buffer.active.getLine(b.marker.line);
+    const used = header ? header.translateToString(true).length : tilde(b.cwd).length;
+    if (used + b.label.length + 1 < term.cols) { // no room: no label (rather than over the path)
+      const d = term.registerDecoration({ marker: b.marker, x: used + 1, width: b.label.length, layer: "top" });
+      if (d) { b.decos.push(d); d.onRender((el) => { el.textContent = b.label; el.classList.add("tv-dur"); if (b.code) el.classList.add("bad"); }); }
+    }
+  }
+  if (b.code) { const r = term.registerDecoration({ marker: b.marker, overviewRulerOptions: { color: "#f07178", position: "full" } }); if (r) b.decos.push(r); }
+}
+
+// redecorate puts each block's marks back on its header line after a resize:
+// ConPTY repaints the screen then, and lines no longer sit where their markers
+// were. Headers are found again by their text, from the bottom up, in order.
+function redecorate(tab) {
+  const term = tab.term, buf = term.buffer.active;
+  const text = (y) => { const l = buf.getLine(y); return l ? l.translateToString(true).trim() : ""; };
+  let y = buf.length - 1;
+  for (let i = tab.blocks.length - 1; i >= 0; i--) {
+    const b = tab.blocks[i];
+    let found = -1;
+    if (!b.header) {
+      // the prompt waiting now: its header is the line just above the cursor
+      if (i !== tab.blocks.length - 1) continue;
+      found = buf.baseY + buf.cursorY - 1;
+      y = found - 1;
+    } else for (; y >= 0; y--) if (text(y) === b.header) { found = y--; break; }
+    if (found < 0) { b.lost = true; continue; }
+    if (b.marker.isDisposed || b.marker.line !== found) {
+      const m = term.registerMarker(found - (buf.baseY + buf.cursorY));
+      if (m) { b.marker.dispose(); b.marker = m; }
+    }
+  }
+  tab.blocks = tab.blocks.filter((b) => !b.lost && !b.marker.isDisposed);
+  for (const b of tab.blocks) decorate(tab, b);
 }
 
 // ---------- keys ----------
