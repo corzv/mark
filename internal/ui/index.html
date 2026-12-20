@@ -57,6 +57,8 @@ main{position:relative;min-height:0}
 .in-term #top{grid-template-columns:minmax(0,1fr) auto}
 #term-head{display:none}.in-term #term-head{display:flex}
 .in-term #top{padding-left:10px}.in-term #top-left{align-self:stretch}
+/* in the terminal everything shares the line of the mode tabs' text (10 px lower than the bar's middle) */
+.in-term #crumb,.in-term #top-right{align-self:stretch;padding-top:10px;box-sizing:border-box}
 .view{position:absolute;inset:0;display:none}.view.on{display:flex}
 .scroll{overflow-y:auto}
 #status{display:flex;align-items:center;gap:4px;border-top:1px solid var(--line);background:var(--bar);font:500 12px var(--mono);white-space:nowrap;overflow:hidden}

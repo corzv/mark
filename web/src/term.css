@@ -269,7 +269,7 @@
    an editor's tab joins its file (same grey, no line between). */
 #term-head{align-self:stretch;align-items:stretch}
 #term-head .tv-sidetop{gap:4px;width:auto;height:auto;align-items:flex-end}
-#term-head .tv-ib{align-self:center;width:28px;height:28px;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--mut);margin-right:0}
+#term-head .tv-ib{align-self:flex-end;margin-bottom:4px;width:28px;height:28px;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--mut);margin-right:0;margin-top:0}
 #term-head .tv-ib:hover{background:#151311;border-color:#2c2925;color:var(--txt)}
 #term-head .tv-ib.on{color:var(--txt)}
 #term-head .tv-sw{flex:none;height:auto;padding:0;border:0;border-radius:0;background:transparent;gap:2px;align-items:flex-end}
