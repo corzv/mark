@@ -81,7 +81,7 @@
 .tv-pane .xterm-viewport{background:transparent!important}
 .tv-off{padding:40px;color:var(--td);font:13px var(--mono)}
 /* blocks: a rule above each command, how long it took next to its folder */
-.tv-blk{border-top:1px solid #2e2e2e;pointer-events:none}
+.tv-blk{border-top:1px solid #2e2e2e;pointer-events:none;width:100%!important}
 .tv-dur{color:#7d7d7d;white-space:nowrap;pointer-events:none;display:flex;align-items:center}
 .tv-dur.bad{color:#f07178}
 

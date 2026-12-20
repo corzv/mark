@@ -128,7 +128,8 @@ function setPanel(p) {
   if (T.panel === p && T.side) T.side = false; else { T.panel = p; T.side = true; }
   save("mark.panel", T.panel); save("mark.side", T.side);
   applySide();
-  if (T.panel === "files" && T.side) browse(T.browse || (T.active && T.active.info.cwd) || HOME);
+  // The explorer opens where the terminal is (unless you unlinked it to browse elsewhere).
+  if (T.panel === "files" && T.side) browse((T.follow && T.active && T.active.info.cwd) || T.browse || HOME);
 }
 
 function showEditor(on) {
@@ -150,7 +151,7 @@ function makeTab() {
   el.className = "tv-pane";
   q(".tv-stack").appendChild(el);
   const term = new Terminal({
-    fontFamily: FONT, fontSize: load("mark.fontSize", 14), lineHeight: 1.25, letterSpacing: 0,
+    fontFamily: FONT, fontSize: load("mark.fontSize", 14), lineHeight: 1.05, letterSpacing: 0,
     theme: THEME, cursorBlink: true, cursorStyle: "bar", cursorWidth: 2, scrollback: 20000,
     allowProposedApi: true, drawBoldTextInBrightColors: false, minimumContrastRatio: 1,
     windowsPty: { backend: "conpty", buildNumber: 22621 }, overviewRuler: { width: 6 },
@@ -235,7 +236,7 @@ function updateInfo(tab, info, type) {
   }
   if (info.cwd && info.cwd !== before.cwd) {
     remember(info.cwd);
-    if (tab === T.active) { save("mark.lastCwd", info.cwd); if (T.follow && T.panel === "files") browse(info.cwd); }
+    if (tab === T.active) { save("mark.lastCwd", info.cwd); if (T.follow && T.panel === "files" && T.side) browse(info.cwd); }
   }
   renderTabs();
   if (tab === T.active) renderInput();
