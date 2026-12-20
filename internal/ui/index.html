@@ -1185,7 +1185,7 @@ function renderSplash() {
   const svcs = (S.system && S.system.services) || [];
   const on = svcs.filter((s) => s.state !== "off"), ready = on.filter((s) => s.state === "ok").length;
   const odd = svcs.filter((s) => s.state === "warn" || s.state === "bad")
-    .map((s) => `<div class="${s.state === "bad" ? "b" : "w"}">${esc(SVC_NAME[s.key || s.name] || s.name)}: ${esc(s.detail)}</div>`).join("");
+    .map((s) => `<div class="${s.state === "bad" ? "b" : "w"}" title="${esc(s.detail)}">${esc(SVC_NAME[s.key || s.name] || s.name)} · ${s.state === "bad" ? "falla" : "aviso"}</div>`).join("");
   setHTML($("boot"), `<div>${ready === on.length ? "Todo en línea" : `${ready} de ${on.length} servicios listos`}</div>${odd}`);
   $("splash").querySelector(".sp-t").textContent = ready === on.length ? "Mark está listo" : "Mark está encendido";
 }
