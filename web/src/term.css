@@ -280,4 +280,3 @@
 #term-head .tv-sw-i{display:inline-flex;color:inherit;opacity:.85}
 #term-head .tv-sw-n{background:#262626;color:#a0a0a0;font-size:10.5px}
 #term-head.noside .tv-sw-b.on{background:#161616}
-#term-head::after{content:"";align-self:center;width:1px;height:16px;background:#2a2a2a;margin:0}
