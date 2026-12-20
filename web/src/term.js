@@ -97,8 +97,8 @@ function layout() {
       <div class="tv-sidetop">
         <button class="tv-ib" data-t="side" title="Mostrar u ocultar el panel">${li("panel")}</button>
         <div class="tv-sw" role="tablist" aria-label="Terminal o editor"><span class="tv-sw-bg" aria-hidden="true"></span>
-          <button class="tv-sw-b" data-t="panel-tabs" role="tab" title="Terminales (Ctrl+\`)"><span class="tv-sw-i">›_</span>Terminal</button>
-          <button class="tv-sw-b" data-t="panel-files" role="tab" title="Explorador y archivos abiertos (Ctrl+B)">Editor<span class="tv-sw-n" hidden></span></button></div>
+          <button class="tv-sw-b" data-t="panel-tabs" role="tab" title="Terminales (Ctrl+\`)"><span class="tv-sw-i">${li("terminal", 15, 1.8)}</span>Terminal</button>
+          <button class="tv-sw-b" data-t="panel-files" role="tab" title="Explorador y archivos abiertos (Ctrl+B)"><span class="tv-sw-i">${li("file", 14, 1.8)}</span>Editor<span class="tv-sw-n" hidden></span></button></div>
       </div>
       <div class="tv-pnl tv-pnl-tabs">
         <div class="tv-search">${li("search", 14)}<input placeholder="Buscar pestañas…" spellcheck="false" aria-label="Buscar pestañas">

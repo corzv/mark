@@ -269,16 +269,15 @@
    an editor's tab joins its file (same grey, no line between). */
 #term-head{align-self:stretch;align-items:stretch}
 #term-head .tv-sidetop{gap:4px;width:auto;height:auto;align-items:flex-end}
-#term-head .tv-ib{align-self:center;width:28px;height:28px;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--mut);margin-right:6px}
+#term-head .tv-ib{align-self:center;width:28px;height:28px;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--mut);margin-right:0}
 #term-head .tv-ib:hover{background:#151311;border-color:#2c2925;color:var(--txt)}
 #term-head .tv-ib.on{color:var(--txt)}
 #term-head .tv-sw{flex:none;height:auto;padding:0;border:0;border-radius:0;background:transparent;gap:2px;align-items:flex-end}
 #term-head .tv-sw-bg{display:none}
-#term-head .tv-sw-b{flex:none;width:auto;height:36px;padding:0 16px;gap:8px;font:500 13px var(--sans);color:var(--mut);border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;margin-bottom:-1px}
+#term-head .tv-sw-b{flex:none;width:108px;height:36px;padding:0;gap:7px;font:500 13px var(--sans);color:var(--mut);border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;margin-bottom:-1px}
 #term-head .tv-sw-b:hover{color:var(--txt);background:rgba(255,255,255,.03)}
 #term-head .tv-sw-b.on{color:var(--txt);background:#1b1b1b;border-color:#2a2a2a;height:37px}
-#term-head .tv-sw-i{font:600 12px var(--mono);color:var(--dim)}
-#term-head .tv-sw-b.on .tv-sw-i{color:var(--amb)}
+#term-head .tv-sw-i{display:inline-flex;color:inherit;opacity:.85}
 #term-head .tv-sw-n{background:#262626;color:#a0a0a0;font-size:10.5px}
 #term-head.noside .tv-sw-b.on{background:#161616}
-#term-head::after{content:"";align-self:center;width:1px;height:16px;background:#2c2925;margin:0 0 0 12px}
+#term-head::after{content:"";align-self:center;width:1px;height:16px;background:#2a2a2a;margin:0}
