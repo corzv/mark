@@ -309,8 +309,11 @@
 /* git branch and Claude account chips (Warp's), and the branch on a tab card */
 .tv-chip.br{color:#9fd67e;border-color:#2c4a26;font-weight:500}
 .tv-chip.br .li{color:#9fd67e}
-.tv-chip.acct{color:#e6e6e6;border-color:#4a3428;font-weight:500}
-.tv-chip.acct .tv-star{color:#e8a06a}
+.tv-chip.acct{color:#e6e6e6;border-color:#3a3a3a;font-weight:500}
+.tv-chip.acct .li{color:#a0a0a0}
+button.tv-chip.acct{cursor:pointer}
+button.tv-chip.acct:hover{background:#1f1f1f;border-color:#4a4a4a}
+.tv-acm{display:inline-flex;width:16px;color:var(--amb)}
 .tv-chip.acct.def{color:#a0a0a0;border-color:#3a3a3a}
 .tv-vb{display:flex;align-items:center;gap:4px;margin-top:2px;font:11.5px var(--sans);color:#8a8a8a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tv-vb .li{flex:none}

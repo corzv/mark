@@ -44,6 +44,9 @@ const LI = {
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
   more: '<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',
   chevl: '<path d="m15 18-6-6 6-6"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/>',
+  chevd: '<path d="m6 9 6 6 6-6"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
   branch: '<path d="M6 3v12"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>',
   chevr: '<path d="m9 18 6-6-6-6"/>',
   folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
@@ -673,14 +676,43 @@ function tuiMode(t) {
   return t.info.state === "running" && (!t.runningSince || performance.now() - t.runningSince > 300); // not for a quick ls
 }
 
-// accountChip is the tab's Claude account, always in sight: the one a claude
-// tab runs on, or the one your account command (personal-claude…) gave a shell.
+// accountChip is the tab's Claude account, always in sight. On a shell it is a
+// selector (the account its next "claude" uses); a claude tab's is fixed.
 function accountChip(t) {
   if (!t || !t.info) return "";
   const a = t.info.account, claude = t.info.kind === "claude";
   if (!a && !claude) return ""; // a shell that has not said (cmd, bash)
   const name = !a || a === "default" ? "predeterminada" : a;
-  return `<span class="tv-chip acct${name === "predeterminada" ? " def" : ""}" title="Cuenta de Claude de esta pestaña${t.info.claudeDir ? ": " + esc(t.info.claudeDir) : ""}"><span class="tv-star">✻</span>${esc(name)}</span>`;
+  const tip = `Cuenta de Claude de esta pestaña${t.info.claudeDir ? ": " + esc(t.info.claudeDir) : ""}`;
+  if (claude) return `<span class="tv-chip acct" title="${tip}">${li("user", 13, 1.9)}${esc(name)}</span>`;
+  return `<button type="button" class="tv-chip acct${name === "predeterminada" ? " def" : ""}" data-t="acct" title="${tip}. Cambiar">${li("user", 13, 1.9)}${esc(name)}${li("chevd", 12, 2)}</button>`;
+}
+
+// accountMenu lists the Claude accounts (Mark's own) to give the active shell
+// tab; picking one types Use-ClaudeAccount there, kept out of the history.
+async function accountMenu(btn) {
+  const t = T.active;
+  if (!t) return;
+  let list;
+  try { list = (await api("/api/accounts")).accounts || []; } catch (e) { return toast("No pude leer las cuentas: " + e.message); }
+  // The list says folders as ~/…; "" is Claude's own ~/.claude.
+  const acctDir = (a) => (/^~\/\.claude \(/.test(a.dir) || a.dir === "~/.claude" ? "" : a.dir.replace(/^~/, HOME).replace(/\//g, "\\"));
+  const cur = (t.info.claudeDir || "").toLowerCase();
+  const r = btn.getBoundingClientRect();
+  menu(r.left, r.top, list.map((a) => {
+    const d = acctDir(a), on = d.toLowerCase() === cur;
+    return { label: `<span class="tv-acm">${on ? li("check", 13, 2.2) : ""}</span>${esc(a.name)}`, hint: esc(a.email || (a.signedIn ? "" : "sin sesión")), run: () => useAccount(t, a.name, d) };
+  }));
+  // Above the chip, not over the input.
+  const m = q(".tv-menu"), h = m.getBoundingClientRect().height;
+  m.style.top = Math.max(8, r.top - h - 6) + "px";
+}
+function useAccount(t, name, dir) {
+  if (t.info.state === "running") return toast("Espera a que termine lo que corre en esta pestaña.");
+  const home = HOME.replace(/[\\/]+$/, "");
+  const arg = !dir ? "''" : dir.toLowerCase().startsWith(home.toLowerCase() + "\\") ? `"$HOME${dir.slice(home.length)}"` : `'${dir.replace(/'/g, "''")}'`;
+  activate(t);
+  typeLine(t, `Use-ClaudeAccount ${name} ${arg}`);
 }
 
 function renderInput() {
@@ -1512,6 +1544,7 @@ function wire() {
       case "side": T.side = !T.side; save("mark.side", T.side); return applySide();
       case "bg": save("mark.bg", !load("mark.bg", true)); return applyBg();
       // Terminal | Editor picks the left panel only; the tabs on the right pick what is shown.
+      case "acct": return accountMenu(t);
       case "panel-tabs": return setPanel("tabs");
       case "panel-files": return setPanel("files");
       case "mode": return setMode(T.mode === "mark" ? "term" : "mark");
