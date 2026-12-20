@@ -369,6 +369,7 @@ function activate(item, line, col) {
     showMain("file");
     T.editor.show(item, line, col);
     T.cur = item; T.lastFile = item; applyBg();
+    followMode("files");
   } else {
     T.active = item;
     showMain("term");
@@ -378,9 +379,21 @@ function activate(item, line, col) {
     requestAnimationFrame(() => { fitTab(item); anchor(item); focusInput(); });
     // Going to a terminal makes the explorer follow it again, after browsing elsewhere.
     T.follow = true;
+    followMode("tabs");
     if (item.info.cwd && T.panel === "files" && T.side) browse(item.info.cwd);
   }
   renderTabs();
+}
+
+// followMode keeps the top bar's Terminal | Editor tab on what is shown: a
+// file opened any way (Ctrl+P, a link) is the editor; a terminal, the terminal.
+// It leaves a hidden panel hidden.
+function followMode(p) {
+  if (!T.head || T.panel === p) return;
+  T.panel = p;
+  save("mark.panel", p);
+  applySide();
+  if (p === "files" && T.side) browse((T.follow && T.active && T.active.info.cwd) || T.browse || HOME);
 }
 
 function dropItem(item) {
@@ -472,10 +485,12 @@ function renderFileTabs() {
   const files = T.order.filter((it) => it.kind === "file");
   const n = q(".tv-sw-n");
   n.hidden = !files.length; n.textContent = files.length;
-  bar.hidden = !files.length;
-  if (bar.hidden) { refit(); return; }
   const t = T.active, onTerm = T.cur && T.cur.kind === "term";
-  const term = t ? `<div class="ft term${onTerm ? " on" : ""}" data-item="t:${t.id}" title="Volver a la terminal (Ctrl+\`)">
+  // With the Terminal | Editor tabs in the top bar, file tabs belong to the
+  // editor alone: no terminal tab among them, and none over the terminal.
+  bar.hidden = !files.length || (T.head && onTerm);
+  if (bar.hidden) { refit(); return; }
+  const term = t && !T.head ? `<div class="ft term${onTerm ? " on" : ""}" data-item="t:${t.id}" title="Volver a la terminal (Ctrl+\`)">
       <span class="ft-i">${t.info.kind === "claude" ? "✻" : li("terminal", 14, 2)}</span><span class="ft-n">${esc(t.info.title)}</span></div>${files.length ? `<span class="ft-sep"></span>` : ""}` : "";
   bar.innerHTML = term + files.map((f) => {
     const on = f === T.cur, dirty = T.editor.dirty(f);

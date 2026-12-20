@@ -53,7 +53,8 @@ input::placeholder{color:var(--dim)}
 #top-right{justify-self:end;min-width:0;overflow:hidden;display:flex;align-items:center;gap:18px;font:500 12px var(--mono);color:var(--mut);white-space:nowrap}
 #top-right span{display:inline-flex;align-items:center;gap:8px}
 main{position:relative;min-height:0}
-.in-term #cmd{visibility:hidden}
+.in-term #cmd{display:none}
+.in-term #top{grid-template-columns:minmax(0,1fr) auto}
 #term-head{display:none}.in-term #term-head{display:flex}
 .in-term #top{padding-left:10px}.in-term #top-left{align-self:stretch}
 .view{position:absolute;inset:0;display:none}.view.on{display:flex}
