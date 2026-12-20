@@ -1706,7 +1706,7 @@ $("splash-wm").innerHTML = wordmark(150, "#f6f1e7", "#c98f3a", 2, ["rgba(232,184
 document.querySelectorAll(".pm").forEach((el) => (el.innerHTML = pm(AMB, el.closest(".howto") ? 10 : 11)));
 const first = location.hash.slice(1);
 if (VIEWS.includes(first)) show(first);
-else { show("terminal"); showSplash(); splashTimer = setTimeout(hideSplash, 4000); }
+else show("terminal");
 loadNotes(); loadThread(); loadState();
 loadTeam();
 setInterval(loadState, 2000); setInterval(loadThread, 3000); setInterval(loadNotes, 6000);
