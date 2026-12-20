@@ -163,13 +163,34 @@ function makeTab() {
   const tab = { kind: "term", id: null, info: { title: "…", cwd: "", state: "" }, term, fit, search, el, ws: null, blocks: [], closed: false, retry: 0 };
   term.onData((d) => send(tab, enc.encode(d)));
   term.onBinary((d) => send(tab, Uint8Array.from(d, (c) => c.charCodeAt(0))));
-  term.onResize(({ cols, rows }) => { sendCtl(tab, { type: "resize", cols, rows }); anchor(tab); });
+  term.onResize(({ cols, rows }) => { sendCtl(tab, { type: "resize", cols, rows }); anchor(tab); redrawLater(tab); });
   term.onWriteParsed(() => anchor(tab));
   term.attachCustomKeyEventHandler((e) => keyInTerminal(tab, e));
   el.addEventListener("contextmenu", (e) => { e.preventDefault(); paneMenu(tab, e); });
   blocks(tab);
   term.registerLinkProvider(pathLinks(tab));
   return tab;
+}
+
+// redrawLater redraws a terminal that is still as it opened (its profile's
+// banner and a prompt, nothing run yet) after the window changes width, so the
+// banner is centered for the new width. Once you run something, output stays.
+function redrawLater(tab) {
+  if (tab.ran || tab.info.kind === "claude" || !["pwsh", "powershell"].includes(tab.info.shell)) return;
+  clearTimeout(tab.redrawTimer);
+  tab.redrawTimer = setTimeout(() => {
+    if (tab.ran || tab.info.state !== "prompt" || tab.drawnCols === tab.term.cols) return;
+    tab.drawnCols = tab.term.cols;
+    tab.redrawing = true;
+    typeLine(tab, "__MarkRedraw");
+  }, 350);
+}
+
+// typeLine clears what is half typed at the prompt and runs line. The clearing
+// key goes first, on its own: Esc glued to the next letter reads as Alt+letter.
+function typeLine(tab, line) {
+  send(tab, enc.encode(tab.info.shell === "bash" ? "\x15" : "\x1b"));
+  setTimeout(() => send(tab, enc.encode(line + "\r")), 60);
 }
 
 // anchor keeps a short output sitting on the input, as Warp does: until the
@@ -205,6 +226,7 @@ async function newTab(opts = {}) {
   await frame(); // the layout settles (panel, editor) before measuring
   fitTab(tab);
   try {
+    tab.drawnCols = tab.term.cols;
     const info = await post("/api/term", { cwd, shell: opts.shell || "", kind: opts.kind || "shell", cols: tab.term.cols, rows: tab.term.rows, resume: opts.resume || "" });
     bind(tab, info);
     activate(tab);
@@ -373,6 +395,7 @@ function blocks(tab) {
       if (tab.blocks.length > 2000) tab.blocks.shift();
     } else if (kind === "C" && last) {
       last.start = performance.now();
+      if (tab.redrawing) tab.redrawing = false; else tab.ran = true; // something you ran: no more redraws
     } else if (kind === "D" && last && last.code == null && last.start) {
       last.code = code === undefined ? 0 : +code;
       const secs = (performance.now() - last.start) / 1000;
@@ -719,7 +742,7 @@ function cd(dir) {
   else if (sh === "bash") cmd = `cd '${target.replace(/^([A-Za-z]):/, (m, d) => "/" + d.toLowerCase()).replace(/\\/g, "/").replace(/'/g, "'\\''")}'`;
   else cmd = /^[\w.\\-]+$/.test(target) ? `cd ${target}` : `cd '${target.replace(/'/g, "''")}'`;
   activate(t);
-  send(t, enc.encode((sh === "bash" ? "\x15" : "\x1b") + cmd + "\r"));
+  typeLine(t, cmd);
 }
 
 async function toggleRow(row) {
@@ -1004,7 +1027,7 @@ async function mount(el) {
   HOME = r.home; T.shells = r.shells || [];
   T.editor.home = HOME;
   renderInput();
-  for (const info of r.terms) bind(makeTab(), info); // the page reloaded: the terminals are still there
+  for (const info of r.terms) { const tab = makeTab(); tab.ran = true; bind(tab, info); } // the page reloaded: the terminals are still there (and may hold your output)
   if (T.tabs.length) activate(T.tabs[T.tabs.length - 1]);
   else await newTab();
   if (T.panel === "files" && T.side) browse((T.active && T.active.info.cwd) || HOME);

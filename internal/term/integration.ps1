@@ -38,6 +38,24 @@ function global:prompt {
     "$out$p$e]133;B$a"
 }
 $global:__MarkPrompts = 0
+
+# __MarkRedraw clears the screen and runs the profile again, so a banner drawn
+# for the old width is centered again after the window grows (the window only
+# asks before you ran anything). It stays out of the history.
+function global:__MarkRedraw {
+    Clear-Host
+    $global:__MarkPrompts = 0
+    if ($PROFILE -and (Test-Path $PROFILE)) { . $PROFILE }
+    # A profile that sets its own prompt gets wrapped again, as on start.
+    if ("$function:prompt" -ne "$global:__MarkOwnPrompt") {
+        $global:__MarkPrompt = $function:prompt
+        Set-Item function:global:prompt $global:__MarkOwnPrompt
+    }
+}
+$global:__MarkOwnPrompt = $function:prompt
+if (Get-Command Set-PSReadLineOption -ErrorAction SilentlyContinue) {
+    try { Set-PSReadLineOption -AddToHistoryHandler { param($line) -not $line.StartsWith('__MarkRedraw') } } catch {}
+}
 if ($env:MARK_BLOCKS -eq '1' -and (Get-Command Set-PSReadLineOption -ErrorAction SilentlyContinue)) {
     # The command line of each block in bold, as Warp shows it.
     $e = [char]27
