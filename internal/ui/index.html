@@ -254,6 +254,7 @@ main{position:relative;min-height:0}
 .enter{margin-top:34px;height:34px;padding:0 22px;font:500 13px var(--sans);color:#eeebe5;background:transparent;border:1px solid #3a352e;border-radius:8px;cursor:pointer;transition:background .12s,border-color .12s}
 .enter:hover{background:#171512;border-color:#4a443b}
 .enter:active{background:#1d1a16}
+.enter{display:inline-flex;align-items:center;gap:10px}.enter-k{font:12px var(--mono);color:#6f6a62}
 .enter:focus-visible{outline:2px solid var(--amb);outline-offset:4px}
 .enter .i{color:var(--mut)}
 .enter-or{margin-top:12px;font:11.5px var(--mono);color:#6f6a62;display:inline-flex;align-items:center;gap:8px}
@@ -591,8 +592,7 @@ main{position:relative;min-height:0}
   <img src="/icon.png" width="96" height="96" alt="Mark" class="sp-ic">
   <div class="sp-t">Mark está listo</div>
   <div id="boot"></div>
-  <button class="enter" data-enter>Entrar</button>
-  <span class="enter-or">o presiona <span class="k">Intro</span></span>
+  <button class="enter" data-enter title="Intro">Entrar<span class="enter-k" aria-hidden="true">↵</span></button>
 </div>
 
 <script src="/assets/term.js"></script>
