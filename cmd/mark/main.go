@@ -62,6 +62,7 @@ func main() {
 	fs := flag.NewFlagSet("mark", flag.ExitOnError)
 	configPath := fs.String("config", "", "path to config.yaml (default ~/.mark/config.yaml)")
 	debug := fs.Bool("debug", false, "verbose logging")
+	terminal := fs.Bool("terminal", false, "console: show the terminal view instead of the window")
 	_ = fs.Parse(args)
 
 	level := slog.LevelInfo
@@ -86,7 +87,7 @@ func main() {
 	case "gmail-auth":
 		err = gmailAuth(*configPath, fs.Args())
 	case "console":
-		err = runConsole(*configPath)
+		err = runConsole(*configPath, *terminal)
 	case "hook":
 		runHook(*configPath, fs.Args())
 		return
@@ -450,10 +451,20 @@ func gmailAuth(configPath string, args []string) error {
 	return err
 }
 
-func runConsole(configPath string) error {
+func runConsole(configPath string, terminal bool) error {
+	// The window lives in markw.exe, which has no console: a terminal tab left
+	// open by this one would take the window, and Mark, down when closed.
+	if !terminal && openWindowApp(configPath) {
+		return nil
+	}
 	cfg, err := loadConfig(configPath)
 	if err != nil {
 		return err
+	}
+	if terminal {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		return console.Run(ctx, cfg, os.Stdout)
 	}
 	showConsole(false) // the window is WebView2; the terminal only matters if it fails
 	if err := console.RunWindow(cfg); err == nil {

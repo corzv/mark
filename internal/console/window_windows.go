@@ -292,7 +292,7 @@ func windowDPI(hwnd uintptr) int {
 	return 96
 }
 
-// appIcon loads the icon embedded in mark.exe (cmd/mark/rsrc_windows_amd64.syso)
+// appIcon loads the icon embedded in the executable (cmd/mark*/rsrc_windows_amd64.syso)
 // at the system size for metric (SM_CXICON 11, SM_CXSMICON 49) and dpi. It falls
 // back to the first icon in the executable, and to none.
 func appIcon(inst windows.Handle, metric, dpi int) windows.Handle {

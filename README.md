@@ -130,7 +130,7 @@ mark gmail-auth personal          # connect a Gmail account (one per alias)
 mark secret set github_personal   # store a token for a connection
 ```
 
-When Mark starts it opens its own window, and Mark lives with it: closing the window stops Mark, Claude, the team's sessions and their MCP servers, so the memory is freed. Opening it again from the Start menu (**Mark**) or with `mark console` starts Mark. To keep Mark running with the window closed (to reach it from your phone while away), set `desktop.keep_running: true`.
+When Mark starts it opens its own window, and Mark lives with it: closing the window stops Mark, Claude, the team's sessions and their MCP servers, so the memory is freed. Opening it again from the Start menu (**Mark**), with `markw.exe` or with `mark console` starts Mark. To keep Mark running with the window closed (to reach it from your phone while away), set `desktop.keep_running: true`.
 
 ## Mark's window
 

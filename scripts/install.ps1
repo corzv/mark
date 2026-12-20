@@ -6,12 +6,19 @@ $bin = Join-Path $HOME ".mark\bin"
 New-Item -ItemType Directory -Force $bin | Out-Null
 
 Push-Location $repo
-try { go build -o (Join-Path $bin "mark.exe.new") ./cmd/mark } finally { Pop-Location }
+try {
+    go build -o (Join-Path $bin "mark.exe.new") ./cmd/mark
+    if ($LASTEXITCODE) { throw "go build failed" }
+    # markw.exe is the window, built without a console so no terminal ever opens.
+    go build -ldflags "-H=windowsgui" -o (Join-Path $bin "markw.exe.new") ./cmd/markw
+    if ($LASTEXITCODE) { throw "go build failed" }
+} finally { Pop-Location }
 
 # Stop the running instance and its supervisor, then swap the binary and scripts.
 & (Join-Path $PSScriptRoot "stop-mark.ps1")
 Start-Sleep -Milliseconds 500
 Move-Item (Join-Path $bin "mark.exe.new") (Join-Path $bin "mark.exe") -Force
+Move-Item (Join-Path $bin "markw.exe.new") (Join-Path $bin "markw.exe") -Force
 Copy-Item (Join-Path $PSScriptRoot "start-mark.ps1"), (Join-Path $PSScriptRoot "stop-mark.ps1") $bin -Force
 
 $pwsh = (Get-Command pwsh -ErrorAction SilentlyContinue).Source
@@ -30,10 +37,9 @@ Register-ScheduledTask -TaskName "Mark" -Action $action -Trigger $trigger -Setti
 $lnk = Join-Path ([Environment]::GetFolderPath("Programs")) "Mark.lnk"
 $sh = New-Object -ComObject WScript.Shell
 $sc = $sh.CreateShortcut($lnk)
-# conhost --headless keeps the console out of sight; the window is WebView2.
-$sc.TargetPath = "$env:WINDIR\System32\conhost.exe"
-$sc.Arguments = "--headless `"$(Join-Path $bin 'mark.exe')`" console"
-$sc.IconLocation = "$(Join-Path $bin 'mark.exe'),0"
+$sc.TargetPath = Join-Path $bin "markw.exe"
+$sc.Arguments = ""
+$sc.IconLocation = "$(Join-Path $bin 'markw.exe'),0"
 $sc.WorkingDirectory = Join-Path $HOME ".mark"
 $sc.Description = "Mark: thread, to-dos and system status"
 $sc.Save()

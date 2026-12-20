@@ -2,7 +2,7 @@
 #   Start-ScheduledTask -TaskName Mark
 $dir = Join-Path $HOME ".mark"
 New-Item -ItemType File -Force (Join-Path $dir "stop") | Out-Null
-Get-Process mark -ErrorAction SilentlyContinue |
+Get-Process mark, markw -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -like (Join-Path $dir "bin\*") } |
     Stop-Process -Force
 # Wait for the supervisor to notice and exit.

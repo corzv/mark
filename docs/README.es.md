@@ -130,7 +130,7 @@ mark gmail-auth personal          # conecta una cuenta de Gmail (una por alias)
 mark secret set github_personal   # guarda el token de una conexión
 ```
 
-Al arrancar, Mark abre su propia ventana y vive con ella: al cerrarla se apagan Mark, Claude, las sesiones del equipo y sus servidores MCP, y se libera la memoria. Al abrirla otra vez desde el menú Inicio (**Mark**) o con `mark console`, Mark arranca. Si prefieres que siga corriendo con la ventana cerrada (para escribirle desde el teléfono fuera de casa), pon `desktop.keep_running: true`.
+Al arrancar, Mark abre su propia ventana y vive con ella: al cerrarla se apagan Mark, Claude, las sesiones del equipo y sus servidores MCP, y se libera la memoria. Al abrirla otra vez desde el menú Inicio (**Mark**), con `markw.exe` o con `mark console`, Mark arranca. Si prefieres que siga corriendo con la ventana cerrada (para escribirle desde el teléfono fuera de casa), pon `desktop.keep_running: true`.
 
 ## La ventana de Mark
 

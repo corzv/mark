@@ -5,6 +5,9 @@ package main
 import (
 	"errors"
 	"os"
+	"os/exec"
+	"path/filepath"
+	"syscall"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -56,4 +59,24 @@ func showConsole(show bool) {
 		cmd = 5 // SW_SHOW
 	}
 	procShowWindow.Call(h, cmd)
+}
+
+// openWindowApp starts markw.exe, the console-less build of Mark's window, when it
+// sits next to this executable, and reports whether it did.
+func openWindowApp(configPath string) bool {
+	exe, err := os.Executable()
+	if err != nil {
+		return false
+	}
+	w := filepath.Join(filepath.Dir(exe), "markw.exe")
+	if _, err := os.Stat(w); err != nil {
+		return false
+	}
+	var args []string
+	if configPath != "" {
+		args = []string{"-config", configPath}
+	}
+	cmd := exec.Command(w, args...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.DETACHED_PROCESS | windows.CREATE_NEW_PROCESS_GROUP}
+	return cmd.Start() == nil
 }

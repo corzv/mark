@@ -48,6 +48,7 @@ func startMark(cfg *config.Config) {
 	if err != nil {
 		return
 	}
+	exe = filepath.Join(filepath.Dir(exe), "mark.exe") // the window may run from markw.exe
 	args := []string{}
 	if p := cfg.Path(); p != "" {
 		args = append(args, "-config", p)
