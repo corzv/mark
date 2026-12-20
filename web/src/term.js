@@ -96,8 +96,9 @@ function layout() {
     <aside class="tv-side">
       <div class="tv-sidetop">
         <button class="tv-ib" data-t="side" title="Mostrar u ocultar el panel">${li("panel")}</button>
-        <button class="tv-ib" data-t="panel-tabs" title="Pestañas">${li("tabs")}</button>
-        <button class="tv-ib" data-t="panel-files" title="Explorador (Ctrl+B)">${li("files")}</button>
+        <div class="tv-sw" role="tablist" aria-label="Terminal o editor"><span class="tv-sw-bg" aria-hidden="true"></span>
+          <button class="tv-sw-b" data-t="panel-tabs" role="tab" title="Terminales (Ctrl+\`)"><span class="tv-sw-i">›_</span>Terminal</button>
+          <button class="tv-sw-b" data-t="panel-files" role="tab" title="Explorador y archivos abiertos (Ctrl+B)">Editor<span class="tv-sw-n" hidden></span></button></div>
       </div>
       <div class="tv-pnl tv-pnl-tabs">
         <div class="tv-search">${li("search", 14)}<input placeholder="Buscar pestañas…" spellcheck="false" aria-label="Buscar pestañas">
@@ -159,8 +160,10 @@ function applySide() {
   q(".tv-pnl-files").hidden = T.panel !== "files";
   // The three buttons stay put (Warp's do); only the panel under them comes and goes.
   q('[data-t="side"]').classList.toggle("on", T.side);
-  q('[data-t="panel-tabs"]').classList.toggle("on", T.side && T.panel === "tabs");
-  q('[data-t="panel-files"]').classList.toggle("on", T.side && T.panel === "files");
+  // Terminal | Editor: which panel shows, as a switch whose back slides.
+  q(".tv-sw").classList.toggle("ed", T.panel === "files");
+  q('[data-t="panel-tabs"]').classList.toggle("on", T.panel === "tabs");
+  q('[data-t="panel-files"]').classList.toggle("on", T.panel === "files");
   if (T.editor) renderFileTabs();
   refit();
 }
@@ -359,7 +362,7 @@ function activate(item, line, col) {
   if (item.kind === "file") {
     showMain("file");
     T.editor.show(item, line, col);
-    T.cur = item; applyBg();
+    T.cur = item; T.lastFile = item; applyBg();
   } else {
     T.active = item;
     showMain("term");
@@ -461,6 +464,8 @@ function renderFileTabs() {
   const bar = q(".tv-ftabs");
   if (!bar) return;
   const files = T.order.filter((it) => it.kind === "file");
+  const n = q(".tv-sw-n");
+  n.hidden = !files.length; n.textContent = files.length;
   bar.hidden = !files.length && T.side;
   if (bar.hidden) { refit(); return; }
   const t = T.active, onTerm = T.cur && T.cur.kind === "term";
@@ -1448,8 +1453,14 @@ function wire() {
       case "newmenu": { const r = t.getBoundingClientRect(); return newMenu(r.left, r.bottom + 4); }
       case "side": T.side = !T.side; save("mark.side", T.side); return applySide();
       case "bg": save("mark.bg", !load("mark.bg", true)); return applyBg();
-      case "panel-tabs": return setPanel("tabs");
-      case "panel-files": return setPanel("files");
+      case "panel-tabs": setPanel("tabs"); if (T.cur && T.cur.kind === "file" && T.active) activate(T.active); return;
+      case "panel-files": {
+        setPanel("files");
+        const files = T.order.filter((it) => it.kind === "file");
+        const f = files.includes(T.lastFile) ? T.lastFile : files[files.length - 1];
+        if (f && T.cur !== f) activate(f);
+        return;
+      }
       case "mode": return setMode(T.mode === "mark" ? "term" : "mark");
       case "rich": return rich(!T.rich);
       case "markx": clearInterval(markPoll); q(".tv-mark").hidden = true; return focusInput();
