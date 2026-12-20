@@ -89,6 +89,9 @@ type Terminal struct {
 	// Shell is the default shell for new tabs: pwsh, powershell, cmd, bash or a
 	// path. Default: pwsh, then Windows PowerShell.
 	Shell string `yaml:"shell"`
+	// OwnPrompt keeps your shell's own prompt instead of Mark's blocks (the folder
+	// on its own line above each command, as Warp shows it).
+	OwnPrompt bool `yaml:"own_prompt"`
 }
 
 // Desktop configures talking to Mark at the PC.

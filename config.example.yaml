@@ -108,6 +108,7 @@ desktop:
 # cmd, bash (Git Bash) or a path. Default: pwsh, then Windows PowerShell.
 # terminal:
 #   shell: pwsh
+#   own_prompt: false   # true keeps your prompt instead of Warp-style blocks
 
 # Built-in multi-account Gmail (search, read, draft, send-with-approval).
 # Create an OAuth client of type "Desktop app" in Google Cloud, enable the Gmail API,

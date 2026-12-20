@@ -53,6 +53,7 @@ input::placeholder{color:var(--dim)}
 #top-right{justify-self:end;min-width:0;overflow:hidden;display:flex;align-items:center;gap:18px;font:500 12px var(--mono);color:var(--mut);white-space:nowrap}
 #top-right span{display:inline-flex;align-items:center;gap:8px}
 main{position:relative;min-height:0}
+.in-term #cmd{visibility:hidden}
 .view{position:absolute;inset:0;display:none}.view.on{display:flex}
 .scroll{overflow-y:auto}
 #status{display:flex;align-items:center;gap:4px;border-top:1px solid var(--line);background:var(--bar);font:500 12px var(--mono);white-space:nowrap;overflow:hidden}
@@ -1492,6 +1493,7 @@ function show(v) {
   if (!VIEWS.includes(v)) v = "terminal";
   view = v;
   document.querySelectorAll(".view").forEach((el) => el.classList.toggle("on", el.id === "v-" + v));
+  document.body.classList.toggle("in-term", v === "terminal"); // the terminal's own input talks to Mark there
   if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v);
   hideSplash();
   if (S) renderFrame();
@@ -1508,6 +1510,7 @@ async function sendText(text) {
 }
 document.addEventListener("keydown", (e) => {
   if (!$("splash").classList.contains("gone") && (e.key === "Enter" || e.key === "Escape")) { e.preventDefault(); return hideSplash(); }
+  if (e.ctrlKey && !e.altKey && (e.key === "k" || e.key === "K") && view === "terminal" && window.MarkTerm) { e.preventDefault(); hideSplash(); return MarkTerm.focusMark(); }
   if (e.ctrlKey && !e.altKey && (e.key === "k" || e.key === "K") && !e.target.closest("#v-terminal")) { e.preventDefault(); hideSplash(); return $("cmd-in").focus(); }
   if (e.altKey && !e.ctrlKey && /^[1-6]$/.test(e.key)) { e.preventDefault(); return show(VIEWS[+e.key - 1]); }
   if (e.key === "Escape") { if (!$("dlg").classList.contains("gone")) return closeDlg(null); if (popKind) return closePop(); }

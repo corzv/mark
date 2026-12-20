@@ -96,7 +96,10 @@ type Spec struct {
 type Manager struct {
 	DataDir string
 	Shell   string // default shell name or path
-	Log     *slog.Logger
+	// Blocks gives integrated shells a Warp-style prompt (folder on its own line)
+	// instead of their own; Mark's window draws a block per command around it.
+	Blocks bool
+	Log    *slog.Logger
 	// OnChange, if set, hears every event of every terminal (WhatsApp follows them).
 	OnChange func(Event)
 
@@ -111,7 +114,7 @@ func NewManager(dataDir, shell string, log *slog.Logger) *Manager {
 	if log == nil {
 		log = slog.Default()
 	}
-	return &Manager{DataDir: dataDir, Shell: shell, Log: log, terms: map[string]*Session{}}
+	return &Manager{DataDir: dataDir, Shell: shell, Blocks: true, Log: log, terms: map[string]*Session{}}
 }
 
 const backlogSize = 768 << 10 // what a viewer that (re)attaches gets to see
@@ -169,6 +172,9 @@ func (m *Manager) Create(spec Spec) (*Session, error) {
 	m.mu.Unlock()
 
 	env := append(os.Environ(), "TERM_PROGRAM=Mark", "COLORTERM=truecolor", "MARK_TERMINAL="+id)
+	if m.Blocks {
+		env = append(env, "MARK_BLOCKS=1")
+	}
 	env = append(env, spec.Env...)
 	p, err := startPTY(argv, cwd, dedupeEnv(env), cols, rows)
 	if err != nil {

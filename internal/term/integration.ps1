@@ -1,7 +1,9 @@
 # Mark's shell integration for PowerShell. It tells Mark's terminal the current
 # folder (OSC 7) and where each prompt and command starts and ends (OSC 133), so
 # the window can follow the folder, split the output into blocks and know when a
-# command is running. It wraps your own prompt (oh-my-posh, starship…) unchanged.
+# command is running. It wraps your own prompt (oh-my-posh, starship…) unchanged,
+# or, with MARK_BLOCKS=1, replaces it with a Warp-style header: the folder, dim,
+# on its own line, and the command typed below it (Mark's input writes it).
 if ($global:__MarkIntegrated) { return }
 $global:__MarkIntegrated = $true
 $global:__MarkPrompt = $function:prompt
@@ -23,9 +25,21 @@ function global:prompt {
         $p = (($loc.ProviderPath -replace '\\', '/') -split '/' | ForEach-Object { [uri]::EscapeDataString($_) }) -join '/'
         $out += "$e]7;file://localhost/$p$a"
     }
+    if ($env:MARK_BLOCKS -eq '1') {
+        $path = $loc.ProviderPath
+        if ($path -and $HOME -and $path.StartsWith($HOME, [StringComparison]::OrdinalIgnoreCase)) { $path = '~' + $path.Substring($HOME.Length) }
+        if (-not $path) { $path = "$loc" }
+        $lead = if ($global:__MarkPrompts++) { "`n" } else { '' }
+        return "$out$lead$e]133;A$a$e[38;5;245m$path$e[0m`n$e]133;B$a"
+    }
     $out += "$e]133;A$a"
     $p = & $global:__MarkPrompt
     "$out$p$e]133;B$a"
+}
+$global:__MarkPrompts = 0
+if ($env:MARK_BLOCKS -eq '1' -and (Get-Command Set-PSReadLineOption -ErrorAction SilentlyContinue)) {
+    # The command line of each block in bold, as Warp shows it.
+    try { Set-PSReadLineOption -Colors @{ Command = "$([char]27)[1;97m"; Default = "$([char]27)[1;97m" } } catch {}
 }
 
 if (Get-Command PSConsoleHostReadLine -ErrorAction SilentlyContinue) {

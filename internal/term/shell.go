@@ -79,7 +79,11 @@ func (m *Manager) shellCommand(name string) (string, []string, error) {
 		}
 		return base, []string{exe, "-NoLogo", "-NoExit", "-Command", ". '" + strings.ReplaceAll(script, "'", "''") + "'"}, nil
 	case "cmd":
-		// cmd's PROMPT understands $E (escape): report the folder (OSC 9;9) and the prompt (OSC 133).
+		// cmd's PROMPT understands $E (escape) and $_ (new line): report the folder
+		// (OSC 9;9) and the prompt (OSC 133); with blocks, the folder goes dim on its own line.
+		if m.Blocks {
+			return base, []string{exe, "/K", `prompt $E]133;D$E\$E]9;9;$P$E\$_$E]133;A$E\$E[90m$P$E[0m$_$E]133;B$E\`}, nil
+		}
 		return base, []string{exe, "/K", `prompt $E]133;D$E\$E]9;9;$P$E\$E]133;A$E\$P$G$E]133;B$E\`}, nil
 	case "bash":
 		return base, []string{exe, "--login", "-i"}, nil
