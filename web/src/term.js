@@ -265,6 +265,15 @@ function sendCtl(tab, obj) { if (tab.ws && tab.ws.readyState === 1) tab.ws.send(
 function updateInfo(tab, info, type) {
   const before = tab.info;
   tab.info = info;
+  if (info.state === "running" && before.state !== "running") {
+    tab.runningSince = performance.now();
+    // A program that keeps running gets the keyboard, as in Warp.
+    setTimeout(() => { if (tab === T.active && tab.info.state === "running") { const had = document.activeElement === q(".tv-in textarea") && !q(".tv-in textarea").value; renderInput(); if (had && !T.rich && T.mode !== "mark") focusActive(); } }, 320);
+  }
+  if (info.state === "prompt" && before.state === "running" && tab === T.active) {
+    T.rich = false;
+    setTimeout(() => { if (T.mode !== "mark") q(".tv-in textarea").focus(); }, 0);
+  }
   if (type === "exit" && before.state !== "exited") {
     tab.term.write(`\r\n\x1b[2m[proceso terminado · código ${info.exitCode} · Ctrl+Shift+W cierra la pestaña]\x1b[0m\r\n`);
   }
@@ -374,7 +383,11 @@ function fitTab(tab) {
 }
 function refit() { requestAnimationFrame(() => { if (T.cur && T.cur.kind === "term") { fitTab(T.cur); anchor(T.cur); } }); }
 function focusActive() { if (T.active) T.active.term.focus(); }
-function focusInput() { const ta = q(".tv-in textarea"); if (ta && !ta.disabled && !q(".tv-left").hidden) ta.focus(); else focusActive(); }
+function focusInput() {
+  const ta = q(".tv-in textarea");
+  const slim = q(".tv-in").classList.contains("slim");
+  if (ta && !ta.disabled && !slim && !q(".tv-left").hidden) ta.focus(); else focusActive();
+}
 
 // ---------- blocks ----------
 // With shell integration each command is a block: a rule above it, how long it
@@ -451,6 +464,7 @@ function globalKey(e) {
   if (ctrl && shift && (k === "W" || k === "w")) { e.preventDefault(); closeItem(T.cur); return true; }
   if (ctrl && shift && (k === "F" || k === "f")) { e.preventDefault(); openFind(); return true; }
   if (ctrl && !shift && (k === "p" || k === "P")) { e.preventDefault(); quickOpen(); return true; }
+  if (ctrl && !shift && (k === "g" || k === "G") && tuiMode(T.active) && T.cur === T.active) { e.preventDefault(); rich(!T.rich); return true; }
   if (ctrl && !shift && (k === "i" || k === "I") && !e.target.closest(".cm-editor")) { e.preventDefault(); if (T.cur && T.cur.kind === "file" && T.active) activate(T.active); setMode(T.mode === "mark" ? "term" : "mark"); return true; }
   if (ctrl && k === "Tab") { e.preventDefault(); const n = T.order.length; if (n) activate(T.order[(idx + (shift ? n - 1 : 1)) % n]); return true; }
   if (ctrl && !shift && (k === "b" || k === "B") && !e.target.closest(".cm-editor")) { e.preventDefault(); setPanel("files"); return true; }
@@ -477,27 +491,51 @@ function setMode(m) {
   focusInput();
 }
 
+// tuiMode: a program runs in the terminal (Claude Code, vim, a dev server…).
+// As in Warp, the input steps aside: the program gets the keyboard and the
+// whole area, and a slim bar stays with the folder and the shortcuts. Ctrl+G
+// opens the rich input (mouse, several lines) to write to the program.
+function tuiMode(t) {
+  if (!t) return false;
+  if (t.info.kind === "claude") return true;
+  return t.info.state === "running" && (!t.runningSince || performance.now() - t.runningSince > 300); // not for a quick ls
+}
+
 function renderInput() {
   const f = q(".tv-in");
   if (!f) return;
   const t = T.active, claude = t && t.info.kind === "claude", mark = T.mode === "mark";
+  const tui = tuiMode(t), slim = tui && !mark && !T.rich;
   f.classList.toggle("mark", mark);
+  f.classList.toggle("slim", slim);
   const cwd = t ? tilde(t.info.cwd) : "";
+  const kbd = (k, label, act) => `<button type="button" class="tv-key" data-t="${act}"><span>${label}</span><span class="k">Ctrl</span><span class="k">${k}</span></button>`;
   q(".tv-chips").innerHTML =
     `<span class="tv-chip" title="${esc(t ? t.info.cwd : "")}">${icon("folder", 13)}${esc(cwd || "…")}</span>` +
-    (claude ? `<span class="tv-chip cl">✻ claude</span>` : "") +
+    (claude ? `<span class="tv-chip cl">✻ claude</span>` : tui ? `<span class="tv-chip run">● corriendo</span>` : "") +
     (t && t.info.remote === "whatsapp" ? `<span class="tv-chip wa">${icon("wa", 12)} WhatsApp la sigue</span>` : "") +
-    `<span class="tv-sp"></span><button type="button" class="tv-chip tv-mode${mark ? " on" : ""}" data-t="mode" title="Ctrl+I">${mark ? "M · Mark" : "&gt;_ terminal"}</button>`;
+    `<span class="tv-sp"></span>` +
+    (tui && !mark ? kbd("G", T.rich ? "Cerrar input" : "Input enriquecido", "rich") : "") +
+    (true ? `<button type="button" class="tv-chip tv-mode${mark ? " on" : ""}" data-t="mode" title="Ctrl+I">${mark ? "M · Mark" : "M · Ctrl+I"}</button>` : "");
   const ta = q(".tv-in textarea");
   ta.placeholder = mark ? "Pídele algo a Mark, o empieza con anota para guardar un pendiente"
-    : claude ? "Escríbele a Claude… (con el mouse, en varias líneas)"
-    : t && t.info.state === "running" ? "Algo corre: lo que escribas le llega a ese programa"
+    : claude ? "Escríbele a Claude con el mouse, en varias líneas… (⏎ envía)"
+    : tui ? "Escríbele al programa… (⏎ envía)"
     : "Escribe un comando, o Ctrl+I para pedírselo a Mark";
   ta.disabled = !mark && !!t && t.info.state === "exited";
   highlight();
   q(".tv-hint").innerHTML = mark
-    ? `<span class="k">⏎</span> enviar a Mark <span class="k">⇧⏎</span> línea <span class="k">Ctrl</span><span class="k">I</span> volver a la terminal`
-    : `<span class="k">⏎</span> ${claude ? "enviar a Claude" : "ejecutar"} <span class="k">⇧⏎</span> línea <span class="k">Ctrl</span><span class="k">I</span> Mark <span class="k">Esc</span> terminal`;
+    ? `<span class="k">⏎</span> enviar a Mark <span class="k">⇧⏎</span> línea <span class="k">Esc</span> volver`
+    : tui ? `<span class="k">⏎</span> enviar <span class="k">⇧⏎</span> línea <span class="k">Esc</span> cerrar`
+    : `<span class="k">⏎</span> ejecutar <span class="k">⇧⏎</span> línea <span class="k">Ctrl</span><span class="k">I</span> Mark <span class="k">Esc</span> terminal`;
+  refit();
+}
+
+// rich opens or closes the rich input over a running program.
+function rich(on) {
+  T.rich = on;
+  renderInput();
+  if (on) q(".tv-in textarea").focus(); else focusActive();
 }
 
 function toggleInputFocus() {
@@ -518,7 +556,7 @@ const known = new Map(); // name -> true | false | "?" (asking)
 let knownTimer;
 function highlight() {
   const ta = q(".tv-in textarea"), hl = q(".tv-hl");
-  const t = T.active, shell = T.mode === "term" && t && t.info.kind !== "claude";
+  const t = T.active, shell = T.mode === "term" && t && t.info.kind !== "claude" && !tuiMode(t);
   q(".tv-edit").classList.toggle("hl", !!shell);
   if (!shell) { hl.textContent = ""; return; }
   const text = ta.value;
@@ -578,13 +616,14 @@ async function submit() {
   ta.value = ""; grow();
   await post(`/api/term/${t.id}/input`, { text, submit: true }).catch((e) => toast(e.message));
   t.term.scrollToBottom();
+  if (T.rich) rich(false); // back to the program
 }
 
 function inputKey(e) {
   const ta = e.target, t = T.active;
   if (globalKey(e)) return;
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); return; }
-  if (e.key === "Escape") { e.preventDefault(); if (T.mode === "mark") setMode("term"); else focusActive(); return; }
+  if (e.key === "Escape") { e.preventDefault(); if (T.mode === "mark") setMode("term"); else if (T.rich) rich(false); else focusActive(); return; }
   if (!t || T.mode === "mark") return histKey(e, "mark");
   // Empty: keys a TUI needs (menus, interrupt) go straight to the terminal.
   if (!ta.value) {
@@ -934,6 +973,7 @@ function wire() {
       case "panel-tabs": return setPanel("tabs");
       case "panel-files": return setPanel("files");
       case "mode": return setMode(T.mode === "mark" ? "term" : "mark");
+      case "rich": return rich(!T.rich);
       case "markx": clearInterval(markPoll); q(".tv-mark").hidden = true; return focusInput();
       case "newfile": return create(false);
       case "newdir": return create(true);
@@ -991,7 +1031,7 @@ function wire() {
   ta.addEventListener("input", grow);
   ta.addEventListener("scroll", () => { q(".tv-hl").scrollTop = ta.scrollTop; });
   q(".tv-in").addEventListener("submit", (e) => { e.preventDefault(); submit(); });
-  q(".tv-in").addEventListener("mousedown", (e) => { if (!e.target.closest("textarea,button")) { e.preventDefault(); ta.focus(); } });
+  q(".tv-in").addEventListener("mousedown", (e) => { if (!e.target.closest("textarea,button")) { e.preventDefault(); focusInput(); } });
   const qo = q(".tv-qo input");
   qo.addEventListener("input", () => qoSearch(qo.value));
   qo.addEventListener("keydown", (e) => {

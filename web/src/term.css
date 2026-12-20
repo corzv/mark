@@ -121,6 +121,14 @@
 /* the input: chips on top, an editor below */
 .tv-in{flex:none;display:flex;flex-direction:column;gap:9px;padding:12px 20px;border-top:1px solid #262626;background:var(--tb);cursor:text}
 .tv-in.mark{background:#17150f;border-top-color:#3a3020}
+/* while a program runs: a slim bar, the program has the keyboard */
+.tv-in.slim{padding:6px 20px;gap:0}
+.tv-in.slim .tv-edit,.tv-in.slim .tv-hint{display:none}
+.tv-in.slim .tv-chip{height:24px;font-size:12px}
+.tv-key{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border:1px solid #2e2e2e;border-radius:4px;background:transparent;color:var(--tm);font:12px var(--sans);cursor:pointer}
+.tv-key:hover{color:var(--tt);border-color:#444}
+.tv-key .k{min-width:15px;height:16px;font-size:10px;background:#1e1e1e;border-color:#333;color:#9a9a9a}
+.tv-chip.run{color:var(--amb);border-color:#4a3c22;font-weight:500}
 .tv-chips{display:flex;align-items:center;gap:6px;min-height:26px}
 .tv-chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px;border:1px solid #3a3a3a;border-radius:4px;background:transparent;color:var(--tt);font:600 13px var(--term-font);white-space:nowrap;max-width:60%;overflow:hidden;text-overflow:ellipsis}
 .tv-chip .i{color:var(--tm)}
