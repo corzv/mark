@@ -1,7 +1,7 @@
 @font-face{font-family:"Mark Symbols";src:url(/fonts/symbols-nerd.woff2) format("woff2");font-display:block}
 /* Mark's terminal view: neutral, Warp-like greys; Mark's amber only as an accent. */
 .tv{--tb:#161616;--tp:#111111;--tt:#e6e6e6;--tm:#a0a0a0;--td:#6e6e6e;
-  position:absolute;inset:0;display:grid;grid-template-columns:260px minmax(0,1fr);background:var(--tb);color:var(--tt)}
+  position:absolute;inset:0;display:grid;grid-template-columns:228px minmax(0,1fr);background:var(--tb);color:var(--tt)}
 .tv.noside{grid-template-columns:0 minmax(0,1fr)}
 /* the animated prism behind everything, Warp-style: the panels let it through */
 .tv-bg,.tv-shade{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;display:none}
@@ -276,7 +276,7 @@
 #term-head .tv-ib.on{color:var(--txt)}
 #term-head .tv-sw{flex:none;height:auto;padding:0;border:0;border-radius:0;background:transparent;gap:2px;align-items:flex-end}
 #term-head .tv-sw-bg{display:none}
-#term-head .tv-sw-b{flex:none;width:108px;height:36px;padding:0;gap:7px;font:500 13px var(--sans);color:var(--mut);border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;margin-bottom:-1px}
+#term-head .tv-sw-b{flex:none;width:92px;height:36px;padding:0;gap:7px;font:500 13px var(--sans);color:var(--mut);border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;margin-bottom:-1px}
 #term-head .tv-sw-b:hover{color:var(--txt);background:rgba(255,255,255,.03)}
 #term-head .tv-sw-b.on{color:var(--txt);background:#1b1b1b;border-color:#2a2a2a;height:37px}
 #term-head .tv-sw-i{display:inline-flex;color:inherit;opacity:.85}
