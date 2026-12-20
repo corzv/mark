@@ -117,7 +117,7 @@ function layout() {
       </div>
     </aside>
     <section class="tv-main">
-      <div class="tv-ftabs" hidden role="tablist"></div>
+      <div class="tv-ftabs" role="tablist"></div>
       <div class="tv-left">
         <div class="tv-stack"></div>
         <div class="tv-find" hidden><input placeholder="Buscar en la terminal" spellcheck="false"><button class="tv-ib" data-t="findx">×</button></div>
@@ -461,8 +461,7 @@ function renderFileTabs() {
   const bar = q(".tv-ftabs");
   if (!bar) return;
   const files = T.order.filter((it) => it.kind === "file");
-  bar.hidden = !files.length && T.side;
-  if (bar.hidden) { refit(); return; }
+  bar.hidden = false; // always there: it holds the Terminal | Editor switch
   const t = T.active, onTerm = !T.cur || T.cur.kind !== "file";
   bar.classList.toggle("on-term", onTerm);
   // Terminal | Editor: a switch with a sliding back, like a mode, not a tab.
