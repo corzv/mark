@@ -185,7 +185,7 @@ func (a Accounts) Describe(all, personal string) string {
 // Set is one person's permissions, resolved.
 type Set struct {
 	Home    string            // the person's own working folder (always allowed)
-	Folders map[string]string // label (dev/corz) → folder
+	Folders map[string]string // label (dev/acme) → folder
 	CLIs    []string          // commands they may run: gh and vercel when they have accounts there
 	Conns   []string
 	GitHub  Accounts

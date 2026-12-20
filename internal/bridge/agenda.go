@@ -424,7 +424,7 @@ type ConnView struct {
 
 // FolderOption is a folder the owner can share.
 type FolderOption struct {
-	Label string `json:"label"` // dev/corz
+	Label string `json:"label"` // dev/acme
 	Path  string `json:"path"`
 }
 
