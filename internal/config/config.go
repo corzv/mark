@@ -68,6 +68,20 @@ type Voice struct {
 	TTSVoice     string `yaml:"tts_voice"`     // edge-tts voice, e.g. es-MX-DaliaNeural; empty disables TTS
 	Python       string `yaml:"python"`        // python with edge-tts, default "python"
 	FFmpeg       string `yaml:"ffmpeg"`        // default: ffmpeg from PATH
+	// IdleMinutes is how long whisper stays loaded after a voice note, so the next
+	// one is fast; then it exits and frees the GPU. Default 3; -1 keeps it loaded.
+	IdleMinutes int `yaml:"whisper_idle_minutes"`
+}
+
+// WhisperIdle is how long whisper-server outlives its last voice note (0 = forever).
+func (v Voice) WhisperIdle() time.Duration {
+	switch {
+	case v.IdleMinutes < 0:
+		return 0
+	case v.IdleMinutes == 0:
+		return 3 * time.Minute
+	}
+	return time.Duration(v.IdleMinutes) * time.Minute
 }
 
 // Desktop configures talking to Mark at the PC.

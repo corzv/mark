@@ -263,7 +263,7 @@ func run(configPath string, log *slog.Logger) error {
 		return err
 	}
 	if tr != nil { // keep the interface nil when not configured
-		tr.KeepLoaded(ctx, log)
+		tr.OnDemand(ctx, log, v.WhisperIdle())
 		deps.Transcriber = tr
 	} else {
 		log.Warn("voice notes disabled: set voice.whisper_cli and voice.whisper_model (scripts/setup-voice.ps1)")

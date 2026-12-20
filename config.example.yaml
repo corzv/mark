@@ -90,6 +90,7 @@ voice:
   whisper_model: ~/.mark/tools/whisper/ggml-large-v3-turbo-q5_0.bin
   language: es
   tts_voice: es-MX-DaliaNeural   # edge-tts voice; empty disables spoken replies
+  # whisper_idle_minutes: 3      # whisper loads with a voice note and exits after this idle; -1 keeps it loaded
   # python: python
   # ffmpeg: ffmpeg
 
