@@ -214,12 +214,19 @@ func (w *window) create() error {
 	// can't bring it there).
 	web.MessageCallback = func(msg string) {
 		var m struct {
-			Open string `json:"open"`
+			Open   string `json:"open"`
+			Reveal string `json:"reveal"`
 		}
-		if json.Unmarshal([]byte(msg), &m) != nil || m.Open == "" {
+		if json.Unmarshal([]byte(msg), &m) != nil {
 			return
 		}
-		if p, err := ui.OpenableFile(m.Open); err == nil {
+		if m.Reveal != "" {
+			if p, err := ui.RevealablePath(m.Reveal); err == nil {
+				_ = ui.Reveal(p)
+			}
+			return
+		}
+		if p, err := ui.OpenableFile(m.Open); m.Open != "" && err == nil {
 			_ = ui.OpenLocal(p)
 		}
 	}

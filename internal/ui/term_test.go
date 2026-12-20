@@ -60,3 +60,41 @@ func TestOpenFilesButNotPrograms(t *testing.T) {
 		t.Fatal(opened)
 	}
 }
+
+func TestExplorerKeepsHomeAndRoots(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	for _, p := range []string{home, filepath.Dir(home), filepath.VolumeName(home) + string(filepath.Separator)} {
+		if !protected(filepath.Clean(p)) {
+			t.Errorf("%s may be deleted", p)
+		}
+	}
+	if protected(filepath.Join(home, "dev")) {
+		t.Error("a folder in home is protected")
+	}
+}
+
+func TestRenameStaysInItsFolder(t *testing.T) {
+	dir := t.TempDir()
+	from := filepath.Join(dir, "a.txt")
+	if err := os.WriteFile(from, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := &Server{}
+	try := func(name string) int {
+		body, _ := json.Marshal(map[string]string{"path": from, "name": name})
+		rec := httptest.NewRecorder()
+		s.fsRename(rec, httptest.NewRequest("POST", "/api/fs/rename", bytes.NewReader(body)))
+		return rec.Code
+	}
+	for _, bad := range []string{`..\b.txt`, "x/b.txt", "..", ""} {
+		if c := try(bad); c != 400 {
+			t.Errorf("%q: %d", bad, c)
+		}
+	}
+	if c := try("b.txt"); c != 200 {
+		t.Fatalf("rename: %d", c)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "b.txt")); err != nil {
+		t.Fatal(err)
+	}
+}

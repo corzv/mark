@@ -113,7 +113,7 @@ function layout() {
           <button class="tv-ib" data-t="refresh" title="Refrescar">${li("refresh", 14)}</button>
           <button class="tv-ib" data-t="collapse" title="Colapsar todo">${li("collapse", 14)}</button>
           <button class="tv-ib" data-t="up" title="Subir una carpeta">${li("up", 14)}</button></div>
-        <div class="tv-tree" role="tree"></div>
+        <div class="tv-tree" role="tree" tabindex="0"></div>
         <div class="tv-hits" hidden role="listbox"></div>
       </div>
     </aside>
@@ -905,7 +905,7 @@ async function treeHTML(dir, depth) {
     const ignored = en.name === "node_modules" || en.name === ".git" || en.name === "dist" || en.name === ".env";
     const st = !en.dir && T.git.files ? T.git.files[key] : "";
     const changed = en.dir && T.git.dirs && T.git.dirs.has(key);
-    const cls = `tv-row${T.sel && T.sel.toLowerCase() === key ? " sel" : ""}${en.dir ? " dir" : ""}${ignored ? " hid" : ""}${st ? " g" + st : ""}${changed ? " gdir" : ""}`;
+    const cls = `tv-row${T.sel && T.sel.toLowerCase() === key ? " tv-sel" : ""}${en.dir ? " dir" : ""}${ignored ? " hid" : ""}${st ? " g" + st : ""}${changed ? " gdir" : ""}`;
     parts.push(`<div class="${cls}" style="--d:${depth}" data-path="${esc(p)}" data-dir="${en.dir ? 1 : ""}" role="treeitem" title="${esc(p)}">
       <span class="tv-tw">${en.dir ? `<span class="chev${open ? " open" : ""}">${li("chevr", 14)}</span>` : ""}</span>${en.dir ? `<span class="fi">${li("folder", 15)}</span>` : fileIcon(en.name)}<span class="tv-fn">${esc(en.name)}</span>
       ${en.dir ? `<span class="tv-ra"><span data-cd="${esc(p)}" title="cd aquí en la terminal">cd</span><span data-here="${esc(p)}" title="Nueva terminal aquí">+</span></span>` : ""}
@@ -1057,6 +1057,146 @@ async function searchKey(e) {
   inp.value = "";
   if (!r.dir) { closeHits(); return openFile(r.path); }
   if (e.ctrlKey) cd(r.path); else { T.follow = false; browse(r.path); }
+}
+
+// ---------- explorer: rename, delete, reveal ----------
+const rowOf = (p) => [...T.root.querySelectorAll(".tv-tree .tv-row[data-path]")].find((r) => r.dataset.path === p);
+const under = (p, root) => p.toLowerCase() === root.toLowerCase() || p.toLowerCase().startsWith(root.toLowerCase().replace(/[\\/]+$/, "") + "\\");
+const openUnder = (p) => T.order.filter((it) => it.kind === "file" && under(it.path, p));
+function relPath(p) {
+  const root = (T.browse || "").replace(/[\\/]+$/, "");
+  return root && under(p, root) && p.length > root.length ? p.slice(root.length + 1) : base(p);
+}
+function select(p) {
+  T.sel = p;
+  T.root.querySelectorAll(".tv-row.tv-sel").forEach((r) => r.classList.remove("tv-sel"));
+  const row = rowOf(p);
+  if (row) row.classList.add("tv-sel");
+}
+
+// rename turns the row's name into a box, like VS Code's F2: the name without
+// its extension comes selected.
+function renameRow(p) {
+  const row = rowOf(p);
+  if (!row) return;
+  const fn = row.querySelector(".tv-fn");
+  const old = base(p);
+  const inp = document.createElement("input");
+  inp.className = "tv-rn";
+  inp.value = old;
+  inp.spellcheck = false;
+  fn.replaceWith(inp);
+  row.classList.add("renaming");
+  inp.focus();
+  const dot = row.dataset.dir ? -1 : old.lastIndexOf(".");
+  inp.setSelectionRange(0, dot > 0 ? dot : old.length);
+  let done = false;
+  const end = () => { done = true; inp.replaceWith(fn); row.classList.remove("renaming"); };
+  inp.addEventListener("click", (e) => e.stopPropagation());
+  inp.addEventListener("keydown", async (e) => {
+    e.stopPropagation();
+    if (e.key === "Escape") { e.preventDefault(); end(); q(".tv-tree").focus(); return; }
+    if (e.key !== "Enter") { inp.classList.remove("bad"); return; }
+    e.preventDefault();
+    const name = inp.value.trim();
+    if (!name || name === old) { end(); return; }
+    const open = openUnder(p);
+    if (open.some((f) => T.editor.dirty(f))) { inp.classList.add("bad"); return toast("Guarda o cierra primero lo que tienes sin guardar ahí dentro."); }
+    try {
+      const r = await post("/api/fs/rename", { path: p, name });
+      done = true;
+      const reopen = open.filter((f) => f === T.cur).map((f) => r.path + f.path.slice(p.length));
+      open.forEach((f) => closeItem(f));
+      if (T.open.delete(p.toLowerCase())) T.open.add(r.path.toLowerCase());
+      T.sel = r.path;
+      await refreshTree(true);
+      reopen.forEach((x) => openFile(x));
+    } catch (err) { inp.classList.add("bad"); toast(err.message); }
+  });
+  inp.addEventListener("blur", () => setTimeout(() => { if (!done && document.activeElement !== inp) end(); }, 150));
+}
+
+// remove moves it to the Recycle Bin after a one-click confirmation next to
+// where you asked, and closes it in the editor.
+function removeAsk(p, x, y) {
+  const isDir = !!(rowOf(p) && rowOf(p).dataset.dir);
+  const open = openUnder(p), dirty = open.some((f) => T.editor.dirty(f));
+  menu(x, y, [
+    { html: `<div class="tv-mq"><b>¿Eliminar ${esc(base(p))}${isDir ? " y todo lo que tiene" : ""}?</b><span>Va a la papelera de reciclaje: ahí lo recuperas.${dirty ? " Tiene cambios sin guardar en el editor." : ""}</span></div>`, run: () => {} },
+    "-",
+    { label: `<span class="tv-danger">Mover a la papelera</span>`, hint: "Enter", run: () => remove(p) },
+    { label: "Cancelar", hint: "Esc", run: () => q(".tv-tree").focus() },
+  ]);
+  const m = T.root.querySelector(".tv-menu");
+  m.tabIndex = -1;
+  m.focus();
+  m.onkeydown = (e) => {
+    if (e.key === "Enter") { e.preventDefault(); m.hidden = true; remove(p); }
+    else if (e.key === "Escape") { e.preventDefault(); m.hidden = true; q(".tv-tree").focus(); }
+  };
+}
+async function remove(p) {
+  try {
+    await post("/api/fs/delete", { path: p });
+    for (const f of openUnder(p)) { T.editor.close(f, true); }
+    if (T.sel && under(T.sel, p)) T.sel = null;
+    await refreshTree(true);
+    q(".tv-tree").focus();
+  } catch (e) { toast(e.message); }
+}
+
+function revealPath(p) {
+  const host = window.chrome && window.chrome.webview;
+  if (!host) return post("/api/fs/reveal", { path: p }).catch((e) => toast(e.message));
+  post("/api/fs/reveal", { path: p, check: true })
+    .then((r) => host.postMessage(JSON.stringify({ reveal: r.path })))
+    .catch((e) => toast(e.message));
+}
+
+function rowMenu(row, x, y) {
+  const p = row.dataset.path, isDir = !!row.dataset.dir;
+  select(p);
+  const copy = (t) => navigator.clipboard.writeText(t);
+  menu(x, y, [
+    ...(isDir ? [
+      { label: "Nuevo archivo…", run: () => { select(p); create(false); } },
+      { label: "Nueva carpeta…", run: () => { select(p); create(true); } },
+      "-",
+      { label: "cd aquí", hint: "doble clic", run: () => cd(p) },
+      { label: "Nueva terminal aquí", run: () => newTab({ cwd: p }) },
+      { label: "Claude Code aquí", run: () => newTab({ kind: "claude", cwd: p }) },
+      { label: "Abrir como raíz", run: () => { T.follow = false; browse(p); } },
+    ] : [
+      { label: "Abrir", run: () => openFile(p) },
+      { label: "Abrir con la app predeterminada", run: () => openOutside(p) },
+    ]),
+    { label: "Mostrar en el Explorador de archivos", hint: "Shift+Alt+R", run: () => revealPath(p) },
+    "-",
+    { label: "Copiar ruta", hint: "Shift+Alt+C", run: () => copy(p) },
+    { label: "Copiar ruta relativa", run: () => copy(relPath(p)) },
+    "-",
+    { label: "Cambiar nombre…", hint: "F2", run: () => renameRow(p) },
+    { label: `<span class="tv-danger">Eliminar</span>`, hint: "Supr", run: () => removeAsk(p, x, y) },
+  ]);
+}
+
+// Keys on the tree, like VS Code's explorer: F2, Delete, Shift+Alt+R/C, Enter.
+function treeKey(e) {
+  if (e.target !== q(".tv-tree") || !T.sel) return;
+  const row = rowOf(T.sel);
+  if (!row) return;
+  const k = e.key;
+  if (k === "F2") { e.preventDefault(); renameRow(T.sel); }
+  else if (k === "Delete") { e.preventDefault(); const r = row.getBoundingClientRect(); removeAsk(T.sel, r.left + 40, r.bottom); }
+  else if (e.shiftKey && e.altKey && (k === "R" || k === "r")) { e.preventDefault(); revealPath(T.sel); }
+  else if (e.shiftKey && e.altKey && (k === "C" || k === "c")) { e.preventDefault(); navigator.clipboard.writeText(T.sel); }
+  else if (k === "Enter") { e.preventDefault(); if (row.dataset.dir) toggleRow(row); else openFile(T.sel); }
+  else if (k === "ArrowDown" || k === "ArrowUp") {
+    e.preventDefault();
+    const rows = [...q(".tv-tree").querySelectorAll(".tv-row[data-path]")];
+    const i = rows.indexOf(row), next = rows[Math.max(0, Math.min(rows.length - 1, i + (k === "ArrowDown" ? 1 : -1)))];
+    if (next) { select(next.dataset.path); next.scrollIntoView({ block: "nearest" }); }
+  }
 }
 
 // ---------- links to files in the output ----------
@@ -1300,10 +1440,9 @@ function wire() {
     if (t.dataset.here) { e.stopPropagation(); return newTab({ cwd: t.dataset.here }); }
     if (t.dataset.hit) return pickHit(+t.dataset.hit);
     if (t.classList.contains("tv-row") && t.dataset.path) {
-      T.sel = t.dataset.path;
-      T.root.querySelectorAll(".tv-row.sel").forEach((r) => r.classList.remove("sel"));
-      t.classList.add("sel");
-      return t.dataset.dir ? toggleRow(t) : openFile(t.dataset.path);
+      select(t.dataset.path);
+      if (t.dataset.dir) { q(".tv-tree").focus({ preventScroll: true }); return toggleRow(t); }
+      return openFile(t.dataset.path);
     }
     switch (t.dataset.t) {
       case "new": return newTab();
@@ -1343,14 +1482,9 @@ function wire() {
     const row = e.target.closest(".tv-row[data-path]");
     if (!row) return;
     e.preventDefault();
-    const p = row.dataset.path, isDir = !!row.dataset.dir;
-    menu(e.clientX, e.clientY, [
-      ...(isDir ? [{ label: "cd aquí", run: () => cd(p) }, { label: "Nueva terminal aquí", run: () => newTab({ cwd: p }) }, { label: "Claude Code aquí", run: () => newTab({ kind: "claude", cwd: p }) }, { label: "Abrir como raíz", run: () => { T.follow = false; browse(p); } }]
-        : [{ label: "Abrir", run: () => openFile(p) }]),
-      "-",
-      { label: "Copiar ruta", run: () => navigator.clipboard.writeText(p) },
-    ]);
+    rowMenu(row, e.clientX, e.clientY);
   });
+  q(".tv-tree").addEventListener("keydown", treeKey);
   q(".tv-search input").addEventListener("input", (e) => { T.filter = e.target.value; renderTabs(); });
   const fs = q(".tv-fsearch input");
   fs.addEventListener("input", () => searchFiles(fs.value));

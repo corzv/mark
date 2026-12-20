@@ -147,9 +147,9 @@ export class Editor {
   }
 
   // close forgets a file; false when the owner kept it to save first.
-  close(f) {
+  close(f, force = false) { // force: the file is gone (deleted), its changes with it
     if (!f) return false;
-    if (this.dirty(f) && !confirm(`${base(f.path)} tiene cambios sin guardar. ¿Cerrarlo y perderlos?`)) return false;
+    if (!force && this.dirty(f) && !confirm(`${base(f.path)} tiene cambios sin guardar. ¿Cerrarlo y perderlos?`)) return false;
     if (f === this.cur) { this.cur = null; this.view.setState(EditorState.create({ doc: "", extensions: this.extensions })); }
     this.files.splice(this.files.indexOf(f), 1);
     this.onChange(f);

@@ -46,6 +46,9 @@ func (s *Server) routeTerms(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/term/dirs", s.termDirs)
 	mux.HandleFunc("POST /api/term/restore", s.termRestore)
 	mux.HandleFunc("POST /api/fs/create", s.fsCreate)
+	mux.HandleFunc("POST /api/fs/delete", s.fsDelete)
+	mux.HandleFunc("POST /api/fs/rename", s.fsRename)
+	mux.HandleFunc("POST /api/fs/reveal", s.fsReveal)
 	mux.HandleFunc("POST /api/open", s.open)
 }
 
@@ -842,6 +845,123 @@ func (s *Server) fsCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, map[string]any{"ok": err == nil, "path": p}, err)
 }
+
+// protected are folders the explorer never deletes or renames: a drive's root,
+// the home folder and the folders right above it.
+func protected(p string) bool {
+	if filepath.Dir(p) == p {
+		return true
+	}
+	if home, err := os.UserHomeDir(); err == nil {
+		h := filepath.Clean(home)
+		for d := h; ; d = filepath.Dir(d) {
+			if strings.EqualFold(p, d) {
+				return true
+			}
+			if filepath.Dir(d) == d {
+				break
+			}
+		}
+	}
+	return false
+}
+
+// fsDelete moves a file or folder from the explorer to the Recycle Bin, so a
+// slip can be undone there.
+func (s *Server) fsDelete(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Path string `json:"path"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&in); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	p, err := cleanPath(in.Path)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if protected(p) {
+		http.Error(w, "esa carpeta no se elimina desde aquí", http.StatusForbidden)
+		return
+	}
+	if _, err := os.Lstat(p); err != nil {
+		http.Error(w, "ya no existe", http.StatusNotFound)
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true}, toTrash(p))
+}
+
+// fsRename gives a file or folder a new name in the same folder.
+func (s *Server) fsRename(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Path string `json:"path"`
+		Name string `json:"name"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&in); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	p, err := cleanPath(in.Path)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	name := strings.TrimSpace(in.Name)
+	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, `\/:*?"<>|`) {
+		http.Error(w, "nombre no válido", http.StatusBadRequest)
+		return
+	}
+	if protected(p) {
+		http.Error(w, "esa carpeta no se renombra desde aquí", http.StatusForbidden)
+		return
+	}
+	to := filepath.Join(filepath.Dir(p), name)
+	// A change of case only (readme.md → README.md) is the same file on Windows.
+	if _, err := os.Lstat(to); err == nil && !strings.EqualFold(to, p) {
+		http.Error(w, "ya existe", http.StatusConflict)
+		return
+	}
+	writeJSON(w, map[string]any{"ok": true, "path": to}, os.Rename(p, to))
+}
+
+// fsReveal shows a file or folder selected in the system's file manager. In
+// Mark's window the window does it itself, so it comes up in front.
+func (s *Server) fsReveal(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Path  string `json:"path"`
+		Check bool   `json:"check"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&in); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	p, err := RevealablePath(in.Path)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if in.Check {
+		writeJSON(w, map[string]any{"ok": true, "path": p}, nil)
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true}, Reveal(p))
+}
+
+// RevealablePath checks that target exists and returns its clean path.
+func RevealablePath(target string) (string, error) {
+	p, err := cleanPath(target)
+	if err != nil {
+		return "", err
+	}
+	if _, err := os.Lstat(p); err != nil {
+		return "", errors.New("no such file")
+	}
+	return p, nil
+}
+
+// Reveal shows path selected in the system's file manager.
+func Reveal(path string) error { return reveal(path) }
 
 // fsStat tells the editor whether an open file changed on disk.
 func (s *Server) fsStat(w http.ResponseWriter, r *http.Request) {
