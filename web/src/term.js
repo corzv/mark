@@ -47,10 +47,10 @@ const LI = {
   chevr: '<path d="m9 18 6-6-6-6"/>',
   folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
   file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
-  fileplus: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M12 12v6M9 15h6"/>',
-  folderplus: '<path d="M12 10v6M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
-  refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
-  collapse: '<path d="m7 20 5-5 5 5M7 4l5 5 5-5"/>',
+  fileplus: '<path d="M12 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8l5 5v4"/><path d="M14 3v5h5"/><circle cx="18" cy="18" r="4"/><path d="M18 16.3v3.4M16.3 18h3.4"/>',
+  folderplus: '<path d="M11 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v3"/><circle cx="18" cy="18" r="4"/><path d="M18 16.3v3.4M16.3 18h3.4"/>',
+  refresh: '<path d="M20 11.5A8 8 0 1 1 17.7 6.3"/><path d="M19 2.5v4.3h-4.3"/>',
+  collapse: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16V5a1.5 1.5 0 0 1 1.5-1.5H16M11.5 14.5h6"/>',
   up: '<path d="m18 15-6-6-6 6"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
 };
@@ -106,14 +106,15 @@ function layout() {
         <div class="tv-vtabs" role="tablist"></div>
       </div>
       <div class="tv-pnl tv-pnl-files">
+        <div class="tv-search tv-fsearch">${li("search", 14)}<input placeholder="Buscar archivos…" spellcheck="false" aria-label="Buscar archivos o ir a una ruta" title="Un nombre busca en la carpeta; una ruta (~\\, C:\\, ..\\) va a ella. Ctrl+Enter hace cd.">
+          <button class="tv-ib" data-t="newfile" title="Archivo nuevo">${li("fileplus", 16)}</button>
+          <button class="tv-ib" data-t="newdir" title="Carpeta nueva">${li("folderplus", 16)}</button></div>
         <div class="tv-root"><span class="tv-rootname" title=""></span><span class="tv-sp"></span>
-          <button class="tv-ib" data-t="newfile" title="Archivo nuevo">${li("fileplus", 14)}</button>
-          <button class="tv-ib" data-t="newdir" title="Carpeta nueva">${li("folderplus", 14)}</button>
           <button class="tv-ib" data-t="refresh" title="Refrescar">${li("refresh", 14)}</button>
           <button class="tv-ib" data-t="collapse" title="Colapsar todo">${li("collapse", 14)}</button>
           <button class="tv-ib" data-t="up" title="Subir una carpeta">${li("up", 14)}</button></div>
         <div class="tv-tree" role="tree"></div>
-        <form class="tv-path" autocomplete="off"><input aria-label="Ir a una ruta" spellcheck="false" placeholder="Ir a… (Enter abre, Ctrl+Enter hace cd)"></form>
+        <div class="tv-hits" hidden role="listbox"></div>
       </div>
     </aside>
     <section class="tv-main">
@@ -886,8 +887,7 @@ async function browse(dir) {
   if (!dir) return;
   treeSig = "";
   T.browse = dir;
-  const input = q(".tv-path input");
-  if (input && document.activeElement !== input) input.value = "";
+  closeHits();
   const rn = q(".tv-rootname");
   rn.textContent = base(dir) || dir; rn.title = dir;
   T.git = lowerGit(await api("/api/fs/git?path=" + encodeURIComponent(dir)).catch(() => ({ files: {} })));
@@ -905,7 +905,7 @@ async function treeHTML(dir, depth) {
     const ignored = en.name === "node_modules" || en.name === ".git" || en.name === "dist" || en.name === ".env";
     const st = !en.dir && T.git.files ? T.git.files[key] : "";
     const changed = en.dir && T.git.dirs && T.git.dirs.has(key);
-    const cls = `tv-row${en.dir ? " dir" : ""}${ignored ? " hid" : ""}${st ? " g" + st : ""}${changed ? " gdir" : ""}`;
+    const cls = `tv-row${T.sel && T.sel.toLowerCase() === key ? " sel" : ""}${en.dir ? " dir" : ""}${ignored ? " hid" : ""}${st ? " g" + st : ""}${changed ? " gdir" : ""}`;
     parts.push(`<div class="${cls}" style="--d:${depth}" data-path="${esc(p)}" data-dir="${en.dir ? 1 : ""}" role="treeitem" title="${esc(p)}">
       <span class="tv-tw">${en.dir ? `<span class="chev${open ? " open" : ""}">${li("chevr", 14)}</span>` : ""}</span>${en.dir ? `<span class="fi">${li("folder", 15)}</span>` : fileIcon(en.name)}<span class="tv-fn">${esc(en.name)}</span>
       ${en.dir ? `<span class="tv-ra"><span data-cd="${esc(p)}" title="cd aquí en la terminal">cd</span><span data-here="${esc(p)}" title="Nueva terminal aquí">+</span></span>` : ""}
@@ -950,16 +950,113 @@ async function toggleRow(row) {
   row.after(kids);
 }
 
+// create puts a name box in the tree, like VS Code: in the folder you last
+// clicked (or the one holding the file you clicked), else at the top. Enter
+// makes it, Esc or clicking away drops it.
 async function create(dir) {
-  const where = T.browse;
-  if (!where) return;
-  const name = prompt(dir ? "Nombre de la carpeta nueva" : "Nombre del archivo nuevo (puede llevar carpetas: src/app.ts)");
-  if (!name || !name.trim()) return;
-  try {
-    const r = await post("/api/fs/create", { path: join(where, name.trim().replace(/\//g, "\\")), dir });
-    await refreshTree(true);
-    if (!dir) openFile(r.path);
-  } catch (e) { toast(e.message); }
+  if (!T.browse) return;
+  q(".tv-newrow")?.remove();
+  closeHits();
+  let where = T.browse, depth = 0, host = q(".tv-tree");
+  let row = T.sel ? [...T.root.querySelectorAll(".tv-tree .tv-row[data-path]")].find((r) => r.dataset.path === T.sel) : null;
+  if (row && !row.dataset.dir) row = row.parentElement.classList.contains("tv-kids") ? row.parentElement.previousElementSibling : null;
+  if (row && row.dataset.dir) {
+    if (!(row.nextElementSibling && row.nextElementSibling.classList.contains("tv-kids"))) await toggleRow(row);
+    where = row.dataset.path;
+    depth = (+getComputedStyle(row).getPropertyValue("--d") || 0) + 1;
+    host = row.nextElementSibling;
+  }
+  const el = document.createElement("div");
+  el.className = "tv-row tv-newrow";
+  el.style.setProperty("--d", depth);
+  el.innerHTML = `<span class="tv-tw"></span><span class="fi">${li(dir ? "folder" : "file", 15)}</span><input spellcheck="false" aria-label="${dir ? "Nombre de la carpeta" : "Nombre del archivo"}">`;
+  // VS Code puts it after the folders when it is a file, first when a folder.
+  const firstFile = dir ? null : [...host.children].find((c) => c.classList.contains("tv-row") && !c.dataset.dir);
+  host.insertBefore(el, dir ? host.firstChild : firstFile || null);
+  el.scrollIntoView({ block: "nearest" });
+  const inp = el.querySelector("input");
+  inp.focus();
+  let done = false;
+  const drop = () => { done = true; el.remove(); };
+  inp.addEventListener("keydown", async (e) => {
+    e.stopPropagation();
+    if (e.key === "Escape") { e.preventDefault(); drop(); return; }
+    if (e.key !== "Enter") { el.classList.remove("bad"); return; }
+    e.preventDefault();
+    const name = inp.value.trim();
+    if (!name) return drop();
+    try {
+      const r = await post("/api/fs/create", { path: join(where, name.replace(/\//g, "\\")), dir });
+      done = true;
+      T.sel = r.path;
+      await refreshTree(true);
+      if (!dir) openFile(r.path);
+    } catch (err) { el.classList.add("bad"); toast(err.message); }
+  });
+  inp.addEventListener("blur", () => setTimeout(() => { if (!done && document.activeElement !== inp) drop(); }, 150));
+}
+
+// ---------- explorer search ----------
+// A name finds files under the explorer's folder (fuzzy, like Ctrl+P); a path
+// goes to it. The results take the tree's place until the box is emptied.
+let hitTimer, hitSel = 0, hitList = [];
+const looksLikePath = (t) => /^(~|[A-Za-z]:|\.{1,2}[\\/]|[\\/])/.test(t);
+function showHits(on) {
+  q(".tv-hits").hidden = !on;
+  q(".tv-tree").hidden = on;
+}
+function closeHits() {
+  if (!q(".tv-hits")) return;
+  clearTimeout(hitTimer);
+  hitList = [];
+  showHits(false);
+  const inp = q(".tv-fsearch input");
+  if (inp && document.activeElement !== inp) inp.value = "";
+}
+function searchFiles(text) {
+  clearTimeout(hitTimer);
+  text = text.trim();
+  if (!text || looksLikePath(text)) { hitList = []; showHits(false); return; }
+  hitTimer = setTimeout(async () => {
+    const r = await api(`/api/fs/find?root=${encodeURIComponent(T.browse || HOME)}&q=${encodeURIComponent(text)}`).catch(() => null);
+    if (!r || q(".tv-fsearch input").value.trim() !== text) return;
+    hitList = r.hits; hitSel = 0;
+    renderHits();
+  }, 90);
+}
+function renderHits() {
+  const h = q(".tv-hits");
+  showHits(true);
+  h.innerHTML = hitList.length ? hitList.map((x, i) => {
+    const slash = x.rel.lastIndexOf("/");
+    return `<div class="tv-row tv-hit${i === hitSel ? " on" : ""}" style="--d:0" data-hit="${i}" title="${esc(x.path)}" role="option"><span class="tv-tw"></span>${fileIcon()}<span class="tv-fn">${esc(x.rel.slice(slash + 1))}</span><span class="tv-hd">${esc(slash > 0 ? x.rel.slice(0, slash) : "")}</span></div>`;
+  }).join("") : `<div class="tv-row dim" style="--d:0">Nada coincide</div>`;
+  h.querySelector(".tv-hit.on")?.scrollIntoView({ block: "nearest" });
+}
+function pickHit(i) {
+  const x = hitList[i];
+  q(".tv-fsearch input").value = "";
+  closeHits();
+  if (x) openFile(x.path);
+}
+async function searchKey(e) {
+  const inp = e.target, text = inp.value.trim();
+  if (e.key === "Escape") { e.preventDefault(); inp.value = ""; closeHits(); focusInput(); return; }
+  if ((e.key === "ArrowDown" || e.key === "ArrowUp") && hitList.length) {
+    e.preventDefault();
+    hitSel = Math.max(0, Math.min(hitList.length - 1, hitSel + (e.key === "ArrowDown" ? 1 : -1)));
+    renderHits();
+    return;
+  }
+  if (e.key !== "Enter" || !text) return;
+  e.preventDefault();
+  if (!looksLikePath(text)) return pickHit(hitSel);
+  const p = text.startsWith("~") ? HOME + text.slice(1) : text;
+  const r = await api(`/api/fs/resolve?cwd=${encodeURIComponent(T.browse || HOME)}&path=${encodeURIComponent(p)}`).catch(() => ({ exists: false }));
+  if (!r.exists) return toast("No existe: " + text);
+  inp.value = "";
+  if (!r.dir) { closeHits(); return openFile(r.path); }
+  if (e.ctrlKey) cd(r.path); else { T.follow = false; browse(r.path); }
 }
 
 // ---------- links to files in the output ----------
@@ -1194,14 +1291,20 @@ function toast(msg, ok) {
 // ---------- wiring ----------
 function wire() {
   T.root.addEventListener("click", (e) => {
-    const t = e.target.closest("[data-t],[data-tmenu],[data-item],[data-close],[data-place],[data-unpin],[data-cd],[data-here],.tv-row");
+    const t = e.target.closest("[data-t],[data-tmenu],[data-item],[data-close],[data-cd],[data-here],[data-hit],.tv-row");
     if (!t) return;
     if (t.dataset.close) { e.stopPropagation(); return closeItem(itemById(t.dataset.close)); }
     if (t.dataset.tmenu) { e.stopPropagation(); const r = t.getBoundingClientRect(); return tabMenu(itemById(t.dataset.tmenu), r.left, r.bottom + 4); }
     if (t.dataset.item) return activate(itemById(t.dataset.item));
     if (t.dataset.cd) { e.stopPropagation(); return cd(t.dataset.cd); }
     if (t.dataset.here) { e.stopPropagation(); return newTab({ cwd: t.dataset.here }); }
-    if (t.classList.contains("tv-row") && t.dataset.path) return t.dataset.dir ? toggleRow(t) : openFile(t.dataset.path);
+    if (t.dataset.hit) return pickHit(+t.dataset.hit);
+    if (t.classList.contains("tv-row") && t.dataset.path) {
+      T.sel = t.dataset.path;
+      T.root.querySelectorAll(".tv-row.sel").forEach((r) => r.classList.remove("sel"));
+      t.classList.add("sel");
+      return t.dataset.dir ? toggleRow(t) : openFile(t.dataset.path);
+    }
     switch (t.dataset.t) {
       case "new": return newTab();
       case "newmenu": { const r = t.getBoundingClientRect(); return newMenu(r.left, r.bottom + 4); }
@@ -1221,8 +1324,8 @@ function wire() {
     }
   });
   T.root.addEventListener("dblclick", (e) => {
-    const row = e.target.closest(".tv-row.dir,[data-place]");
-    if (row) { e.preventDefault(); return cd(row.dataset.path || row.dataset.place); }
+    const row = e.target.closest(".tv-row.dir");
+    if (row) { e.preventDefault(); return cd(row.dataset.path); }
     const tab = e.target.closest("[data-item^='t:']");
     if (tab) rename(itemById(tab.dataset.item));
   });
@@ -1249,18 +1352,9 @@ function wire() {
     ]);
   });
   q(".tv-search input").addEventListener("input", (e) => { T.filter = e.target.value; renderTabs(); });
-  q(".tv-path").addEventListener("submit", (e) => e.preventDefault());
-  q(".tv-path input").addEventListener("keydown", async (e) => {
-    if (e.key !== "Enter") return;
-    e.preventDefault();
-    let p = e.target.value.trim();
-    if (p.startsWith("~")) p = HOME + p.slice(1);
-    if (!p) return;
-    const r = await api(`/api/fs/resolve?cwd=${encodeURIComponent(T.browse || HOME)}&path=${encodeURIComponent(p)}`).catch(() => ({ exists: false }));
-    if (!r.exists) return toast("No existe: " + p);
-    if (!r.dir) return openFile(r.path);
-    if (e.ctrlKey) cd(r.path); else { T.follow = false; browse(r.path); }
-  });
+  const fs = q(".tv-fsearch input");
+  fs.addEventListener("input", () => searchFiles(fs.value));
+  fs.addEventListener("keydown", searchKey);
   const ta = q(".tv-in textarea");
   ta.addEventListener("keydown", inputKey);
   ta.addEventListener("input", grow);

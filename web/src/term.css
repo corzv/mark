@@ -32,6 +32,7 @@
 .tv-pnl{display:flex;flex-direction:column;min-height:0;flex:1}
 .tv-pnl[hidden]{display:none}
 .tv-search{display:flex;align-items:center;gap:6px;margin:0 10px 8px;padding:0 4px 0 9px;height:32px;border-radius:7px;color:var(--td)}
+.tv-search .tv-ib{width:26px;height:26px}
 .tv-search:focus-within{background:#1a1a1a}
 .tv-search input{flex:1;min-width:0;border:0;outline:none;background:transparent;color:var(--tt);font:13px var(--sans)}
 .tv-search input::placeholder{color:var(--td)}
@@ -77,9 +78,6 @@
 .tv-rootname{font:700 11px var(--sans);letter-spacing:.05em;text-transform:uppercase;color:#ccc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tv-root .tv-ib{width:22px;height:22px;opacity:0;transition:opacity .1s}
 .tv-pnl-files:hover .tv-root .tv-ib{opacity:1}
-.tv-path{padding:6px 10px 10px;flex:none;border-top:1px solid #1f1f1f}
-.tv-path input{width:100%;height:26px;border-radius:4px;border:1px solid #2a2a2a;background:#1a1a1a;color:var(--tt);font:12px var(--mono);padding:0 8px;outline:none}
-.tv-path input:focus{border-color:#0078d4}
 .tv-tree{flex:1;min-height:0;overflow:auto;padding:2px 0 12px}
 .tv-row{position:relative;display:flex;align-items:center;gap:5px;height:22px;padding-left:calc(10px + var(--d) * 12px);padding-right:8px;cursor:pointer;font:13px var(--sans);color:#cccccc;white-space:nowrap}
 .tv-row:hover{background:#2a2d2e}
@@ -233,3 +231,13 @@
 .ft-x:hover{background:#333;color:var(--tt)}
 .ft-x.dirty{color:var(--amb);font-size:10px}
 .ft-sep{width:1px;margin:10px 6px 8px;background:#333;flex:none}
+
+/* explorer: selection, inline new file/folder, search results */
+.tv-row.sel{background:#2a2d2e}
+.tv-row.sel:focus-within,.tv-newrow{background:transparent}
+.tv-newrow input{flex:1;min-width:0;height:20px;border:1px solid #0078d4;border-radius:2px;background:#1a1a1a;color:var(--tt);font:13px var(--sans);padding:0 4px;outline:none}
+.tv-newrow.bad input{border-color:#c74e39}
+.tv-hits{flex:1;min-height:0;overflow:auto;padding:2px 0 12px}
+.tv-hits[hidden],.tv-tree[hidden]{display:none}
+.tv-hit.on{background:#04395e}
+.tv-hd{margin-left:6px;color:var(--td);font-size:12px;overflow:hidden;text-overflow:ellipsis;min-width:0}
