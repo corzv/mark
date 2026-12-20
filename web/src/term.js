@@ -387,15 +387,20 @@ function blocks(tab) {
     if (kind === "A") {
       const marker = term.registerMarker(0);
       if (!marker) return false;
-      tab.blocks.push({ marker, code: null, start: 0, cwd: tab.info.cwd || "" });
+      const b = { marker, code: null, start: 0, cwd: tab.info.cwd || "", decos: [] };
+      tab.blocks.push(b);
       if (tab.blocks.length > 1) {
         const d = term.registerDecoration({ marker, width: term.cols, layer: "bottom" });
-        if (d) d.onRender((el) => el.classList.add("tv-blk"));
+        if (d) { b.decos.push(d); d.onRender((el) => el.classList.add("tv-blk")); }
       }
       if (tab.blocks.length > 2000) tab.blocks.shift();
     } else if (kind === "C" && last) {
       last.start = performance.now();
-      if (tab.redrawing) tab.redrawing = false; else tab.ran = true; // something you ran: no more redraws
+      if (tab.redrawing) { tab.redrawing = false; last.redraw = true; } else tab.ran = true; // something you ran: no more redraws
+    } else if (kind === "D" && last && last.redraw) {
+      // Mark's own redraw is not a block: the screen starts over, without marks.
+      for (const b of tab.blocks) for (const d of b.decos || []) d.dispose();
+      tab.blocks = [];
     } else if (kind === "D" && last && last.code == null && last.start) {
       last.code = code === undefined ? 0 : +code;
       const secs = (performance.now() - last.start) / 1000;
@@ -404,8 +409,8 @@ function blocks(tab) {
       const used = header ? header.translateToString(true).length : tilde(last.cwd).length;
       const x = Math.min(term.cols - label.length - 1, used + 1);
       const d = term.registerDecoration({ marker: last.marker, x: Math.max(0, x), width: label.length, layer: "top" });
-      if (d) d.onRender((el) => { el.textContent = label; el.classList.add("tv-dur"); if (last.code) el.classList.add("bad"); });
-      if (last.code) term.registerDecoration({ marker: last.marker, overviewRulerOptions: { color: "#f07178", position: "full" } });
+      if (d) { last.decos.push(d); d.onRender((el) => { el.textContent = label; el.classList.add("tv-dur"); if (last.code) el.classList.add("bad"); }); }
+      if (last.code) { const r = term.registerDecoration({ marker: last.marker, overviewRulerOptions: { color: "#f07178", position: "full" } }); if (r) last.decos.push(r); }
     }
     return false;
   });
