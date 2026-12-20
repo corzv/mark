@@ -12,6 +12,7 @@ import { SerializeAddon } from "@xterm/addon-serialize";
 import "@xterm/xterm/css/xterm.css";
 import "./term.css";
 import { Editor, esc, fileIcon } from "./editor.js";
+import { startPrism } from "./prism.js";
 
 // ---------- helpers ----------
 async function api(path, opts = {}) {
@@ -37,7 +38,7 @@ const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
 // symbols font when the PC has no Nerd Font.
 const FONT = '"Cascadia Code NF","CaskaydiaCove Nerd Font","CaskaydiaMono Nerd Font","Cascadia Mono","Mark Symbols","Geist Mono",Consolas,monospace';
 const THEME = {
-  background: "#161616", foreground: "#e6e6e6", cursor: "#e8b86a", cursorAccent: "#161616",
+  background: "rgba(0,0,0,0)", // the prism shows through foreground: "#e6e6e6", cursor: "#e8b86a", cursorAccent: "#161616",
   selectionBackground: "rgba(120,160,255,.28)", selectionInactiveBackground: "rgba(120,160,255,.14)",
   black: "#2a2a2a", red: "#f07178", green: "#9fd67e", yellow: "#e5c07b", blue: "#7aa7ff", magenta: "#c792ea", cyan: "#7fd4e0", white: "#d4d4d4",
   brightBlack: "#6b6b6b", brightRed: "#ff8f95", brightGreen: "#b8eb9a", brightYellow: "#f0d49a", brightBlue: "#9cc0ff", brightMagenta: "#dcb3f5", brightCyan: "#a3e6ef", brightWhite: "#ffffff",
@@ -68,11 +69,13 @@ const T = {
 function layout() {
   T.root.innerHTML = `
   <div class="tv">
+    <canvas class="tv-bg" aria-hidden="true"></canvas><div class="tv-shade"></div>
     <aside class="tv-side">
       <div class="tv-sidetop">
         <button class="tv-ib" data-t="panel-tabs" title="Pestañas">${icon("bar", 15)}</button>
         <button class="tv-ib" data-t="panel-files" title="Explorador (Ctrl+B)">${icon("folder", 15)}</button>
         <span class="tv-sp"></span>
+        <button class="tv-ib tv-bgbtn" data-t="bg" title="Fondo animado (el prisma)">✦</button>
         <button class="tv-ib tv-hide" data-t="side" title="Ocultar el panel">${icon("chev", 13)}</button>
       </div>
       <div class="tv-pnl tv-pnl-tabs">
@@ -118,6 +121,17 @@ function layout() {
   });
   wire();
   applySide();
+  T.prism = startPrism(q(".tv-bg"), { fps: 20 });
+  applyBg();
+}
+
+// The animated background, like Warp's: on unless turned off; it rests while a
+// file is open (the editor covers it) and while the window is hidden.
+function applyBg() {
+  const on = load("mark.bg", true) && !(T.cur && T.cur.kind === "file");
+  q(".tv").classList.toggle("bg", load("mark.bg", true));
+  q(".tv-bgbtn").classList.toggle("on", load("mark.bg", true));
+  if (on) T.prism.start(); else T.prism.stop();
 }
 
 const q = (sel) => T.root.querySelector(sel);
@@ -151,7 +165,7 @@ function makeTab() {
     theme: THEME, cursorBlink: true, cursorStyle: "bar", cursorWidth: 2, scrollback: 20000,
     allowProposedApi: true, drawBoldTextInBrightColors: false, minimumContrastRatio: 1,
     overviewRuler: { width: 6 },
-    rightClickSelectsWord: false,
+    rightClickSelectsWord: false, allowTransparency: true,
   });
   const fit = new FitAddon(), search = new SearchAddon(), serial = new SerializeAddon();
   term.loadAddon(fit);
@@ -317,10 +331,12 @@ function activate(item, line, col) {
   if (item.kind === "file") {
     showMain("file");
     T.editor.show(item, line, col);
+    T.cur = item; applyBg();
   } else {
     T.active = item;
     showMain("term");
     showPane(item);
+    applyBg();
     renderInput();
     requestAnimationFrame(() => { fitTab(item); anchor(item); focusInput(); });
     if (T.follow && item.info.cwd && T.panel === "files" && T.side) browse(item.info.cwd);
@@ -1000,6 +1016,7 @@ function wire() {
       case "new": return newTab();
       case "newmenu": { const r = t.getBoundingClientRect(); return newMenu(r.left, r.bottom + 4); }
       case "side": T.side = !T.side; save("mark.side", T.side); return applySide();
+      case "bg": save("mark.bg", !load("mark.bg", true)); return applyBg();
       case "panel-tabs": return setPanel("tabs");
       case "panel-files": return setPanel("files");
       case "mode": return setMode(T.mode === "mark" ? "term" : "mark");

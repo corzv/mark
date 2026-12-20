@@ -3,6 +3,18 @@
 .tv{--tb:#161616;--tp:#111111;--tt:#e6e6e6;--tm:#a0a0a0;--td:#6e6e6e;
   position:absolute;inset:0;display:grid;grid-template-columns:260px minmax(0,1fr);background:var(--tb);color:var(--tt)}
 .tv.noside{grid-template-columns:0 minmax(0,1fr)}
+/* the animated prism behind everything, Warp-style: the panels let it through */
+.tv-bg,.tv-shade{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;display:none}
+.tv.bg .tv-bg,.tv.bg .tv-shade{display:block}
+.tv-bg{opacity:.4}
+.tv-shade{background:radial-gradient(ellipse at 50% 45%,rgba(14,14,14,0) 30%,rgba(14,14,14,.55) 100%)}
+.tv.bg{background:#0c0c0c}
+.tv-side,.tv-main{position:relative;z-index:1}
+.tv.bg .tv-side{background:rgba(12,12,12,.72);backdrop-filter:blur(3px)}
+.tv.bg .tv-in{background:rgba(16,16,16,.7);backdrop-filter:blur(6px)}
+.tv.bg .tv-in.mark{background:rgba(23,21,15,.85)}
+.tv.bg .tv-vtab.on{background:rgba(48,48,48,.75)}
+.tv-bgbtn{font-size:13px}
 .tv.noside .tv-side{visibility:hidden}
 .tv-ib{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--tm);cursor:pointer;font:500 12px var(--mono);padding:0;flex:none}
 .tv-ib:hover{background:#222;color:var(--tt)}
