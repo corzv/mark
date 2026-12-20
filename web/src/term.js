@@ -461,7 +461,7 @@ async function openFile(path, line, col) {
 
 function renderTabs() {
   const list = q(".tv-vtabs");
-  if (!list || T.renaming) return;
+  if (!list || T.renaming || T.dragging) return;
   const f = T.filter.toLowerCase();
   renderFileTabs();
   list.innerHTML = T.order.filter((it) => it.kind !== "file" && it.id).filter((it) => {
@@ -1498,6 +1498,56 @@ function moveTab(tab, dir) {
   sendOrder();
 }
 
+// ---------- drag a tab to reorder (Warp's) ----------
+// Hold a tab and move it: it follows the pointer and an amber line shows where
+// it lands. Pinned tabs stay on top, so a tab drops only among its own kind.
+function dragTabs(list) {
+  list.addEventListener("mousedown", (e) => {
+    const el = e.target.closest(".tv-vtab[data-item^='t:']");
+    if (!el || e.button !== 0 || e.target.closest(".tv-acts,.tv-rename") || T.filter) return;
+    const tab = itemById(el.dataset.item), y0 = e.clientY;
+    let line = null, target = null, on = false;
+    const peers = () => [...list.querySelectorAll(".tv-vtab[data-item^='t:']")].filter((x) => x !== el && !!itemById(x.dataset.item).info.pinned === !!tab.info.pinned);
+    const move = (ev) => {
+      const dy = ev.clientY - y0;
+      if (!on) {
+        if (Math.abs(dy) < 6) return;
+        on = T.dragging = true;
+        el.classList.add("dragging");
+        hoverCard(null);
+        line = document.createElement("div");
+        line.className = "tv-drop";
+        list.appendChild(line);
+      }
+      el.style.transform = `translateY(${dy}px)`;
+      // Lands before the first peer whose middle is below the pointer.
+      const ps = peers();
+      target = ps.find((x) => { const r = x.getBoundingClientRect(); return ev.clientY < r.top + r.height / 2; }) || null;
+      const ref = target || ps[ps.length - 1];
+      if (!ref) { line.style.display = "none"; return; }
+      line.style.display = "";
+      line.style.top = (target ? ref.offsetTop - 5 : ref.offsetTop + ref.offsetHeight + 4) + "px";
+    };
+    const up = () => {
+      removeEventListener("mousemove", move);
+      removeEventListener("mouseup", up);
+      if (!on) return;
+      T.dragging = false;
+      T.justDragged = true; setTimeout(() => (T.justDragged = false), 0); // not a click on the tab
+      line && line.remove();
+      el.classList.remove("dragging"); el.style.transform = "";
+      const ps = peers();
+      T.order.splice(T.order.indexOf(tab), 1);
+      if (target) T.order.splice(T.order.indexOf(itemById(target.dataset.item)), 0, tab);
+      else { const last = ps.length ? itemById(ps[ps.length - 1].dataset.item) : null; T.order.splice(last ? T.order.indexOf(last) + 1 : T.order.length, 0, tab); }
+      renderTabs();
+      sendOrder();
+    };
+    addEventListener("mousemove", move);
+    addEventListener("mouseup", up);
+  });
+}
+
 function sendOrder() {
   post("/api/term/order", { ids: T.order.filter((it) => it.kind === "term" && it.id).map((t) => t.id) }).catch(() => {});
 }
@@ -1580,6 +1630,7 @@ function wire() {
     if (!t) return;
     if (t.dataset.close) { e.stopPropagation(); return closeItem(itemById(t.dataset.close)); }
     if (t.dataset.tmenu) { e.stopPropagation(); const r = t.getBoundingClientRect(); return tabMenu(itemById(t.dataset.tmenu), r.left, r.bottom + 4); }
+    if (t.dataset.item && T.justDragged) return;
     if (t.dataset.item) {
       // A double click renames a tab. The browser cannot tell one itself: the
       // first click redraws the list, so the second lands on a new element.
@@ -1626,6 +1677,7 @@ function wire() {
     if (tab) rename(itemById(tab.dataset.item));
   });
   const list = q(".tv-vtabs");
+  dragTabs(list);
   list.addEventListener("mouseover", (e) => { const t = e.target.closest(".tv-vtab[data-item^='t:']"); if (t && !t.contains(e.relatedTarget)) hoverCard(t); });
   list.addEventListener("mouseleave", () => hoverCard(null));
   // Ctrl+wheel sizes the terminal's type (the browser would zoom the whole window).
