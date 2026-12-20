@@ -43,6 +43,7 @@ func (s *Server) routeTerms(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/fs/find", s.fsFind)
 	mux.HandleFunc("GET /api/fs/git", s.fsGit)
 	mux.HandleFunc("GET /api/term/known", s.termKnown)
+	mux.HandleFunc("GET /api/term/history", s.termHistory)
 	mux.HandleFunc("GET /api/term/dirs", s.termDirs)
 	mux.HandleFunc("POST /api/term/restore", s.termRestore)
 	mux.HandleFunc("POST /api/fs/create", s.fsCreate)
@@ -785,6 +786,51 @@ func init() {
 		ren rename gl sl gi ni ri mi cpi clc cli gal gcm gps spps man help sudo code explorer`) {
 		shellWords[w] = true
 	}
+}
+
+// termHistory is PowerShell's own history (PSReadLine's file), oldest first,
+// each command once, for the input's suggestions as you type. Mark's own
+// helper commands and multi-line ones are left out.
+func (s *Server) termHistory(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, map[string]any{"lines": shellHistory(psReadLineHistory(), 3000)}, nil)
+}
+
+func psReadLineHistory() string {
+	if d, err := os.UserConfigDir(); err == nil { // %APPDATA%
+		return filepath.Join(d, "Microsoft", "Windows", "PowerShell", "PSReadLine", "ConsoleHost_history.txt")
+	}
+	return ""
+}
+
+func shellHistory(path string, n int) []string {
+	out := []string{}
+	if path == "" {
+		return out
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return out
+	}
+	lines := strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
+	seen := map[string]bool{}
+	ends := func(i int) bool { return i >= 0 && strings.HasSuffix(strings.TrimRight(lines[i], " \t"), "`") }
+	// Newest first, so a command repeated keeps its latest place.
+	for i := len(lines) - 1; i >= 0 && len(out) < n; i-- {
+		if ends(i) || ends(i-1) { // a line of a multi-line command (PSReadLine ends them with `)
+			continue
+		}
+		l := lines[i]
+		t := strings.TrimSpace(l)
+		if t == "" || len(t) > 400 || seen[t] || strings.HasPrefix(t, "__Mark") || strings.HasPrefix(t, "Use-ClaudeAccount ") {
+			continue
+		}
+		seen[t] = true
+		out = append(out, t)
+	}
+	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
+		out[i], out[j] = out[j], out[i]
+	}
+	return out
 }
 
 // termKnown tells the input which command names exist, to color them as you

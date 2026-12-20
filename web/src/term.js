@@ -793,7 +793,8 @@ function highlight() {
     }
     html += word.startsWith("-") ? `<span class="hl-flag">${esc(word)}</span>` : esc(word);
   }
-  hl.innerHTML = html + "\n";
+  const rest = suggestion();
+  hl.innerHTML = html + (rest ? `<span class="hl-ghost">${esc(rest)}</span><span class="hl-tab">tab</span>` : "") + "\n";
   hl.scrollTop = ta.scrollTop;
   if (ask.length) {
     clearTimeout(knownTimer);
@@ -806,6 +807,33 @@ function highlight() {
       highlight();
     }, 120);
   }
+}
+
+// ---------- suggestions as you type (Warp's) ----------
+// The newest command you ran that starts with what you typed, from Mark's own
+// history and PowerShell's (PSReadLine); the rest shows grey after the caret.
+// Tab or → at the end takes it.
+let shellHist = [];
+function loadShellHistory() { api("/api/term/history").then((r) => { shellHist = r.lines || []; }).catch(() => {}); }
+function suggestion() {
+  const ta = q(".tv-in textarea"), text = ta.value;
+  if (!text.trim() || text.includes("\n") || ta.selectionStart !== text.length || ta.selectionEnd !== text.length) return "";
+  for (const list of [T.hist.shell, shellHist]) {
+    for (let i = list.length - 1; i >= 0; i--) {
+      const h = list[i];
+      if (h.length > text.length && h.startsWith(text)) return h.slice(text.length);
+    }
+  }
+  return "";
+}
+function takeSuggestion() {
+  const rest = suggestion();
+  if (!rest) return false;
+  const ta = q(".tv-in textarea");
+  ta.value += rest;
+  ta.selectionStart = ta.selectionEnd = ta.value.length;
+  grow();
+  return true;
 }
 
 function pushHist(kind, text) {
@@ -848,6 +876,8 @@ function inputKey(e) {
       : e.key === "Tab" && !e.shiftKey ? "\t" : e.key === "Tab" ? "\x1b[Z" : null;
     if (raw) { e.preventDefault(); send(t, enc.encode(raw)); return; }
   }
+  // Tab or → at the end takes the grey suggestion.
+  if ((e.key === "Tab" && !e.shiftKey || e.key === "ArrowRight" && !e.shiftKey && !e.ctrlKey) && t.info.kind !== "claude" && takeSuggestion()) { e.preventDefault(); return; }
   // Tab with text in a shell: hand the line to the shell's own completion.
   if (e.key === "Tab" && ta.value && t.info.kind !== "claude") {
     e.preventDefault();
@@ -1385,7 +1415,7 @@ function paneMenu(tab, e) {
 // cancels, clicking elsewhere keeps it.
 // ---------- the tab menu (Warp's) ----------
 const COLOR_NAME = { red: "Rojo", orange: "Naranja", yellow: "Amarillo", green: "Verde", blue: "Azul", magenta: "Morado", gray: "Gris" };
-const TAB_COLORS = { red: "#c4605c", orange: "#c98a4e", yellow: "#c4ad5a", green: "#6aa874", blue: "#6588c4", magenta: "#9a7cc6", gray: "#7d8a87" };
+const TAB_COLORS = { red: "#d9605b", orange: "#e08f4a", yellow: "#d9bd52", green: "#62b874", blue: "#5f8ee0", magenta: "#a57ae0", gray: "#808c8a" };
 
 function tabMenu(tab, x, y) {
   const terms = T.order.filter((it) => it.kind === "term");
@@ -1596,6 +1626,10 @@ function wire() {
   const ta = q(".tv-in textarea");
   ta.addEventListener("keydown", inputKey);
   ta.addEventListener("input", grow);
+  ta.addEventListener("click", highlight);
+  ta.addEventListener("keyup", (e) => { if (e.key.startsWith("Arrow") || e.key === "Home" || e.key === "End") highlight(); });
+  ta.addEventListener("blur", highlight);
+  loadShellHistory();
   ta.addEventListener("scroll", () => { q(".tv-hl").scrollTop = ta.scrollTop; });
   q(".tv-in").addEventListener("submit", (e) => { e.preventDefault(); submit(); });
   q(".tv-in").addEventListener("mousedown", (e) => { if (!e.target.closest("textarea,button")) { e.preventDefault(); focusInput(); } });
