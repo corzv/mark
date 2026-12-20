@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -37,6 +38,8 @@ func (s *Server) routeTerms(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/fs/resolve", s.fsResolve)
 	mux.HandleFunc("GET /api/fs/stat", s.fsStat)
 	mux.HandleFunc("GET /api/fs/find", s.fsFind)
+	mux.HandleFunc("GET /api/fs/git", s.fsGit)
+	mux.HandleFunc("POST /api/fs/create", s.fsCreate)
 	mux.HandleFunc("POST /api/open", s.open)
 }
 
@@ -585,6 +588,86 @@ func subseq(s, q string, name int) (int, bool) {
 		score += 10
 	}
 	return score, true
+}
+
+// fsGit is the git status the explorer colors files with: for the repository
+// that holds path, each changed file (absolute) with its state (M, A, D, U, R).
+func (s *Server) fsGit(w http.ResponseWriter, r *http.Request) {
+	dir, err := cleanPath(r.URL.Query().Get("path"))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+	defer cancel()
+	top, err := gitOut(ctx, dir, "rev-parse", "--show-toplevel")
+	if err != nil {
+		writeJSON(w, map[string]any{"repo": "", "files": map[string]string{}}, nil)
+		return
+	}
+	root := filepath.Clean(strings.TrimSpace(top))
+	out, err := gitOut(ctx, root, "status", "--porcelain=v1", "-z", "--untracked-files=all")
+	files := map[string]string{}
+	if err == nil {
+		recs := strings.Split(out, "\x00")
+		for i := 0; i < len(recs); i++ {
+			rec := recs[i]
+			if len(rec) < 4 {
+				continue
+			}
+			x, y, p := rec[0], rec[1], rec[3:]
+			st := "M"
+			switch {
+			case x == '?':
+				st = "U"
+			case x == 'A':
+				st = "A"
+			case x == 'D' || y == 'D':
+				st = "D"
+			case x == 'R':
+				st = "R"
+				i++ // the old name follows
+			}
+			files[filepath.Join(root, filepath.FromSlash(p))] = st
+		}
+	}
+	writeJSON(w, map[string]any{"repo": root, "files": files}, nil)
+}
+
+func gitOut(ctx context.Context, dir string, args ...string) (string, error) {
+	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
+	hideWindow(cmd)
+	b, err := cmd.Output()
+	return string(b), err
+}
+
+// fsCreate makes a new empty file or folder from the explorer.
+func (s *Server) fsCreate(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Path string `json:"path"`
+		Dir  bool   `json:"dir"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&in); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	p, err := cleanPath(in.Path)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if _, err := os.Stat(p); err == nil {
+		http.Error(w, "ya existe", http.StatusConflict)
+		return
+	}
+	if in.Dir {
+		err = os.MkdirAll(p, 0o755)
+	} else {
+		if err = os.MkdirAll(filepath.Dir(p), 0o755); err == nil {
+			err = os.WriteFile(p, nil, 0o644)
+		}
+	}
+	writeJSON(w, map[string]any{"ok": err == nil, "path": p}, err)
 }
 
 // fsStat tells the editor whether an open file changed on disk.

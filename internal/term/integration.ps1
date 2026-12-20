@@ -29,7 +29,8 @@ function global:prompt {
         $path = $loc.ProviderPath
         if ($path -and $HOME -and $path.StartsWith($HOME, [StringComparison]::OrdinalIgnoreCase)) { $path = '~' + $path.Substring($HOME.Length) }
         if (-not $path) { $path = "$loc" }
-        $lead = if ($global:__MarkPrompts++) { "`n" } else { '' }
+        # Two blank lines between blocks: the window draws the rule between them.
+        $lead = if ($global:__MarkPrompts++) { "`n`n" } else { '' }
         return "$out$lead$e]133;A$a$e[38;5;245m$path$e[0m`n$e]133;B$a"
     }
     $out += "$e]133;A$a"
@@ -39,7 +40,8 @@ function global:prompt {
 $global:__MarkPrompts = 0
 if ($env:MARK_BLOCKS -eq '1' -and (Get-Command Set-PSReadLineOption -ErrorAction SilentlyContinue)) {
     # The command line of each block in bold, as Warp shows it.
-    try { Set-PSReadLineOption -Colors @{ Command = "$([char]27)[1;97m"; Default = "$([char]27)[1;97m" } } catch {}
+    $e = [char]27
+    try { Set-PSReadLineOption -Colors @{ Command = "$e[1;38;2;229;192;123m"; Default = "$e[1;97m"; Parameter = "$e[38;2;160;160;160m"; String = "$e[38;2;152;195;121m" } } catch {}
 }
 
 if (Get-Command PSConsoleHostReadLine -ErrorAction SilentlyContinue) {
