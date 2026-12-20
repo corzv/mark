@@ -54,6 +54,7 @@ input::placeholder{color:var(--dim)}
 #top-right span{display:inline-flex;align-items:center;gap:8px}
 main{position:relative;min-height:0}
 .in-term #cmd{visibility:hidden}
+#term-head{display:none}.in-term #term-head{display:flex}
 .view{position:absolute;inset:0;display:none}.view.on{display:flex}
 .scroll{overflow-y:auto}
 #status{display:flex;align-items:center;gap:4px;border-top:1px solid var(--line);background:var(--bar);font:500 12px var(--mono);white-space:nowrap;overflow:hidden}
@@ -468,7 +469,7 @@ main{position:relative;min-height:0}
 </svg>
 <div id="app">
   <header id="top">
-    <div id="top-left">
+    <div id="top-left"><div id="term-head"></div>
     <div id="crumb"></div></div>
     <form id="cmd" autocomplete="off"><svg class="i" style="color:var(--dim)"><use href="#i-search"/></svg><input id="cmd-in" aria-label="Pídele algo a Mark" placeholder="Pídele algo a Mark o empieza con anota"><span class="k">Ctrl</span><span class="k">K</span></form>
     <div id="top-right"></div>

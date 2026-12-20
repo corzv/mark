@@ -15,12 +15,8 @@
 .tv.bg .tv-in.mark{background:rgba(23,21,15,.85)}
 .tv.bg .tv-vtab.on{background:rgba(48,48,48,.75)}
 /* hidden panel: its three buttons stay where they were, over the tab bar */
-.tv.noside .tv-side{overflow:visible;border:0;background:none!important;backdrop-filter:none;z-index:3}
-.tv.noside .tv-pnl{display:none}
-.tv.noside .tv-sidetop{position:absolute;top:0;left:0;height:36px;padding:0 6px;width:236px;box-sizing:border-box}
-.tv.noside .tv-sidetop .tv-ib{width:28px;height:28px}
-.tv.noside .tv-sw{height:28px}
-.tv.noside .tv-sw-b{height:20px}
+.tv.noside .tv-side{visibility:hidden}
+.tv-side{padding-top:10px;box-sizing:border-box}
 .tv-ib{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--tm);cursor:pointer;font:500 12px var(--mono);padding:0;flex:none}
 .tv-ib:hover{background:#222;color:var(--tt)}
 .tv-ib.on{background:#262626;color:var(--tt);border-color:#333}
@@ -31,6 +27,8 @@
 /* left panel */
 .tv-side{display:flex;flex-direction:column;min-height:0;background:var(--tp);border-right:1px solid #1f1f1f;overflow:hidden}
 .tv-sidetop{display:flex;align-items:center;gap:6px;height:48px;padding:0 10px;flex:none}
+/* in Mark's top bar: the same pieces, sized to it, with the view's colours */
+#term-head .tv-sidetop{--tt:#e6e6e6;--tm:#a0a0a0;--td:#6e6e6e;height:auto;padding:0;width:236px}
 .tv-pnl{display:flex;flex-direction:column;min-height:0;flex:1}
 .tv-pnl[hidden]{display:none}
 .tv-search{display:flex;align-items:center;gap:6px;margin:0 10px 8px;padding:0 4px 0 9px;height:32px;box-sizing:border-box;border-radius:10px;border:1px solid transparent;color:var(--td)}
@@ -222,7 +220,6 @@
 .tv-ftabs{display:flex;align-items:stretch;height:36px;flex:none;padding:0 8px 0 6px;gap:2px;border-bottom:1px solid #262626;background:rgba(12,12,12,.85);backdrop-filter:blur(6px);overflow-x:auto;scrollbar-width:none;position:relative;z-index:2}
 .tv-ftabs::-webkit-scrollbar{display:none}
 .tv-ftabs[hidden]{display:none}
-.tv.noside .tv-ftabs{padding-left:244px}
 .ft{display:flex;align-items:center;gap:7px;padding:0 8px 0 12px;margin-top:4px;border-radius:7px 7px 0 0;border:1px solid transparent;border-bottom:0;color:var(--tm);font:13px var(--sans);cursor:pointer;white-space:nowrap;max-width:240px;flex:none}
 .ft:hover{color:var(--tt);background:rgba(255,255,255,.04)}
 .ft.on{background:#1f1f1f;border-color:#2e2e2e;color:var(--tt);margin-bottom:-1px}

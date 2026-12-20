@@ -138,6 +138,10 @@ function layout() {
     onChange: (closed) => { if (closed) dropItem(closed); renderTabs(); },
     onFocusTerminal: () => { if (T.active) activate(T.active); },
   });
+  // The panel button and the switch go up to Mark's top bar, so hiding the
+  // panel moves nothing; without one (a bare page) they stay in the panel.
+  const head = document.getElementById("term-head");
+  if (head) { head.appendChild(T.root.querySelector(".tv-sidetop")); T.head = head; }
   wire();
   applySide();
   T.prism = startPrism(q(".tv-bg"), { fps: 20 });
@@ -152,7 +156,8 @@ function applyBg() {
   if (on) T.prism.start(); else T.prism.stop();
 }
 
-const q = (sel) => T.root.querySelector(sel);
+// The panel button and the Terminal | Editor switch live in Mark's top bar (T.head).
+const q = (sel) => T.root.querySelector(sel) || (T.head && T.head.querySelector(sel));
 
 function applySide() {
   q(".tv").classList.toggle("noside", !T.side);
@@ -466,7 +471,7 @@ function renderFileTabs() {
   const files = T.order.filter((it) => it.kind === "file");
   const n = q(".tv-sw-n");
   n.hidden = !files.length; n.textContent = files.length;
-  bar.hidden = !files.length && T.side;
+  bar.hidden = !files.length;
   if (bar.hidden) { refit(); return; }
   const t = T.active, onTerm = T.cur && T.cur.kind === "term";
   const term = t ? `<div class="ft term${onTerm ? " on" : ""}" data-item="t:${t.id}" title="Volver a la terminal (Ctrl+\`)">
@@ -1434,7 +1439,7 @@ function toast(msg, ok) {
 
 // ---------- wiring ----------
 function wire() {
-  T.root.addEventListener("click", (e) => {
+  const onClick = (e) => {
     const t = e.target.closest("[data-t],[data-tmenu],[data-item],[data-close],[data-cd],[data-here],[data-hit],.tv-row");
     if (!t) return;
     if (t.dataset.close) { e.stopPropagation(); return closeItem(itemById(t.dataset.close)); }
@@ -1470,7 +1475,9 @@ function wire() {
       case "collapse": T.open = new Set(); save("mark.tree.open", []); return browse(T.browse);
       case "findx": q(".tv-find").hidden = true; return focusActive();
     }
-  });
+  };
+  T.root.addEventListener("click", onClick);
+  if (T.head) T.head.addEventListener("click", onClick);
   T.root.addEventListener("dblclick", (e) => {
     const row = e.target.closest(".tv-row.dir");
     if (row) { e.preventDefault(); return cd(row.dataset.path); }
