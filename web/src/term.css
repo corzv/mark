@@ -37,14 +37,16 @@
 .tv-search input{flex:1;min-width:0;border:0;outline:none;background:transparent;color:var(--tt);font:13px var(--sans)}
 .tv-search input::placeholder{color:var(--td)}
 .tv-vtabs{flex:1;min-height:0;overflow-y:auto;padding:0 8px 12px}
-.tv-vtab{position:relative;display:flex;align-items:center;gap:11px;min-height:58px;padding:10px 10px 10px 12px;margin-bottom:2px;border-radius:8px;border:1px solid transparent;cursor:pointer}
+.tv-vtab{position:relative;display:flex;align-items:center;gap:11px;min-height:66px;padding:12px 10px 12px 12px;margin-bottom:2px;border-radius:8px;border:1px solid transparent;cursor:pointer}
 .tv-vtab:hover{background:#1a1a1a}
 .tv-vtab.on{background:#262626;border-color:#333}
 .tv-ico{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#2c2c2c;color:#cfcfcf;font:600 11px var(--mono);flex:none}
 .tv-ico.cl{background:#e8805a;color:#fff;font-size:15px}
 .tv-vt{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
 .tv-vn{display:flex;align-items:center;gap:6px;font:500 13.5px var(--sans);color:var(--tt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tv-rename{width:100%;height:22px;margin:-2px 0 -1px -4px;padding:0 4px;border:1px solid #4a7fd6;border-radius:4px;background:#121212;color:var(--tt);font:500 13.5px var(--sans);outline:none}
+.tv-rename{width:100%;min-width:0;border:0;outline:none;background:transparent;color:var(--tt);font:500 13.5px var(--sans);padding:0;margin:0;caret-color:var(--amb)}
+.tv-rename::selection{background:#264f78}
+.tv-vtab:has(.tv-rename) .tv-acts{display:none}
 .tv-vp{font:12px var(--sans);color:var(--tm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tv-st{width:7px;height:7px;border-radius:50%;flex:none}
 .tv-st.run{background:var(--amb);animation:tvpulse 1.2s ease-in-out infinite}
@@ -280,3 +282,21 @@
 #term-head .tv-sw-i{display:inline-flex;color:inherit;opacity:.85}
 #term-head .tv-sw-n{background:#262626;color:#a0a0a0;font-size:10.5px}
 #term-head.noside .tv-sw-b.on{background:#161616}
+
+/* tab actions: ⋮ and × together in one small pill at the card's corner (Warp's) */
+.tv-acts{position:absolute;top:6px;right:6px;display:flex;align-items:center;gap:1px;padding:2px;border-radius:7px;background:rgba(22,22,22,.92);border:1px solid #333;opacity:0;transition:opacity .1s}
+.tv-vtab:hover .tv-acts{opacity:1}
+.tv-acts .tv-more,.tv-acts .tv-x{opacity:1;width:22px;height:22px;border-radius:5px;color:#a0a0a0}
+.tv-acts .tv-more:hover,.tv-acts .tv-x:hover{background:#333;color:var(--tt)}
+/* the card a tab shows at its right on hover */
+#tv-hc{position:fixed;z-index:60;min-width:200px;max-width:340px;padding:10px 12px;border-radius:9px;border:1px solid #333;background:#1c1c1c;box-shadow:0 14px 36px -8px rgba(0,0,0,.7);font:12.5px/1.45 "Geist","Segoe UI",sans-serif;color:#e6e6e6;pointer-events:none;opacity:0;transform:translateX(-4px);transition:opacity .12s,transform .12s}
+#tv-hc.on{opacity:1;transform:none}
+#tv-hc .hc-p{font:12px "Geist Mono",Consolas,monospace;color:#a0a0a0;margin-bottom:4px}
+#tv-hc .hc-n{font-weight:600;font-size:13.5px}
+#tv-hc .hc-k{display:flex;align-items:center;gap:5px;margin-top:4px;font-size:12px;color:#8a8a8a}
+#tv-hc .hc-cl{color:#e8a06a}
+#tv-hc .hc-wa{color:#9fd67e}
+#tv-hc .hc-s{display:flex;align-items:center;gap:6px;margin-top:6px;padding-top:6px;border-top:1px solid #2a2a2a;font-size:12px;color:#a0a0a0}
+#tv-hc .hc-st{width:7px;height:7px;border-radius:50%}
+#tv-hc .hc-st.run{background:#e8b86a}#tv-hc .hc-st.off{background:#6b4a48}
+@media (prefers-reduced-motion:reduce){#tv-hc{transition:none}}

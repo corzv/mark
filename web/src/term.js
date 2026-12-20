@@ -458,10 +458,10 @@ function renderTabs() {
     const state = inf.state === "exited" ? `<span class="tv-st off" title="terminó"></span>` : inf.state === "running" ? `<span class="tv-st run" title="corriendo"></span>` : "";
     const wa = inf.remote === "whatsapp" ? `<span class="tv-wa" title="WhatsApp sigue esta sesión">wa</span>` : "";
     const color = TAB_COLORS[inf.color] || "";
-    return `<div class="tv-vtab${on ? " on" : ""}${color ? " colored" : ""}" data-item="t:${it.id}" role="tab" aria-selected="${on}" title="${esc(inf.cwd)}"${color ? ` style="--tc:${color}"` : ""}>
+    return `<div class="tv-vtab${on ? " on" : ""}${color ? " colored" : ""}" data-item="t:${it.id}" role="tab" aria-selected="${on}"${color ? ` style="--tc:${color}"` : ""}>
       <span class="tv-ico${claude ? " cl" : ""}">${claude ? "✻" : li("terminal", 15, 2)}</span>
       <span class="tv-vt"><span class="tv-vn">${inf.pinned ? `<span class="tv-pin" title="Fijada">📌</span>` : ""}${esc(inf.title)}${wa}</span><span class="tv-vp">${esc(tilde(inf.cwd))}</span></span>
-      ${state}<span class="tv-more" data-tmenu="t:${it.id}" title="Más opciones">${li("more", 15, 2.2)}</span><span class="tv-x" data-close="t:${it.id}" aria-label="Cerrar">${li("x", 13, 2)}</span></div>`;
+      ${state}<span class="tv-acts"><span class="tv-more" data-tmenu="t:${it.id}" aria-label="Más opciones">${li("more", 15, 2.2)}</span><span class="tv-x" data-close="t:${it.id}" aria-label="Cerrar">${li("x", 13, 2)}</span></span></div>`;
   }).join("");
 }
 
@@ -511,6 +511,7 @@ function fitTab(tab) {
 function refit() { requestAnimationFrame(() => { if (T.cur && T.cur.kind === "term") { fitTab(T.cur); anchor(T.cur); } }); }
 function focusActive() { if (T.active) T.active.term.focus(); }
 function focusInput() {
+  if (T.renaming) return; // a tab's name is being typed
   const ta = q(".tv-in textarea");
   const slim = q(".tv-in").classList.contains("slim");
   if (ta && !ta.disabled && !slim && !q(".tv-left").hidden) ta.focus(); else focusActive();
@@ -1430,6 +1431,32 @@ function rename(tab) {
   input.addEventListener("dblclick", (e) => e.stopPropagation());
 }
 
+// ---------- tab hover card ----------
+// Over a tab, after a moment, a card at its right says where it is and what
+// runs there (Warp's): folder, name, kind, state.
+let hcTimer = 0;
+function hoverCard(tabEl) {
+  clearTimeout(hcTimer);
+  let card = document.getElementById("tv-hc");
+  if (!tabEl) { if (card) card.classList.remove("on"); return; }
+  hcTimer = setTimeout(() => {
+    const t = itemById(tabEl.dataset.item);
+    if (!t || !t.info || !tabEl.isConnected || T.renaming) return;
+    const inf = t.info, claude = inf.kind === "claude";
+    if (!card) { card = document.createElement("div"); card.id = "tv-hc"; card.setAttribute("role", "tooltip"); document.body.appendChild(card); }
+    const state = inf.state === "running" ? `<span class="hc-st run"></span>corriendo${t.runningSince ? " · " + Math.max(1, Math.round((Date.now() - t.runningSince) / 1000)) + " s" : ""}`
+      : inf.state === "exited" ? `<span class="hc-st off"></span>terminó${inf.exitCode != null ? " · código " + inf.exitCode : ""}` : "";
+    card.innerHTML = `<div class="hc-p">${esc(tilde(inf.cwd))}</div>
+      <div class="hc-n">${esc(inf.title)}</div>
+      <div class="hc-k">${claude ? `<span class="hc-cl">✻</span> Claude Code` : `${li("terminal", 12, 2)} ${esc(inf.shell || "terminal")}`}${inf.remote === "whatsapp" ? ` · <span class="hc-wa">WhatsApp la sigue</span>` : ""}</div>
+      ${state ? `<div class="hc-s">${state}</div>` : ""}`;
+    const r = tabEl.getBoundingClientRect();
+    card.style.left = r.right + 10 + "px";
+    card.style.top = Math.max(8, Math.min(r.top, innerHeight - card.offsetHeight - 8)) + "px";
+    card.classList.add("on");
+  }, 450);
+}
+
 let toastTimer;
 function toast(msg, ok) {
   let el = document.getElementById("tv-toast");
@@ -1448,7 +1475,16 @@ function wire() {
     if (!t) return;
     if (t.dataset.close) { e.stopPropagation(); return closeItem(itemById(t.dataset.close)); }
     if (t.dataset.tmenu) { e.stopPropagation(); const r = t.getBoundingClientRect(); return tabMenu(itemById(t.dataset.tmenu), r.left, r.bottom + 4); }
-    if (t.dataset.item) return activate(itemById(t.dataset.item));
+    if (t.dataset.item) {
+      // A double click renames a tab. The browser cannot tell one itself: the
+      // first click redraws the list, so the second lands on a new element.
+      if (t.classList.contains("tv-vtab") && t.dataset.item.startsWith("t:")) {
+        const now = Date.now(), last = T.lastTabClick;
+        T.lastTabClick = { id: t.dataset.item, at: now };
+        if (last && last.id === t.dataset.item && now - last.at < 400) { T.lastTabClick = null; return rename(itemById(t.dataset.item)); }
+      }
+      return activate(itemById(t.dataset.item));
+    }
     if (t.dataset.cd) { e.stopPropagation(); return cd(t.dataset.cd); }
     if (t.dataset.here) { e.stopPropagation(); return newTab({ cwd: t.dataset.here }); }
     if (t.dataset.hit) return pickHit(+t.dataset.hit);
@@ -1483,6 +1519,10 @@ function wire() {
     const tab = e.target.closest("[data-item^='t:']");
     if (tab) rename(itemById(tab.dataset.item));
   });
+  const list = q(".tv-vtabs");
+  list.addEventListener("mouseover", (e) => { const t = e.target.closest(".tv-vtab[data-item^='t:']"); if (t && !t.contains(e.relatedTarget)) hoverCard(t); });
+  list.addEventListener("mouseleave", () => hoverCard(null));
+  list.addEventListener("mousedown", () => hoverCard(null));
   T.root.addEventListener("auxclick", (e) => {
     const it = e.target.closest("[data-item]");
     if (it && e.button === 1) closeItem(itemById(it.dataset.item));
