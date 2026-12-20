@@ -1522,6 +1522,8 @@ function wire() {
   const list = q(".tv-vtabs");
   list.addEventListener("mouseover", (e) => { const t = e.target.closest(".tv-vtab[data-item^='t:']"); if (t && !t.contains(e.relatedTarget)) hoverCard(t); });
   list.addEventListener("mouseleave", () => hoverCard(null));
+  // Menus and cards are placed where they were opened: a resize closes them.
+  addEventListener("resize", () => { const m = q(".tv-menu"); if (m) m.hidden = true; hoverCard(null); });
   list.addEventListener("mousedown", () => hoverCard(null));
   T.root.addEventListener("auxclick", (e) => {
     const it = e.target.closest("[data-item]");

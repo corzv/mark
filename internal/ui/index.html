@@ -1251,13 +1251,22 @@ async function runCmd(text, quiet) {
 
 // ---------- account and project selector ----------
 function closePop() { popKind = ""; $("pop").hidden = true; if (S) renderFrame(); }
+// placePop puts the menu under its button: toward the left when the button
+// sits on the right half. Again on every resize, so it never drifts away.
+function placePop(btn) {
+  btn = btn || document.querySelector(`[data-pop="${popKind}"]`);
+  if (!btn) return closePop();
+  const r = btn.getBoundingClientRect(), pop = $("pop");
+  const w = popKind === "acc" ? 340 : 460;
+  pop.style.left = (r.right > innerWidth / 2 ? Math.max(12, r.right - w) : Math.max(12, Math.min(r.left - 6, innerWidth - w - 20))) + "px";
+  pop.style.top = r.bottom + 8 + "px";
+}
+window.addEventListener("resize", () => { if (popKind) requestAnimationFrame(() => placePop()); });
 async function openPop(kind, btn) {
   if (popKind === kind) return closePop();
   popKind = kind;
-  const r = btn.getBoundingClientRect(), pop = $("pop");
-  const w = kind === "acc" ? 340 : 460;
-  pop.style.left = (r.right > innerWidth / 2 ? Math.max(12, r.right - w) : Math.max(12, Math.min(r.left - 6, innerWidth - w - 20))) + "px";
-  pop.style.top = r.bottom + 8 + "px";
+  const pop = $("pop");
+  placePop(btn);
   pop.hidden = false;
   renderFrame();
   if (kind === "acc") { setHTML(pop, `<div class="empty" style="padding:10px 0">Leyendo cuentas…</div>`); await loadAccounts(); }
