@@ -25,6 +25,10 @@ function global:prompt {
         $p = (($loc.ProviderPath -replace '\\', '/') -split '/' | ForEach-Object { [uri]::EscapeDataString($_) }) -join '/'
         $out += "$e]7;file://localhost/$p$a"
     }
+    # The tab's Claude account, as your account commands set it (OSC 1337).
+    $acct = "$env:CLAUDE_ACCOUNT"; $cdir = "$env:CLAUDE_CONFIG_DIR"
+    if (-not $acct -and $cdir) { $acct = (Split-Path $cdir -Leaf) -replace '^\.claude-?', '' }
+    $out += "$e]1337;MarkAccount=$acct;$cdir$a"
     if ($env:MARK_BLOCKS -eq '1') {
         $path = $loc.ProviderPath
         if ($path -and $HOME -and $path.StartsWith($HOME, [StringComparison]::OrdinalIgnoreCase)) { $path = '~' + $path.Substring($HOME.Length) }

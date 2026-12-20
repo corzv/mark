@@ -59,7 +59,12 @@ type Info struct {
 	// Claude is the Claude Code session id when Kind is claude.
 	Claude string `json:"claude,omitempty"`
 	// Account is the Claude account the session runs on ("" for the default).
-	Account string `json:"account,omitempty"`
+	// A shell tab reports its own (CLAUDE_ACCOUNT, set by your account
+	// commands), "default" when it has none; ClaudeDir is its CLAUDE_CONFIG_DIR.
+	Account   string `json:"account,omitempty"`
+	ClaudeDir string `json:"claudeDir,omitempty"`
+	// Branch is the git branch of the folder (a short commit when detached).
+	Branch string `json:"branch,omitempty"`
 	// Remote is who else drives it right now: "" or "whatsapp".
 	Remote string `json:"remote,omitempty"`
 	// Color, Pinned and Order are how the tab shows in the list (kept across restarts).
@@ -92,8 +97,9 @@ type Spec struct {
 	Env   []string // extra KEY=VALUE
 	Cols  int
 	Rows  int
-	// Claude and Account describe a claude session (Kind claude).
-	Claude, Account string
+	// Claude and Account describe a claude session (Kind claude), or the
+	// account a restored shell tab had (with ClaudeDir).
+	Claude, Account, ClaudeDir string
 	// Prev is output from before (a restored tab) shown above the new console.
 	Prev []byte
 	// Color and Pinned carry a restored tab's look.
@@ -216,7 +222,7 @@ func (m *Manager) Create(spec Spec) (*Session, error) {
 	s := &Session{m: m, p: p, subs: map[chan Msg]struct{}{}, done: make(chan struct{}), screen: vt10x.New(vt10x.WithSize(cols, rows)),
 		key: newKey(), prev: spec.Prev,
 		in: Info{ID: id, Title: title, Kind: kind, Shell: shellName, Cwd: cwd, Started: time.Now(), LastOutput: time.Now(),
-			Claude: spec.Claude, Account: spec.Account, Cols: cols, Rows: rows, Color: spec.Color, Pinned: spec.Pinned, Order: m.next * 10}}
+			Claude: spec.Claude, Account: spec.Account, ClaudeDir: spec.ClaudeDir, Branch: gitBranch(cwd), Cols: cols, Rows: rows, Color: spec.Color, Pinned: spec.Pinned, Order: m.next * 10}}
 	m.mu.Lock()
 	m.terms[id] = s
 	m.mu.Unlock()
@@ -591,6 +597,7 @@ func (s *Session) applyOSC(seq string) string {
 			}
 			if p != s.in.Cwd {
 				s.in.Cwd = p
+				s.in.Branch = gitBranch(p)
 				return "cwd"
 			}
 		}
@@ -600,6 +607,7 @@ func (s *Session) applyOSC(seq string) string {
 			p = strings.Trim(p, `"`)
 			if p != "" && p != s.in.Cwd {
 				s.in.Cwd = p
+				s.in.Branch = gitBranch(p)
 				return "cwd"
 			}
 		}
@@ -607,14 +615,35 @@ func (s *Session) applyOSC(seq string) string {
 		mark, _, _ := strings.Cut(arg, ";")
 		switch mark {
 		case "A", "B":
+			// Back at the prompt: a checkout may have changed the branch.
+			b := s.in.Branch
+			if mark == "A" {
+				s.in.Branch = gitBranch(s.in.Cwd)
+			}
 			if s.in.State != StatePrompt {
 				s.in.State = StatePrompt
 				return "state"
+			}
+			if s.in.Branch != b {
+				return "branch"
 			}
 		case "C":
 			if s.in.State != StateRunning {
 				s.in.State = StateRunning
 				return "state"
+			}
+		}
+	case "1337":
+		// OSC 1337;MarkAccount=<name>;<dir>: the tab's Claude account, from
+		// Mark's prompt (your work-claude, personal-claude… set it).
+		if v, ok := strings.CutPrefix(arg, "MarkAccount="); ok && s.in.Kind != "claude" {
+			name, dir, _ := strings.Cut(v, ";")
+			if name == "" {
+				name = "default"
+			}
+			if name != s.in.Account || dir != s.in.ClaudeDir {
+				s.in.Account, s.in.ClaudeDir = name, dir
+				return "account"
 			}
 		}
 	case "0", "2":
@@ -639,7 +668,7 @@ func (s *Session) emit(typ string) {
 	switch typ {
 	case "cwd":
 		s.m.visit(ev.Info.Cwd)
-	case "title", "claude", "exit":
+	case "title", "claude", "exit", "account":
 		s.m.mu.Lock()
 		s.m.saveLater()
 		s.m.mu.Unlock()
@@ -683,4 +712,49 @@ func dedupeEnv(env []string) []string {
 		out = append(out, kv)
 	}
 	return out
+}
+
+// gitBranch is dir's git branch, read from .git/HEAD (no git run): the branch
+// name, a short commit when detached, "" outside a repository. A worktree's
+// .git file points to its own HEAD.
+func gitBranch(dir string) string {
+	for d, i := dir, 0; d != "" && i < 64; i++ {
+		g := filepath.Join(d, ".git")
+		if st, err := os.Stat(g); err == nil {
+			head := filepath.Join(g, "HEAD")
+			if !st.IsDir() {
+				b, err := os.ReadFile(g)
+				if err != nil {
+					return ""
+				}
+				gd, ok := strings.CutPrefix(strings.TrimSpace(string(b)), "gitdir:")
+				if !ok {
+					return ""
+				}
+				gd = strings.TrimSpace(gd)
+				if !filepath.IsAbs(gd) {
+					gd = filepath.Join(d, gd)
+				}
+				head = filepath.Join(gd, "HEAD")
+			}
+			b, err := os.ReadFile(head)
+			if err != nil {
+				return ""
+			}
+			h := strings.TrimSpace(string(b))
+			if ref, ok := strings.CutPrefix(h, "ref: refs/heads/"); ok {
+				return ref
+			}
+			if len(h) >= 7 {
+				return h[:7]
+			}
+			return ""
+		}
+		up := filepath.Dir(d)
+		if up == d {
+			break
+		}
+		d = up
+	}
+	return ""
 }

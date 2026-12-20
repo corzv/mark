@@ -44,6 +44,7 @@ const LI = {
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
   more: '<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',
   chevl: '<path d="m15 18-6-6 6-6"/>',
+  branch: '<path d="M6 3v12"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>',
   chevr: '<path d="m9 18 6-6-6-6"/>',
   folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
   file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
@@ -460,7 +461,7 @@ function renderTabs() {
     const color = TAB_COLORS[inf.color] || "";
     return `<div class="tv-vtab${on ? " on" : ""}${color ? " colored" : ""}" data-item="t:${it.id}" role="tab" aria-selected="${on}"${color ? ` style="--tc:${color}"` : ""}>
       <span class="tv-ico${claude ? " cl" : ""}">${claude ? "✻" : li("terminal", 15, 2)}</span>
-      <span class="tv-vt"><span class="tv-vn">${inf.pinned ? `<span class="tv-pin" title="Fijada">📌</span>` : ""}${esc(inf.title)}${wa}</span><span class="tv-vp">${esc(tilde(inf.cwd))}</span></span>
+      <span class="tv-vt"><span class="tv-vn">${inf.pinned ? `<span class="tv-pin" title="Fijada">📌</span>` : ""}${esc(inf.title)}${wa}</span><span class="tv-vp">${esc(tilde(inf.cwd))}</span>${inf.branch ? `<span class="tv-vb">${li("branch", 11, 2)}${esc(inf.branch)}</span>` : ""}</span>
       ${state}<span class="tv-acts"><span class="tv-more" data-tmenu="t:${it.id}" aria-label="Más opciones">${li("more", 15, 2.2)}</span><span class="tv-x" data-close="t:${it.id}" aria-label="Cerrar">${li("x", 13, 2)}</span></span></div>`;
   }).join("");
 }
@@ -672,6 +673,16 @@ function tuiMode(t) {
   return t.info.state === "running" && (!t.runningSince || performance.now() - t.runningSince > 300); // not for a quick ls
 }
 
+// accountChip is the tab's Claude account, always in sight: the one a claude
+// tab runs on, or the one your account command (personal-claude…) gave a shell.
+function accountChip(t) {
+  if (!t || !t.info) return "";
+  const a = t.info.account, claude = t.info.kind === "claude";
+  if (!a && !claude) return ""; // a shell that has not said (cmd, bash)
+  const name = !a || a === "default" ? "predeterminada" : a;
+  return `<span class="tv-chip acct${name === "predeterminada" ? " def" : ""}" title="Cuenta de Claude de esta pestaña${t.info.claudeDir ? ": " + esc(t.info.claudeDir) : ""}"><span class="tv-star">✻</span>${esc(name)}</span>`;
+}
+
 function renderInput() {
   const f = q(".tv-in");
   if (!f) return;
@@ -683,7 +694,9 @@ function renderInput() {
   const kbd = (k, label, act) => `<button type="button" class="tv-key" data-t="${act}"><span>${label}</span><span class="k">Ctrl</span><span class="k">${k}</span></button>`;
   q(".tv-chips").innerHTML =
     `<span class="tv-chip" title="${esc(t ? t.info.cwd : "")}">${icon("folder", 13)}${esc(cwd || "…")}</span>` +
-    (claude ? `<span class="tv-chip cl">✻ claude</span>` : tui ? `<span class="tv-chip run">● corriendo</span>` : "") +
+    (t && t.info.branch ? `<span class="tv-chip br" title="Rama de git">${li("branch", 13, 2)}${esc(t.info.branch)}</span>` : "") +
+    accountChip(t) +
+    (!claude && tui ? `<span class="tv-chip run">● corriendo</span>` : "") +
     (t && t.info.remote === "whatsapp" ? `<span class="tv-chip wa">${icon("wa", 12)} WhatsApp la sigue</span>` : "") +
     `<span class="tv-sp"></span>` +
     (tui && !mark ? kbd("G", T.rich ? "Cerrar input" : "Input enriquecido", "rich") : "") +

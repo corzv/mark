@@ -26,16 +26,18 @@ import (
 
 // SavedTab is a terminal to open again.
 type SavedTab struct {
-	Key     string    `json:"key"` // names its saved output
-	Kind    string    `json:"kind"`
-	Shell   string    `json:"shell,omitempty"`
-	Cwd     string    `json:"cwd"`
-	Title   string    `json:"title"`
-	Claude  string    `json:"claude,omitempty"`
-	Account string    `json:"account,omitempty"`
-	Color   string    `json:"color,omitempty"`
-	Pinned  bool      `json:"pinned,omitempty"`
-	Saved   time.Time `json:"saved"`
+	Key     string `json:"key"` // names its saved output
+	Kind    string `json:"kind"`
+	Shell   string `json:"shell,omitempty"`
+	Cwd     string `json:"cwd"`
+	Title   string `json:"title"`
+	Claude  string `json:"claude,omitempty"`
+	Account string `json:"account,omitempty"`
+	// ClaudeDir is a shell tab's CLAUDE_CONFIG_DIR, given back when it reopens.
+	ClaudeDir string    `json:"claudeDir,omitempty"`
+	Color     string    `json:"color,omitempty"`
+	Pinned    bool      `json:"pinned,omitempty"`
+	Saved     time.Time `json:"saved"`
 }
 
 // listedBefore is the tab list's order: pinned first, then as arranged.
@@ -117,7 +119,7 @@ func (m *Manager) saveState() {
 			continue
 		}
 		tabs = append(tabs, SavedTab{Key: s.key, Kind: in.Kind, Shell: in.Shell, Cwd: in.Cwd, Title: in.Title,
-			Claude: in.Claude, Account: in.Account, Color: in.Color, Pinned: in.Pinned, Saved: time.Now()})
+			Claude: in.Claude, Account: in.Account, ClaudeDir: in.ClaudeDir, Color: in.Color, Pinned: in.Pinned, Saved: time.Now()})
 	}
 	m.mu.Lock()
 	m.st.Tabs = tabs
@@ -183,6 +185,14 @@ func (m *Manager) RestoreSpec(t SavedTab, cols, rows int) Spec {
 	}
 	if t.Kind == "claude" {
 		return spec
+	}
+	// The tab reopens on the Claude account it had, as your account command set it.
+	if t.Account != "" && t.Account != "default" {
+		spec.ClaudeDir = t.ClaudeDir
+		spec.Env = append(spec.Env, "CLAUDE_ACCOUNT="+t.Account)
+		if t.ClaudeDir != "" {
+			spec.Env = append(spec.Env, "CLAUDE_CONFIG_DIR="+t.ClaudeDir)
+		}
 	}
 	prev, err := os.ReadFile(filepath.Join(m.stateDir(), t.Key+".out"))
 	if err == nil && len(bytes.TrimSpace(prev)) > 0 {
