@@ -288,6 +288,28 @@ main{position:relative;min-height:0}
 .sm{height:28px;padding:0 10px;font-size:12.5px}
 .addrow{display:flex;gap:8px;margin-top:10px}
 .addrow .inp{flex:1;min-width:0}
+/* account menu: the terminal view's look (sans, neutral greys, line icons) */
+#pop.ac{width:340px;padding:6px;border-radius:12px;border-color:#2e2e2e;background:#1b1b1b;box-shadow:0 18px 48px -10px rgba(0,0,0,.7)}
+.ac-h{padding:8px 10px 4px;font:500 11.5px var(--sans);color:#8a8a8a}
+.ac-row{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;font-family:var(--sans)}
+.ac-row.pick{cursor:pointer}.ac-row.pick:hover,.ac-row:hover{background:#242424}
+.ac-row.on{background:#232323}
+.ac-av{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#2e2e2e;color:#e6e6e6;font:600 12px var(--sans)}
+.ac-av.off{background:transparent;border:1px dashed #444;color:#777}
+.ac-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.ac-nm{font:500 13.5px var(--sans);color:#e6e6e6}
+.ac-sb{font:12px var(--sans);color:#8a8a8a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ac-tools{display:none;gap:2px}.ac-row:hover .ac-tools{display:flex}
+.ac-ib{height:26px;min-width:26px;padding:0 6px;border-radius:6px;border:0;background:transparent;color:#8a8a8a;display:grid;place-items:center;cursor:pointer;font:12px var(--sans)}
+.ac-ib:hover{background:#2e2e2e;color:#e6e6e6}
+.ac-ib.armed{background:#4a2320;color:#f4b4ae}
+.ac-ok{color:#e6e6e6;display:grid;place-items:center;width:26px}
+.ac-btn{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border-radius:6px;border:1px solid #333;background:#232323;color:#e6e6e6;font:500 12px var(--sans);cursor:pointer;white-space:nowrap}
+.ac-btn:hover{background:#2e2e2e}
+.ac-add{display:flex;align-items:center;gap:10px;margin-top:6px;padding:9px 10px 7px 16px;border-top:1px solid #2a2a2a}
+.ac-add input{flex:1;min-width:0;border:0;outline:none;background:transparent;color:#e6e6e6;font:13px var(--sans)}
+.ac-add input::placeholder{color:#777}
+.ac-k{font:11px var(--sans);color:#666;border:1px solid #333;border-radius:4px;padding:0 5px}
 
 /* toasts and dialog */
 #toasts{position:fixed;right:20px;bottom:56px;z-index:30;display:flex;flex-direction:column;gap:10px;align-items:flex-end;pointer-events:none}
@@ -698,7 +720,14 @@ function replies(run) {
 // ---------- top and status line ----------
 function renderFrame() {
   const b = S.bridge, sys = S.system || {}, t = S.today || {};
-  setHTML($("crumb"), `<button class="crumb${popKind === "acc" ? " open" : ""}" data-pop="acc" aria-label="Cuenta de Claude: ${esc(b.account)}. Cambiar o agregar">${glyph("claude", 13, true, false)}<span>${esc(b.account)}</span>${ic("chev", DIM, 12)}</button>${view === "terminal" ? "" : `${ic("chr", OFF, 13)}<button class="crumb${popKind === "proj" ? " open" : ""}" data-pop="proj" aria-label="Proyecto: ${esc(b.project)}. Cambiar">${ic("folder", DIM, 13)}<span style="color:${TXT}">${esc(b.project)}</span>${ic("chev", DIM, 12)}</button>`}`);
+  const accBtn = `<button class="crumb${popKind === "acc" ? " open" : ""}" data-pop="acc" aria-label="Cuenta de Claude: ${esc(b.account)}. Cambiar o agregar">${glyph("claude", 13, true, false)}<span>${esc(b.account)}</span>${ic("chev", DIM, 12)}</button>`;
+  // In the terminal the bar is the tabs' and the account sits alone at the right.
+  if (view === "terminal") { setHTML($("crumb"), ""); setHTML($("top-right"), accBtn); setHTML($("prompt-proj"), esc(b.project) + pm(AMB, 11)); }
+  else setHTML($("crumb"), accBtn + `${ic("chr", OFF, 13)}<button class="crumb${popKind === "proj" ? " open" : ""}" data-pop="proj" aria-label="Proyecto: ${esc(b.project)}. Cambiar">${ic("folder", DIM, 13)}<span style="color:${TXT}">${esc(b.project)}</span>${ic("chev", DIM, 12)}</button>`);
+  if (view !== "terminal") renderTopStatus(b);
+  renderNav();
+}
+function renderTopStatus(b) {
   setHTML($("prompt-proj"), esc(b.project) + pm(AMB, 11));
   const appr = (b.pending || []).length;
   let right = "";
@@ -708,7 +737,9 @@ function renderFrame() {
   if (appr) right += `<span>${led(RED)}${appr} por ${appr === 1 && b.pending[0].kind === "question" ? "responder" : "aprobar"}</span>`;
   if (!b.paused && (b.live || b.session)) right += `<button class="btn ghost sm${isArmed("clear") ? " armed" : ""}" data-clear title="/clear: empieza de cero con las mismas indicaciones">${ic("refresh", isArmed("clear") ? "#1b0707" : MUT, 13)}${isArmed("clear") ? "¿cortar y limpiar?" : "limpiar sesión"}</button>`;
   setHTML($("top-right"), right);
-
+}
+function renderNav() {
+  const sys = S.system || {}, t = S.today || {};
   const todos = NOTES.filter((n) => !n.done && n.kind === "todo").length;
   const conns = sys.connections || [], svcs = sys.services || [];
   const cBad = conns.filter((c) => c.state === "bad").length, cWarn = conns.filter((c) => c.state === "warn").length;
@@ -1224,7 +1255,8 @@ async function openPop(kind, btn) {
   if (popKind === kind) return closePop();
   popKind = kind;
   const r = btn.getBoundingClientRect(), pop = $("pop");
-  pop.style.left = Math.max(12, Math.min(r.left - 6, innerWidth - 480)) + "px";
+  const w = kind === "acc" ? 340 : 460;
+  pop.style.left = (r.right > innerWidth / 2 ? Math.max(12, r.right - w) : Math.max(12, Math.min(r.left - 6, innerWidth - w - 20))) + "px";
   pop.style.top = r.bottom + 8 + "px";
   pop.hidden = false;
   renderFrame();
@@ -1232,22 +1264,23 @@ async function openPop(kind, btn) {
   renderPop();
 }
 async function loadAccounts() { try { ACC = await api("/api/accounts"); } catch (e) { ACC = { accounts: [], found: [] }; } }
+// accRow: one account, as a row you click to use. Secondary actions (sign in
+// again, take out of Mark) show on hover; folders and how-tos stay in the tooltip.
 function accRow(a) {
-  const who = [a.email, a.org].filter(Boolean).join(" · ") || (a.signedIn ? "sesión iniciada" : "sin sesión");
-  const col = a.signedIn ? GRN : RED;
-  let right = "";
-  if (a.current) right = `<span class="m" style="font-size:11.5px;color:${AMB}">en uso</span>`;
-  else if (!a.signedIn) right = `<button class="btn sm" data-acc-login="${esc(a.name)}">Iniciar sesión</button>`;
-  else right = `<button class="btn sm" data-acc-use="${esc(a.name)}">Usar</button>`;
-  const rm = !a.current && !a.default ? `<button class="btn ghost sm${isArmed("rm-acc-" + a.name) ? " armed" : ""}" data-acc-rm="${esc(a.name)}" aria-label="Quitar ${esc(a.name)} de Mark" title="Quitar de Mark (su carpeta y su sesión se quedan)" style="width:${isArmed("rm-acc-" + a.name) ? "auto" : "28px"};padding:0 ${isArmed("rm-acc-" + a.name) ? "10px" : "0"}">${isArmed("rm-acc-" + a.name) ? "¿quitar?" : ic("x", DIM, 13)}</button>` : "";
-  return `<div class="prow${a.current ? " on" : a.signedIn ? " pick" : ""}"${!a.current && a.signedIn ? ` data-acc-use="${esc(a.name)}"` : ""}>
-    ${led(col, a.signedIn)}
-    <div style="min-width:0"><div class="nm">${esc(a.name)}${a.default ? `<span class="m dim" style="font-size:11px;font-weight:400;margin-left:8px">predeterminada</span>` : ""}</div><div class="sb">${esc(who)}</div><div class="sb">${esc(a.dir)}</div></div>
-    <div style="display:flex;align-items:center;gap:6px">${a.signedIn && !a.current ? `<button class="btn ghost sm" data-acc-login="${esc(a.name)}" title="Volver a iniciar sesión">${ic("key", DIM, 13)}</button>` : ""}${rm}${right}</div></div>`;
+  const who = a.email || (a.signedIn ? "sesión iniciada" : "sin sesión");
+  const armed = isArmed("rm-acc-" + a.name);
+  const tools = `${a.signedIn && !a.current ? `<button class="ac-ib" data-acc-login="${esc(a.name)}" title="Volver a iniciar sesión" aria-label="Volver a iniciar sesión en ${esc(a.name)}">${ic("key", "currentColor", 14)}</button>` : ""}${!a.current && !a.default ? `<button class="ac-ib${armed ? " armed" : ""}" data-acc-rm="${esc(a.name)}" title="Quitar de Mark (su carpeta y su sesión se quedan)" aria-label="Quitar ${esc(a.name)}">${armed ? "¿quitar?" : ic("x", "currentColor", 14)}</button>` : ""}`;
+  const end = a.current ? `<span class="ac-ok" aria-label="en uso">${ic("check", "currentColor", 15, 2)}</span>`
+    : !a.signedIn ? `<button class="ac-btn" data-acc-login="${esc(a.name)}">Iniciar sesión</button>` : "";
+  return `<div class="ac-row${a.current ? " on" : ""}${!a.current && a.signedIn ? " pick" : ""}"${!a.current && a.signedIn ? ` data-acc-use="${esc(a.name)}"` : ""} title="${esc([a.org, a.dir].filter(Boolean).join(" · "))}">
+    <span class="ac-av${a.signedIn ? "" : " off"}">${esc((a.name[0] || "?").toUpperCase())}</span>
+    <span class="ac-tx"><span class="ac-nm">${esc(a.name)}</span><span class="ac-sb">${esc(who)}</span></span>
+    <span class="ac-tools">${tools}</span>${end}</div>`;
 }
 function renderPop() {
   const pop = $("pop");
   if (!popKind || !S) return;
+  pop.classList.remove("ac");
   if (popKind === "proj") {
     const b = S.bridge;
     setHTML(pop, `<div class="cap">Proyectos<span class="r">cada proyecto guarda su sesión</span></div><div style="margin-top:8px">` +
@@ -1255,13 +1288,10 @@ function renderPop() {
     return;
   }
   const a = ACC || { accounts: [], found: [] };
-  setHTML(pop, `<div class="cap">Cuentas de Claude<span class="r">cada cuenta guarda sus sesiones</span></div>
-    <div style="margin-top:8px">${a.accounts.map(accRow).join("")}</div>
-    ${a.found.length ? `<div class="cap" style="margin-top:16px">Encontradas en esta PC</div><div style="margin-top:6px">${a.found.map((f) => `<div class="prow">${led(GRN)}<div style="min-width:0"><div class="nm">${esc(f.name)}</div><div class="sb">${esc([f.email, f.org].filter(Boolean).join(" · ") || "sesión iniciada")}</div><div class="sb">${esc(f.dir)}</div></div><button class="btn sm" data-acc-found="${esc(f.name)}" data-dir="${esc(f.dir)}">${ic("plus", TXT, 13)}Agregar</button></div>`).join("")}</div>` : ""}
-    <div class="hr" style="margin:16px 0 12px"></div>
-    <div class="cap">Agregar cuenta</div>
-    <form class="addrow" id="acc-form" autocomplete="off"><input class="inp" id="acc-name" placeholder="nombre, ej. trabajo" aria-label="Nombre de la cuenta" maxlength="32"><button class="btn pri sm" style="height:34px">Agregar e iniciar sesión</button></form>
-    <p class="m dim" style="font-size:11.5px;margin-top:8px;line-height:1.5">Se guarda en ~/.claude-NOMBRE y se abre una terminal para iniciar sesión. Cambiar de cuenta cierra la sesión abierta; la de cada cuenta se retoma al volver.</p>`);
+  pop.classList.add("ac");
+  setHTML(pop, `<div class="ac-h">Cuentas de Claude</div>${(a.accounts || []).map(accRow).join("")}
+    ${(a.found || []).length ? `<div class="ac-h" style="margin-top:6px">En esta PC</div>${a.found.map((f) => `<div class="ac-row" title="${esc(f.dir)}"><span class="ac-av">${esc((f.name[0] || "?").toUpperCase())}</span><span class="ac-tx"><span class="ac-nm">${esc(f.name)}</span><span class="ac-sb">${esc(f.email || "sesión iniciada")}</span></span><button class="ac-btn" data-acc-found="${esc(f.name)}" data-dir="${esc(f.dir)}">${ic("plus", "currentColor", 13)}Agregar</button></div>`).join("")}` : ""}
+    <form class="ac-add" id="acc-form" autocomplete="off" title="Se guarda en ~/.claude-NOMBRE y abre una terminal para iniciar sesión">${ic("plus", DIM, 14)}<input id="acc-name" placeholder="Agregar cuenta…" aria-label="Nombre de la cuenta nueva" maxlength="32" spellcheck="false"><span class="ac-k">Enter</span></form>`);
 }
 document.addEventListener("mousedown", (e) => { if (popKind && !e.target.closest("#pop,[data-pop],#dlg")) closePop(); });
 window.addEventListener("blur", () => popKind && closePop());
