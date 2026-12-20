@@ -359,7 +359,7 @@ function activate(item, line, col) {
   if (item.kind === "file") {
     showMain("file");
     T.editor.show(item, line, col);
-    T.cur = item; T.lastFile = item; applyBg();
+    T.cur = item; applyBg();
   } else {
     T.active = item;
     showMain("term");
@@ -463,15 +463,10 @@ function renderFileTabs() {
   const files = T.order.filter((it) => it.kind === "file");
   bar.hidden = !files.length && T.side;
   if (bar.hidden) { refit(); return; }
-  const t = T.active, onTerm = !T.cur || T.cur.kind !== "file";
-  bar.classList.toggle("on-term", onTerm);
-  // Terminal | Editor: a switch with a sliding back, like a mode, not a tab.
-  const sw = `<div class="tv-sw${onTerm ? "" : " ed"}" role="tablist" aria-label="Terminal o editor">
-      <span class="tv-sw-bg" aria-hidden="true"></span>
-      <button class="tv-sw-b${onTerm ? " on" : ""}" ${t ? `data-item="t:${t.id}"` : ""} role="tab" aria-selected="${onTerm}" title="${t ? esc(t.info.title) + " · " : ""}Ctrl+\`"><span class="tv-sw-i">›_</span>Terminal</button>
-      <button class="tv-sw-b${onTerm ? "" : " on"}" data-t="to-editor" role="tab" aria-selected="${!onTerm}" title="${files.length ? "Volver al último archivo" : "Abrir un archivo (Ctrl+P)"}">Editor${files.length ? `<span class="tv-sw-n">${files.length}</span>` : ""}</button>
-    </div>`;
-  bar.innerHTML = sw + files.map((f) => {
+  const t = T.active, onTerm = T.cur && T.cur.kind === "term";
+  const term = t ? `<div class="ft term${onTerm ? " on" : ""}" data-item="t:${t.id}" title="Volver a la terminal (Ctrl+\`)">
+      <span class="ft-i">${t.info.kind === "claude" ? "✻" : li("terminal", 14, 2)}</span><span class="ft-n">${esc(t.info.title)}</span></div>${files.length ? `<span class="ft-sep"></span>` : ""}` : "";
+  bar.innerHTML = term + files.map((f) => {
     const on = f === T.cur, dirty = T.editor.dirty(f);
     return `<div class="ft${on ? " on" : ""}" data-item="${esc(f.id)}" title="${esc(f.path)}" role="tab" aria-selected="${on}">
       <span class="ft-i">${fileIcon(base(f.path))}</span><span class="ft-n">${esc(base(f.path))}</span>
@@ -1453,11 +1448,6 @@ function wire() {
       case "newmenu": { const r = t.getBoundingClientRect(); return newMenu(r.left, r.bottom + 4); }
       case "side": T.side = !T.side; save("mark.side", T.side); return applySide();
       case "bg": save("mark.bg", !load("mark.bg", true)); return applyBg();
-      case "to-editor": {
-        const files = T.order.filter((it) => it.kind === "file");
-        const f = files.includes(T.lastFile) ? T.lastFile : files[files.length - 1];
-        return f ? activate(f) : quickOpen();
-      }
       case "panel-tabs": return setPanel("tabs");
       case "panel-files": return setPanel("files");
       case "mode": return setMode(T.mode === "mark" ? "term" : "mark");
