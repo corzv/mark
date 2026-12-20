@@ -330,4 +330,6 @@ button.tv-chip.acct:hover{background:#1f1f1f;border-color:#4a4a4a}
 /* dragging a tab: it lifts and follows the pointer; a line shows where it lands */
 .tv-vtab.dragging{z-index:5;cursor:grabbing;box-shadow:0 10px 28px rgba(0,0,0,.55);background:#262626;transition:none}
 .tv-vtab.dragging::before{display:none}
-.tv-drop{position:absolute;left:12px;right:12px;height:2px;border-radius:1px;background:var(--amb);pointer-events:none}
+.tv-vtabs.sorting .tv-vtab:not(.dragging){transition:transform .16s cubic-bezier(.3,.7,.3,1)}
+.tv-vtabs.sorting .tv-vtab::before{display:none}
+@media (prefers-reduced-motion:reduce){.tv-vtabs.sorting .tv-vtab{transition:none}}

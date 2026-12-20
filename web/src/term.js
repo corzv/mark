@@ -1499,34 +1499,36 @@ function moveTab(tab, dir) {
 }
 
 // ---------- drag a tab to reorder (Warp's) ----------
-// Hold a tab and move it: it follows the pointer and an amber line shows where
-// it lands. Pinned tabs stay on top, so a tab drops only among its own kind.
+// Hold a tab and move it: it follows the pointer and the others slide out of
+// its way as it goes, so the gap is always where it would land. Pinned tabs
+// stay on top: a tab moves only among its own kind.
 function dragTabs(list) {
   list.addEventListener("mousedown", (e) => {
     const el = e.target.closest(".tv-vtab[data-item^='t:']");
     if (!el || e.button !== 0 || e.target.closest(".tv-acts,.tv-rename") || T.filter) return;
     const tab = itemById(el.dataset.item), y0 = e.clientY;
-    let line = null, target = null, on = false;
-    const peers = () => [...list.querySelectorAll(".tv-vtab[data-item^='t:']")].filter((x) => x !== el && !!itemById(x.dataset.item).info.pinned === !!tab.info.pinned);
+    const group = [...list.querySelectorAll(".tv-vtab[data-item^='t:']")].filter((x) => !!itemById(x.dataset.item).info.pinned === !!tab.info.pinned);
+    const from = group.indexOf(el), peers = group.filter((x) => x !== el);
+    let on = false, k = from;
+    const step = el.offsetHeight + parseFloat(getComputedStyle(el).marginBottom || 0);
+    const mids = peers.map((x) => { const r = x.getBoundingClientRect(); return r.top + r.height / 2; }); // where they sat at the start
     const move = (ev) => {
       const dy = ev.clientY - y0;
       if (!on) {
         if (Math.abs(dy) < 6) return;
         on = T.dragging = true;
         el.classList.add("dragging");
+        list.classList.add("sorting");
         hoverCard(null);
-        line = document.createElement("div");
-        line.className = "tv-drop";
-        list.appendChild(line);
       }
       el.style.transform = `translateY(${dy}px)`;
-      // Lands before the first peer whose middle is below the pointer.
-      const ps = peers();
-      target = ps.find((x) => { const r = x.getBoundingClientRect(); return ev.clientY < r.top + r.height / 2; }) || null;
-      const ref = target || ps[ps.length - 1];
-      if (!ref) { line.style.display = "none"; return; }
-      line.style.display = "";
-      line.style.top = (target ? ref.offsetTop - 5 : ref.offsetTop + ref.offsetHeight + 4) + "px";
+      // The dragged card's middle decides its slot among the others.
+      const r = el.getBoundingClientRect(), mid = r.top + r.height / 2;
+      k = mids.filter((m) => m < mid).length;
+      peers.forEach((x, j) => {
+        const was = j < from ? j : j + 1, now = j < k ? j : j + 1;
+        x.style.transform = now === was ? "" : `translateY(${(now - was) * step}px)`;
+      });
     };
     const up = () => {
       removeEventListener("mousemove", move);
@@ -1534,14 +1536,17 @@ function dragTabs(list) {
       if (!on) return;
       T.dragging = false;
       T.justDragged = true; setTimeout(() => (T.justDragged = false), 0); // not a click on the tab
-      line && line.remove();
-      el.classList.remove("dragging"); el.style.transform = "";
-      const ps = peers();
-      T.order.splice(T.order.indexOf(tab), 1);
-      if (target) T.order.splice(T.order.indexOf(itemById(target.dataset.item)), 0, tab);
-      else { const last = ps.length ? itemById(ps[ps.length - 1].dataset.item) : null; T.order.splice(last ? T.order.indexOf(last) + 1 : T.order.length, 0, tab); }
+      list.classList.remove("sorting");
+      el.classList.remove("dragging");
+      for (const x of group) x.style.transform = "";
+      if (k !== from) {
+        T.order.splice(T.order.indexOf(tab), 1);
+        const before = peers[k] ? itemById(peers[k].dataset.item) : null;
+        const after = !before && peers.length ? itemById(peers[peers.length - 1].dataset.item) : null;
+        T.order.splice(before ? T.order.indexOf(before) : after ? T.order.indexOf(after) + 1 : T.order.length, 0, tab);
+        sendOrder();
+      }
       renderTabs();
-      sendOrder();
     };
     addEventListener("mousemove", move);
     addEventListener("mouseup", up);
