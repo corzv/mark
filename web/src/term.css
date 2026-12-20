@@ -10,7 +10,7 @@
 .tv-shade{background:radial-gradient(ellipse at 50% 45%,rgba(14,14,14,0) 30%,rgba(14,14,14,.55) 100%)}
 .tv.bg{background:#0c0c0c}
 .tv-side,.tv-main{position:relative;z-index:1}
-.tv.bg .tv-side{background:rgba(12,12,12,.72);backdrop-filter:blur(3px)}
+.tv.bg .tv-side{background:rgba(27,27,27,.94);backdrop-filter:blur(3px)}
 .tv.bg .tv-in{background:rgba(16,16,16,.7);backdrop-filter:blur(6px)}
 .tv.bg .tv-in.mark{background:rgba(23,21,15,.85)}
 .tv.bg .tv-vtab.on{background:rgba(48,48,48,.75)}
@@ -25,7 +25,7 @@
 .tv-claude{color:#e8a06a}
 
 /* left panel */
-.tv-side{display:flex;flex-direction:column;min-height:0;background:var(--tp);border-right:1px solid #1f1f1f;overflow:hidden}
+.tv-side{display:flex;flex-direction:column;min-height:0;background:#1b1b1b;border-right:1px solid #2a2a2a;overflow:hidden}
 .tv-sidetop{display:flex;align-items:center;gap:6px;height:48px;padding:0 10px;flex:none}
 /* in Mark's top bar: the same pieces, sized to it, with the view's colours */
 #term-head .tv-sidetop{--tt:#e6e6e6;--tm:#a0a0a0;--td:#6e6e6e;height:auto;padding:0;width:236px}
@@ -265,18 +265,20 @@
 .tv-sw-n[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){.tv-sw-bg{transition:none}}
 
-/* in Mark's top bar: flat, like its crumbs (mono, no outline until active) */
-#term-head{align-items:center}
-#term-head .tv-sidetop{gap:2px;width:auto}
-#term-head .tv-ib{width:28px;height:28px;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--mut)}
+/* in Mark's top bar: the mode is a tab joined to the panel under it, the way
+   an editor's tab joins its file (same grey, no line between). */
+#term-head{align-self:stretch;align-items:stretch}
+#term-head .tv-sidetop{gap:4px;width:auto;height:auto;align-items:flex-end}
+#term-head .tv-ib{align-self:center;width:28px;height:28px;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--mut);margin-right:6px}
 #term-head .tv-ib:hover{background:#151311;border-color:#2c2925;color:var(--txt)}
 #term-head .tv-ib.on{color:var(--txt)}
-#term-head .tv-sw{flex:none;height:28px;padding:0;border:0;border-radius:0;background:transparent}
-#term-head .tv-sw-bg{left:0;top:0;bottom:0;width:50%;border-radius:6px;background:#151311;box-shadow:inset 0 0 0 1px #2c2925}
-#term-head .tv-sw-b{flex:none;width:100px;height:28px;font:12.5px var(--mono);text-transform:lowercase;color:var(--mut)}
-#term-head .tv-sw-b:hover{color:var(--txt)}
-#term-head .tv-sw-b.on{color:var(--txt)}
+#term-head .tv-sw{flex:none;height:auto;padding:0;border:0;border-radius:0;background:transparent;gap:2px;align-items:flex-end}
+#term-head .tv-sw-bg{display:none}
+#term-head .tv-sw-b{flex:none;width:auto;height:36px;padding:0 14px;gap:8px;font:12.5px var(--mono);text-transform:lowercase;color:var(--mut);border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;margin-bottom:-1px}
+#term-head .tv-sw-b:hover{color:var(--txt);background:rgba(255,255,255,.03)}
+#term-head .tv-sw-b.on{color:var(--txt);background:#1b1b1b;border-color:#2a2a2a;height:37px}
 #term-head .tv-sw-i{font:12.5px var(--mono);color:var(--dim)}
 #term-head .tv-sw-b.on .tv-sw-i{color:var(--amb)}
 #term-head .tv-sw-n{background:transparent;color:var(--dim);padding:0;min-width:0;font-size:11.5px}
-#term-head::after{content:"";width:1px;height:16px;background:#2c2925;margin:0 0 0 10px}
+#term-head.noside .tv-sw-b.on{background:#161616}
+#term-head::after{content:"";align-self:center;width:1px;height:16px;background:#2c2925;margin:0 0 0 12px}

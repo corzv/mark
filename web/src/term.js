@@ -167,6 +167,7 @@ function applySide() {
   q('[data-t="side"]').classList.toggle("on", T.side);
   // Terminal | Editor: which panel shows, as a switch whose back slides.
   q(".tv-sw").classList.toggle("ed", T.panel === "files");
+  if (T.head) T.head.classList.toggle("noside", !T.side);
   q('[data-t="panel-tabs"]').classList.toggle("on", T.panel === "tabs");
   q('[data-t="panel-files"]').classList.toggle("on", T.panel === "files");
   if (T.editor) renderFileTabs();
