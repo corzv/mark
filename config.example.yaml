@@ -46,7 +46,7 @@ chat:
 permissions:
   default: allow
   timeout: 10m
-  code_grace: 10m          # after someone confirms with their code, the next ones within this window don't ask again
+  code_grace: 10m          # after you or someone in the agenda confirms with a code, the next ones within this window don't ask again
   rules:
     # - tool: ^Bash$
     #   match: \bterraform\s+apply\b

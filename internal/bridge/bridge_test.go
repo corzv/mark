@@ -294,6 +294,39 @@ func TestApprovalTOTP(t *testing.T) {
 	}
 }
 
+func TestOwnerCodeGrace(t *testing.T) {
+	h := newHarness(t)
+	res := make(chan bool, 1)
+	go func() {
+		ok, _, _ := h.b.Approve(context.Background(), "Bash", map[string]any{"command": "rm -rf build"})
+		res <- ok
+	}()
+	h.waitMsg(t, "app autenticadora")
+	h.b.HandleIncoming(ownerText(h.code(t)))
+	if !<-res {
+		t.Fatal("valid TOTP did not approve")
+	}
+	// Within the grace window the next critical action passes without a code.
+	if ok, _, msg := h.b.Approve(context.Background(), "Bash", map[string]any{"command": "rm -rf dist"}); !ok {
+		t.Fatalf("grace did not apply: %s", msg)
+	}
+	h.waitMsg(t, "código de hace unos minutos")
+
+	// Not once the session read outside content.
+	h.b.mu.Lock()
+	h.b.tainted = true
+	h.b.mu.Unlock()
+	go func() {
+		ok, _, _ := h.b.Approve(context.Background(), "Bash", map[string]any{"command": "rm -rf out"})
+		res <- ok
+	}()
+	h.waitMsg(t, "Aprobación #2")
+	h.b.HandleIncoming(ownerText("no"))
+	if <-res {
+		t.Fatal("grace applied to a tainted session")
+	}
+}
+
 func TestThreeBadCodesKill(t *testing.T) {
 	h := newHarness(t)
 	res := make(chan bool, 1)

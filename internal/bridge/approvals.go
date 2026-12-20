@@ -18,6 +18,9 @@ import (
 
 const maxBadCodes = 3
 
+// ownerCode keys the owner's code grace next to the agenda's, whose ids start at 1.
+const ownerCode int64 = 0
+
 // Approve implements mcpserver.Host: Claude Code calls it before running a tool.
 func (b *Bridge) Approve(ctx context.Context, tool string, input map[string]any) (bool, map[string]any, string) {
 	b.mu.Lock()
@@ -61,6 +64,16 @@ func (b *Bridge) Approve(ctx context.Context, tool string, input map[string]any)
 	if needTOTP && b.verifier() == nil {
 		b.notify("error", "🔐 Bloqueé una acción crítica ("+dec.Reason+") porque no hay app autenticadora configurada. En la PC ejecuta `mark totp-setup`.")
 		return false, nil, "Blocked: this action needs the owner's authenticator code, which is not set up yet. Tell the owner and stop."
+	}
+
+	// Right after the owner confirmed with their code, the next critical steps of
+	// the same work don't ask again. Not when the session read outside content:
+	// that content could be what asks for the next step.
+	if needTOTP && !tainted && b.recentCode(ownerCode) {
+		detail := toolDetail(tool, input)
+		b.notify("note", "🔓 "+detail+" ("+dec.Reason+"): aprobada con tu código de hace unos minutos.")
+		b.Alerts.Send("Acción crítica aprobada", detail, true)
+		return true, input, ""
 	}
 
 	item := b.pending.Add(&pending.Item{
@@ -211,6 +224,7 @@ func (b *Bridge) tryResolve(text string) bool {
 				return true
 			}
 			b.resetBadCodes()
+			b.setCodeOK(ownerCode, true)
 			b.pending.Resolve(it.ID, pending.Response{Approved: true})
 			b.notify("note", fmt.Sprintf("✅ #%d aprobada.", it.ID))
 			return true
