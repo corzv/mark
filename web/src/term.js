@@ -216,8 +216,21 @@ function makeTab() {
   term.onBinary((d) => send(tab, Uint8Array.from(d, (c) => c.charCodeAt(0))));
   term.onResize(({ cols, rows }) => {
     // The console gets the size once the resize settles, not on every step of a drag.
-    clearTimeout(tab.sizeTimer);
-    tab.sizeTimer = setTimeout(() => { sendCtl(tab, { type: "resize", cols, rows }); setTimeout(() => redecorate(tab), 250); }, 120);
+    // Block marks hide until the console has repainted for the new width
+    // (no output for a moment), then go back on their lines.
+    clearTimeout(tab.sizeTimer); clearInterval(tab.settleTimer);
+    tab.el.classList.add("reflow");
+    tab.sizeTimer = setTimeout(() => {
+      sendCtl(tab, { type: "resize", cols, rows });
+      const sent = performance.now();
+      tab.settleTimer = setInterval(() => {
+        const now = performance.now();
+        if (now - sent < 250 || (now - (tab.outAt || 0) < 250 && now - sent < 2500)) return;
+        clearInterval(tab.settleTimer);
+        redecorate(tab);
+        tab.el.classList.remove("reflow");
+      }, 100);
+    }, 120);
     anchor(tab); redrawLater(tab);
   });
   term.onWriteParsed(() => { anchor(tab); tab.changed = true; });
@@ -316,7 +329,7 @@ function connect(tab) {
       if (ev.info) updateInfo(tab, ev.info, ev.type);
       return;
     }
-    tab.term.write(new Uint8Array(m.data));
+    tab.outAt = performance.now(); tab.term.write(new Uint8Array(m.data));
     if (tab.prevNext) {
       // Output from before Mark restarted: push it out of the screen, which the
       // new console clears, so it stays above in the scrollback.
@@ -543,6 +556,8 @@ function blocks(tab) {
       last.start = performance.now();
       const h = term.buffer.active.getLine(last.marker.line);
       last.header = h ? h.translateToString(true).trim() : ""; // to find the block again after a resize
+      const c = term.buffer.active.getLine(last.marker.line + 1); // and its command line under it, as folders repeat
+      last.cmd = c ? c.translateToString(true).trim().slice(0, 16) : "";
       if (tab.redrawing) { tab.redrawing = false; last.redraw = true; } else tab.ran = true; // something you ran: no more redraws
     } else if (kind === "D" && last && last.redraw) {
       // Mark's own redraw is not a block: the screen starts over, without marks.
@@ -598,13 +613,15 @@ function redecorate(tab) {
       if (i !== tab.blocks.length - 1) continue;
       found = buf.baseY + buf.cursorY - 1;
       y = found - 1;
-    } else for (; y >= 0; y--) if (text(y) === b.header) { found = y--; break; }
+    } else for (; y >= 0; y--) if (text(y) === b.header && (!b.cmd || text(y + 1).startsWith(b.cmd))) { found = y--; break; }
     if (found < 0) { b.lost = true; continue; }
     if (b.marker.isDisposed || b.marker.line !== found) {
       const m = term.registerMarker(found - (buf.baseY + buf.cursorY));
       if (m) { b.marker.dispose(); b.marker = m; }
     }
   }
+  // A block not found again loses its marks rather than showing them elsewhere.
+  for (const b of tab.blocks) if (b.lost) { for (const d of b.decos) d.dispose(); b.decos = []; }
   tab.blocks = tab.blocks.filter((b) => !b.lost && !b.marker.isDisposed);
   for (const b of tab.blocks) decorate(tab, b);
 }
@@ -656,7 +673,7 @@ function globalKey(e) {
 
 // zoom changes the terminals' type size (Ctrl+= / Ctrl+- / Ctrl+0, Ctrl+wheel),
 // between 9 and 26 px; the window itself never zooms.
-const FONT_SIZE = 16;
+const FONT_SIZE = 17;
 function zoom(k) {
   const was = load("mark.fontSize", FONT_SIZE);
   const s = k === "0" ? FONT_SIZE : Math.min(26, Math.max(9, was + (k === "-" ? -1 : 1)));

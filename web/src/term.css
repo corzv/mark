@@ -325,4 +325,4 @@ button.tv-chip.acct:hover{background:#1f1f1f;border-color:#4a4a4a}
 .hl-tab{display:inline-block;margin-left:8px;padding:0 5px;border:1px solid #3a3a3a;border-radius:4px;font:11px/16px var(--sans);color:#7a7a7a;vertical-align:1px}
 
 /* while a program runs, block marks (rules, durations) step aside */
-.tv-pane.busy .tv-blk,.tv-pane.busy .tv-dur{visibility:hidden}
+.tv-pane.busy .tv-blk,.tv-pane.busy .tv-dur,.tv-pane.reflow .tv-blk,.tv-pane.reflow .tv-dur{visibility:hidden}
