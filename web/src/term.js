@@ -403,7 +403,7 @@ async function openFile(path, line, col) {
 
 function renderTabs() {
   const list = q(".tv-vtabs");
-  if (!list) return;
+  if (!list || T.renaming) return;
   const f = T.filter.toLowerCase();
   list.innerHTML = T.order.filter((it) => it.kind === "file" || it.id).filter((it) => {
     const text = it.kind === "file" ? it.path : it.info.title + " " + it.info.cwd;
@@ -420,10 +420,11 @@ function renderTabs() {
     const inf = it.info, claude = inf.kind === "claude";
     const state = inf.state === "exited" ? `<span class="tv-st off" title="terminó"></span>` : inf.state === "running" ? `<span class="tv-st run" title="corriendo"></span>` : "";
     const wa = inf.remote === "whatsapp" ? `<span class="tv-wa" title="WhatsApp sigue esta sesión">wa</span>` : "";
-    return `<div class="tv-vtab${on ? " on" : ""}" data-item="t:${it.id}" role="tab" aria-selected="${on}" title="${esc(inf.cwd)}">
+    const color = TAB_COLORS[inf.color] || "";
+    return `<div class="tv-vtab${on ? " on" : ""}${color ? " colored" : ""}" data-item="t:${it.id}" role="tab" aria-selected="${on}" title="${esc(inf.cwd)}"${color ? ` style="--tc:${color}"` : ""}>
       <span class="tv-ico${claude ? " cl" : ""}">${claude ? "✻" : "&gt;_"}</span>
-      <span class="tv-vt"><span class="tv-vn">${esc(inf.title)}${wa}</span><span class="tv-vp">${esc(tilde(inf.cwd))}</span></span>
-      ${state}<span class="tv-x" data-close="t:${it.id}" aria-label="Cerrar">×</span></div>`;
+      <span class="tv-vt"><span class="tv-vn">${inf.pinned ? `<span class="tv-pin" title="Fijada">📌</span>` : ""}${esc(inf.title)}${wa}</span><span class="tv-vp">${esc(tilde(inf.cwd))}</span></span>
+      ${state}<span class="tv-more" data-tmenu="t:${it.id}" title="Más opciones">⋮</span><span class="tv-x" data-close="t:${it.id}" aria-label="Cerrar">×</span></div>`;
   }).join("");
 }
 
@@ -1009,12 +1010,12 @@ function openFind() {
 // ---------- menus ----------
 function menu(x, y, items) {
   const m = T.root.querySelector(".tv-menu");
-  m.innerHTML = items.map((it, i) => it === "-" ? `<div class="tv-msep"></div>` : `<button data-mi="${i}">${it.label}${it.hint ? `<span class="dim">${it.hint}</span>` : ""}</button>`).join("");
+  m.innerHTML = items.map((it, i) => it === "-" ? `<div class="tv-msep"></div>` : it.html ? `<div class="tv-mrow" data-mi="${i}">${it.html}</div>` : `<button data-mi="${i}">${it.label}${it.hint ? `<span class="dim">${it.hint}</span>` : ""}</button>`).join("");
   m.hidden = false;
   const r = m.getBoundingClientRect();
   m.style.left = Math.min(x, innerWidth - r.width - 8) + "px";
   m.style.top = Math.min(y, innerHeight - r.height - 8) + "px";
-  m.onclick = (e) => { const b = e.target.closest("[data-mi]"); if (!b) return; m.hidden = true; items[+b.dataset.mi].run(); };
+  m.onclick = (e) => { const b = e.target.closest("[data-mi]"); if (!b) return; m.hidden = true; items[+b.dataset.mi].run(e); };
   setTimeout(() => document.addEventListener("mousedown", function off(e) { if (!m.contains(e.target)) { m.hidden = true; document.removeEventListener("mousedown", off); } }), 0);
 }
 
@@ -1046,9 +1047,99 @@ function paneMenu(tab, e) {
   ]);
 }
 
+// rename edits a tab's name in place, as Warp does: Enter keeps it, Esc
+// cancels, clicking elsewhere keeps it.
+// ---------- the tab menu (Warp's) ----------
+const TAB_COLORS = { red: "#e5484d", green: "#30a46c", yellow: "#e5a50a", blue: "#3e7bfa", magenta: "#c34fd6", gray: "#7d8a87" };
+
+function tabMenu(tab, x, y) {
+  const terms = T.order.filter((it) => it.kind === "term");
+  const i = T.order.indexOf(tab);
+  const dots = `<span class="tv-dots"><button data-color="" title="Sin color">⃠</button>${Object.entries(TAB_COLORS).map(([k, c]) => `<button data-color="${k}" style="background:${c}"${tab.info.color === k ? ' class="on"' : ""} title="${k}"></button>`).join("")}</span>`;
+  menu(x, y, [
+    { label: tab.info.pinned ? "Desfijar pestaña" : "Fijar pestaña", run: () => look(tab, { pinned: !tab.info.pinned }) },
+    "-",
+    { label: "Copiar nombre", run: () => navigator.clipboard.writeText(tab.info.title) },
+    { label: "Copiar carpeta", run: () => navigator.clipboard.writeText(tab.info.cwd) },
+    "-",
+    { label: "Renombrar pestaña", hint: "doble clic", run: () => rename(tab) },
+    { label: "Mover arriba", run: () => moveTab(tab, -1) },
+    { label: "Mover abajo", run: () => moveTab(tab, 1) },
+    "-",
+    tab.info.remote === "whatsapp"
+      ? { label: "Dejar de seguirla por WhatsApp", run: () => follow(tab, false) }
+      : { label: "Seguirla por WhatsApp", hint: "me voy", run: () => follow(tab, true) },
+    { label: "Nueva terminal aquí", run: () => newTab({ cwd: tab.info.cwd }) },
+    { label: "Claude Code aquí", run: () => newTab({ kind: "claude", cwd: tab.info.cwd }) },
+    "-",
+    { label: "Cerrar pestaña", hint: "Ctrl+Shift+W", run: () => closeItem(tab) },
+    { label: "Cerrar las demás", run: () => terms.filter((t) => t !== tab && !t.info.pinned).forEach(closeItem) },
+    { label: "Cerrar las de abajo", run: () => T.order.slice(i + 1).filter((t) => t.kind === "term" && !t.info.pinned).forEach(closeItem) },
+    "-",
+    { html: dots, run: (e) => { const b = e.target.closest("[data-color]"); if (b) look(tab, { color: b.dataset.color }); } },
+  ]);
+}
+
+// look sets a tab's color or pin; pinned tabs go to the top of the list.
+function look(tab, change) {
+  Object.assign(tab.info, change);
+  if ("pinned" in change) sortPinned();
+  renderTabs();
+  post(`/api/term/${tab.id}/look`, change).catch(() => {});
+}
+
+function sortPinned() {
+  const pinned = T.order.filter((it) => it.kind === "term" && it.info.pinned);
+  T.order = [...pinned, ...T.order.filter((it) => !pinned.includes(it))];
+  sendOrder();
+}
+
+function moveTab(tab, dir) {
+  const i = T.order.indexOf(tab), j = i + dir;
+  if (j < 0 || j >= T.order.length) return;
+  const other = T.order[j];
+  if (other.kind === "term" && !!other.info.pinned !== !!tab.info.pinned) return; // pinned ones stay on top
+  [T.order[i], T.order[j]] = [T.order[j], T.order[i]];
+  renderTabs();
+  sendOrder();
+}
+
+function sendOrder() {
+  post("/api/term/order", { ids: T.order.filter((it) => it.kind === "term" && it.id).map((t) => t.id) }).catch(() => {});
+}
+
 function rename(tab) {
-  const name = prompt("Nombre de la pestaña", tab.info.title);
-  if (name && name.trim()) post(`/api/term/${tab.id}/title`, { text: name.trim() }).catch(() => {});
+  if (!tab || tab.kind !== "term") return;
+  const name = q(`[data-item="t:${tab.id}"] .tv-vn`);
+  if (!name) return;
+  T.renaming = tab.id; // the list is not redrawn under the field
+  const input = document.createElement("input");
+  input.className = "tv-rename";
+  input.value = tab.info.title;
+  input.spellcheck = false;
+  name.replaceWith(input);
+  input.focus(); input.select();
+  let done = false;
+  const finish = (keep) => {
+    if (done) return;
+    done = true;
+    T.renaming = null;
+    const v = input.value.trim();
+    if (keep && v && v !== tab.info.title) {
+      tab.info.title = v;
+      post(`/api/term/${tab.id}/title`, { text: v }).catch(() => {});
+    }
+    renderTabs();
+    focusInput();
+  };
+  input.addEventListener("keydown", (e) => {
+    e.stopPropagation();
+    if (e.key === "Enter") { e.preventDefault(); finish(true); }
+    if (e.key === "Escape") { e.preventDefault(); finish(false); }
+  });
+  input.addEventListener("blur", () => finish(true));
+  input.addEventListener("click", (e) => e.stopPropagation());
+  input.addEventListener("dblclick", (e) => e.stopPropagation());
 }
 
 let toastTimer;
@@ -1065,9 +1156,10 @@ function toast(msg, ok) {
 // ---------- wiring ----------
 function wire() {
   T.root.addEventListener("click", (e) => {
-    const t = e.target.closest("[data-t],[data-item],[data-close],[data-place],[data-unpin],[data-cd],[data-here],.tv-row");
+    const t = e.target.closest("[data-t],[data-tmenu],[data-item],[data-close],[data-place],[data-unpin],[data-cd],[data-here],.tv-row");
     if (!t) return;
     if (t.dataset.close) { e.stopPropagation(); return closeItem(itemById(t.dataset.close)); }
+    if (t.dataset.tmenu) { e.stopPropagation(); const r = t.getBoundingClientRect(); return tabMenu(itemById(t.dataset.tmenu), r.left, r.bottom + 4); }
     if (t.dataset.item) return activate(itemById(t.dataset.item));
     if (t.dataset.unpin) { e.stopPropagation(); T.places = T.places.filter((p) => p !== t.dataset.unpin); save("mark.places", T.places); return renderPlaces(); }
     if (t.dataset.place) { T.follow = false; return browse(t.dataset.place); }
@@ -1107,7 +1199,7 @@ function wire() {
     const el = e.target.closest("[data-item^='t:']");
     if (!el) return;
     e.preventDefault();
-    paneMenu(itemById(el.dataset.item), e);
+    tabMenu(itemById(el.dataset.item), e.clientX, e.clientY);
   });
   q(".tv-tree").addEventListener("contextmenu", (e) => {
     const row = e.target.closest(".tv-row[data-path]");

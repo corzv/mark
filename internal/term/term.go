@@ -62,6 +62,10 @@ type Info struct {
 	Account string `json:"account,omitempty"`
 	// Remote is who else drives it right now: "" or "whatsapp".
 	Remote string `json:"remote,omitempty"`
+	// Color, Pinned and Order are how the tab shows in the list (kept across restarts).
+	Color  string `json:"color,omitempty"`
+	Pinned bool   `json:"pinned,omitempty"`
+	Order  int    `json:"order"`
 	Cols   int    `json:"cols"`
 	Rows   int    `json:"rows"`
 }
@@ -92,6 +96,9 @@ type Spec struct {
 	Claude, Account string
 	// Prev is output from before (a restored tab) shown above the new console.
 	Prev []byte
+	// Color and Pinned carry a restored tab's look.
+	Color  string
+	Pinned bool
 }
 
 // Manager owns the open terminals.
@@ -209,7 +216,7 @@ func (m *Manager) Create(spec Spec) (*Session, error) {
 	s := &Session{m: m, p: p, subs: map[chan Msg]struct{}{}, done: make(chan struct{}), screen: vt10x.New(vt10x.WithSize(cols, rows)),
 		key: newKey(), prev: spec.Prev,
 		in: Info{ID: id, Title: title, Kind: kind, Shell: shellName, Cwd: cwd, Started: time.Now(), LastOutput: time.Now(),
-			Claude: spec.Claude, Account: spec.Account, Cols: cols, Rows: rows}}
+			Claude: spec.Claude, Account: spec.Account, Cols: cols, Rows: rows, Color: spec.Color, Pinned: spec.Pinned, Order: m.next * 10}}
 	m.mu.Lock()
 	m.terms[id] = s
 	m.mu.Unlock()
@@ -248,7 +255,7 @@ func (m *Manager) List() []Info {
 	for _, s := range all {
 		out = append(out, s.Info())
 	}
-	sort.Slice(out, func(i, j int) bool { a, _ := strconv.Atoi(out[i].ID); b, _ := strconv.Atoi(out[j].ID); return a < b })
+	sort.Slice(out, func(i, j int) bool { return listedBefore(out[i], out[j]) })
 	return out
 }
 
@@ -403,6 +410,33 @@ func (s *Session) feedScreen(f func()) {
 		}
 	}()
 	f()
+}
+
+// SetLook changes the tab's color and pin (nil: unchanged).
+func (s *Session) SetLook(color *string, pinned *bool) {
+	s.mu.Lock()
+	if color != nil {
+		s.in.Color = *color
+	}
+	if pinned != nil {
+		s.in.Pinned = *pinned
+	}
+	s.mu.Unlock()
+	s.emit("title")
+}
+
+// Reorder sets the tabs' order as the list shows it (ids, top to bottom).
+func (m *Manager) Reorder(ids []string) {
+	m.mu.Lock()
+	for i, id := range ids {
+		if s := m.terms[id]; s != nil {
+			s.mu.Lock()
+			s.in.Order = i
+			s.mu.Unlock()
+		}
+	}
+	m.saveLater()
+	m.mu.Unlock()
 }
 
 // SetTitle renames the tab.

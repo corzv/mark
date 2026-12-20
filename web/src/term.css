@@ -41,6 +41,7 @@
 .tv-ico.cl{background:#e8805a;color:#fff;font-size:15px}
 .tv-vt{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
 .tv-vn{display:flex;align-items:center;gap:6px;font:500 13.5px var(--sans);color:var(--tt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tv-rename{width:100%;height:22px;margin:-2px 0 -1px -4px;padding:0 4px;border:1px solid #4a7fd6;border-radius:4px;background:#121212;color:var(--tt);font:500 13.5px var(--sans);outline:none}
 .tv-vp{font:12px var(--sans);color:var(--tm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tv-st{width:7px;height:7px;border-radius:50%;flex:none}
 .tv-st.run{background:var(--amb);animation:tvpulse 1.2s ease-in-out infinite}
@@ -48,7 +49,17 @@
 @keyframes tvpulse{50%{opacity:.35}}
 .tv-wa{font:600 9.5px var(--mono);color:#0b0a09;background:var(--grn);border-radius:3px;padding:1px 4px}
 .tv-x{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:5px;color:var(--td);font-size:15px;line-height:1;cursor:pointer;flex:none;opacity:0}
-.tv-vtab:hover .tv-x,.tv-place:hover .tv-x{opacity:1}
+.tv-vtab:hover .tv-x,.tv-place:hover .tv-x,.tv-vtab:hover .tv-more{opacity:1}
+.tv-more{display:inline-flex;align-items:center;justify-content:center;width:18px;height:20px;border-radius:5px;color:var(--td);font-size:14px;cursor:pointer;opacity:0;flex:none}
+.tv-more:hover{background:#333;color:var(--tt)}
+.tv-vtab.colored{box-shadow:inset 3px 0 0 var(--tc)}
+.tv-vtab.colored .tv-ico{background:color-mix(in srgb,var(--tc) 35%,#2c2c2c);color:#fff}
+.tv-pin{font-size:10px;margin-right:2px}
+.tv-mrow{padding:6px 8px}
+.tv-dots{display:flex;gap:8px;align-items:center}
+.tv-menu .tv-dots button{width:18px;height:18px;min-width:0;border-radius:50%;border:2px solid transparent;padding:0;cursor:pointer;color:#aaa;font-size:14px;line-height:1;justify-content:center}
+.tv-menu .tv-dots button.on{border-color:#fff}
+.tv-menu .tv-dots button:hover{transform:scale(1.15)}
 .tv-x:hover{background:#333;color:var(--tt)}
 .tv-x.dirty{opacity:1;color:var(--tt);font-size:11px}
 .tv-vtab.file{min-height:46px}

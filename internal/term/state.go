@@ -33,7 +33,20 @@ type SavedTab struct {
 	Title   string    `json:"title"`
 	Claude  string    `json:"claude,omitempty"`
 	Account string    `json:"account,omitempty"`
+	Color   string    `json:"color,omitempty"`
+	Pinned  bool      `json:"pinned,omitempty"`
 	Saved   time.Time `json:"saved"`
+}
+
+// listedBefore is the tab list's order: pinned first, then as arranged.
+func listedBefore(a, b Info) bool {
+	if a.Pinned != b.Pinned {
+		return a.Pinned
+	}
+	if a.Order != b.Order {
+		return a.Order < b.Order
+	}
+	return idLess(a.ID, b.ID)
 }
 
 // Dir is a folder you worked in.
@@ -96,7 +109,7 @@ func (m *Manager) saveState() {
 		all = append(all, s)
 	}
 	m.mu.Unlock()
-	sort.Slice(all, func(i, j int) bool { return idLess(all[i].Info().ID, all[j].Info().ID) })
+	sort.Slice(all, func(i, j int) bool { return listedBefore(all[i].Info(), all[j].Info()) })
 	var tabs []SavedTab
 	for _, s := range all {
 		in := s.Info()
@@ -104,7 +117,7 @@ func (m *Manager) saveState() {
 			continue
 		}
 		tabs = append(tabs, SavedTab{Key: s.key, Kind: in.Kind, Shell: in.Shell, Cwd: in.Cwd, Title: in.Title,
-			Claude: in.Claude, Account: in.Account, Saved: time.Now()})
+			Claude: in.Claude, Account: in.Account, Color: in.Color, Pinned: in.Pinned, Saved: time.Now()})
 	}
 	m.mu.Lock()
 	m.st.Tabs = tabs
@@ -164,7 +177,7 @@ func (m *Manager) Saved() []SavedTab {
 // RestoreSpec turns a saved shell tab into what reopens it: its folder and
 // shell, and its earlier output above, under a line with when it was.
 func (m *Manager) RestoreSpec(t SavedTab, cols, rows int) Spec {
-	spec := Spec{Kind: t.Kind, Shell: t.Shell, Cwd: t.Cwd, Title: t.Title, Cols: cols, Rows: rows, Claude: t.Claude, Account: t.Account}
+	spec := Spec{Kind: t.Kind, Shell: t.Shell, Cwd: t.Cwd, Title: t.Title, Cols: cols, Rows: rows, Claude: t.Claude, Account: t.Account, Color: t.Color, Pinned: t.Pinned}
 	if st, err := os.Stat(t.Cwd); err != nil || !st.IsDir() {
 		spec.Cwd = "" // the folder is gone: the start folder
 	}

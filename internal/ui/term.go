@@ -32,6 +32,8 @@ func (s *Server) routeTerms(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/term/{id}/ws", s.termWS)
 	mux.HandleFunc("POST /api/term/{id}/follow", s.termFollow)
 	mux.HandleFunc("POST /api/term/{id}/shown", s.termShown)
+	mux.HandleFunc("POST /api/term/{id}/look", s.termLook)
+	mux.HandleFunc("POST /api/term/order", s.termOrder)
 	mux.HandleFunc("POST /api/hook/terminal", s.termHook)
 	mux.HandleFunc("GET /api/fs/list", s.fsList)
 	mux.HandleFunc("GET /api/fs/read", s.fsRead)
@@ -207,6 +209,46 @@ func (s *Server) termInput(w http.ResponseWriter, r *http.Request) {
 		err = sess.Paste(in.Text)
 	}
 	writeJSON(w, map[string]bool{"ok": err == nil}, err)
+}
+
+// termLook sets a tab's color or pin.
+func (s *Server) termLook(w http.ResponseWriter, r *http.Request) {
+	m := s.terms(w)
+	if m == nil {
+		return
+	}
+	sess := m.Get(r.PathValue("id"))
+	var in struct {
+		Color  *string `json:"color"`
+		Pinned *bool   `json:"pinned"`
+	}
+	if sess == nil || json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&in) != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	if in.Color != nil && len(*in.Color) > 16 {
+		http.Error(w, "bad color", http.StatusBadRequest)
+		return
+	}
+	sess.SetLook(in.Color, in.Pinned)
+	writeJSON(w, sess.Info(), nil)
+}
+
+// termOrder keeps the order the tabs were arranged in.
+func (s *Server) termOrder(w http.ResponseWriter, r *http.Request) {
+	m := s.terms(w)
+	if m == nil {
+		return
+	}
+	var in struct {
+		IDs []string `json:"ids"`
+	}
+	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&in) != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	m.Reorder(in.IDs)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // termShown keeps what the window draws for a terminal, to open it again after
