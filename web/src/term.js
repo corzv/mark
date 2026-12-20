@@ -111,8 +111,7 @@ function layout() {
           <button class="tv-ib" data-t="newdir" title="Carpeta nueva">${li("folderplus", 16)}</button></div>
         <div class="tv-root"><span class="tv-rootname" title=""></span><span class="tv-sp"></span>
           <button class="tv-ib" data-t="refresh" title="Refrescar">${li("refresh", 14)}</button>
-          <button class="tv-ib" data-t="collapse" title="Colapsar todo">${li("collapse", 14)}</button>
-          <button class="tv-ib" data-t="up" title="Subir una carpeta">${li("up", 14)}</button></div>
+          <button class="tv-ib" data-t="collapse" title="Colapsar todo">${li("collapse", 14)}</button></div>
         <div class="tv-tree" role="tree" tabindex="0"></div>
         <div class="tv-hits" hidden role="listbox"></div>
       </div>
@@ -1458,7 +1457,6 @@ function wire() {
       case "newdir": return create(true);
       case "refresh": return refreshTree(true);
       case "collapse": T.open = new Set(); save("mark.tree.open", []); return browse(T.browse);
-      case "up": { const p = T.browse && T.browse.replace(/[\\/]+$/, "").replace(/[\\/][^\\/]+$/, ""); if (p && p !== T.browse) { T.follow = false; browse(/^[A-Za-z]:$/.test(p) ? p + "\\" : p); } return; }
       case "findx": q(".tv-find").hidden = true; return focusActive();
     }
   });
