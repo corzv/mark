@@ -848,7 +848,12 @@ func (s *Server) open(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "es un programa o script: no se abre con un clic", http.StatusForbidden)
 			return
 		}
-		in.Target = p
+		open := openLocal
+		if s.OpenLocal != nil {
+			open = s.OpenLocal
+		}
+		writeJSON(w, map[string]bool{"ok": true}, open(p))
+		return
 	}
 	if s.Open == nil {
 		http.Error(w, "unavailable", http.StatusServiceUnavailable)

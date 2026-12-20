@@ -100,8 +100,10 @@ type Server struct {
 	// Terms are the window's terminals; Claude opens one running Claude Code.
 	Terms  *term.Manager
 	Claude func(term.Spec) (*term.Session, error)
-	// Open shows a web link in the default browser.
-	Open func(target string) error
+	// Open shows a web link in the default browser; OpenLocal opens a file in
+	// its default app (nil: the system's, as Explorer does).
+	Open      func(target string) error
+	OpenLocal func(path string) error
 	// Hook answers a Claude Code hook from a terminal (`mark hook terminal`).
 	Hook func(ctx context.Context, id string, body []byte) ([]byte, error)
 	// Follow lets WhatsApp follow terminal id, or stops following when on is false.

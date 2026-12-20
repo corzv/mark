@@ -383,7 +383,7 @@ async function closeItem(item) {
 // Files that are not text open in their default app (Windows decides which).
 const NOT_TEXT = /\.(png|jpe?g|gif|webp|bmp|ico|tiff?|svgz|heic|avif|pdf|mp4|mov|avi|mkv|webm|mp3|wav|ogg|flac|m4a|zip|7z|rar|gz|tar|docx?|xlsx?|pptx?|odt|ods|psd|ai|fig|sketch|ttf|otf|woff2?|exe|msi|dll)$/i;
 function openOutside(path) {
-  post("/api/open", { target: path }).then(() => toast("Abierto con la app predeterminada.", true)).catch((e) => toast("No se pudo abrir: " + e.message));
+  post("/api/open", { target: path }).catch((e) => toast("No se pudo abrir: " + e.message));
 }
 
 async function openFile(path, line, col) {

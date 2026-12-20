@@ -39,7 +39,8 @@ func TestOpenFilesButNotPrograms(t *testing.T) {
 	os.WriteFile(img, []byte{0x89, 'P', 'N', 'G'}, 0o644)
 	os.WriteFile(exe, []byte("MZ"), 0o644)
 	var opened []string
-	s := &Server{Open: func(target string) error { opened = append(opened, target); return nil }}
+	rec := func(target string) error { opened = append(opened, target); return nil }
+	s := &Server{Open: rec, OpenLocal: rec}
 	call := func(target string) int {
 		body, _ := json.Marshal(map[string]string{"target": target})
 		rec := httptest.NewRecorder()
