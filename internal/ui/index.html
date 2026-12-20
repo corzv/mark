@@ -698,7 +698,7 @@ function replies(run) {
 // ---------- top and status line ----------
 function renderFrame() {
   const b = S.bridge, sys = S.system || {}, t = S.today || {};
-  setHTML($("crumb"), `<button class="crumb${popKind === "acc" ? " open" : ""}" data-pop="acc" aria-label="Cuenta de Claude: ${esc(b.account)}. Cambiar o agregar">${glyph("claude", 13, true, false)}<span>${esc(b.account)}</span>${ic("chev", DIM, 12)}</button>${ic("chr", OFF, 13)}<button class="crumb${popKind === "proj" ? " open" : ""}" data-pop="proj" aria-label="Proyecto: ${esc(b.project)}. Cambiar">${ic("folder", DIM, 13)}<span style="color:${TXT}">${esc(b.project)}</span>${ic("chev", DIM, 12)}</button>`);
+  setHTML($("crumb"), `<button class="crumb${popKind === "acc" ? " open" : ""}" data-pop="acc" aria-label="Cuenta de Claude: ${esc(b.account)}. Cambiar o agregar">${glyph("claude", 13, true, false)}<span>${esc(b.account)}</span>${ic("chev", DIM, 12)}</button>${view === "terminal" ? "" : `${ic("chr", OFF, 13)}<button class="crumb${popKind === "proj" ? " open" : ""}" data-pop="proj" aria-label="Proyecto: ${esc(b.project)}. Cambiar">${ic("folder", DIM, 13)}<span style="color:${TXT}">${esc(b.project)}</span>${ic("chev", DIM, 12)}</button>`}`);
   setHTML($("prompt-proj"), esc(b.project) + pm(AMB, 11));
   const appr = (b.pending || []).length;
   let right = "";
