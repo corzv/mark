@@ -1415,7 +1415,7 @@ function paneMenu(tab, e) {
 // cancels, clicking elsewhere keeps it.
 // ---------- the tab menu (Warp's) ----------
 const COLOR_NAME = { red: "Rojo", orange: "Naranja", yellow: "Amarillo", green: "Verde", blue: "Azul", magenta: "Morado", gray: "Gris" };
-const TAB_COLORS = { red: "#d9605b", orange: "#e08f4a", yellow: "#d9bd52", green: "#62b874", blue: "#5f8ee0", magenta: "#a57ae0", gray: "#808c8a" };
+const TAB_COLORS = { red: "#c4605c", orange: "#c98a4e", yellow: "#c4ad5a", green: "#6aa874", blue: "#6588c4", magenta: "#9a7cc6", gray: "#7d8a87" };
 
 function tabMenu(tab, x, y) {
   const terms = T.order.filter((it) => it.kind === "term");
