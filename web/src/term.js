@@ -1384,12 +1384,13 @@ function paneMenu(tab, e) {
 // rename edits a tab's name in place, as Warp does: Enter keeps it, Esc
 // cancels, clicking elsewhere keeps it.
 // ---------- the tab menu (Warp's) ----------
-const TAB_COLORS = { red: "#e5484d", green: "#30a46c", yellow: "#e5a50a", blue: "#3e7bfa", magenta: "#c34fd6", gray: "#7d8a87" };
+const COLOR_NAME = { red: "Rojo", orange: "Naranja", yellow: "Amarillo", green: "Verde", blue: "Azul", magenta: "Morado", gray: "Gris" };
+const TAB_COLORS = { red: "#c4605c", orange: "#c98a4e", yellow: "#c4ad5a", green: "#6aa874", blue: "#6588c4", magenta: "#9a7cc6", gray: "#7d8a87" };
 
 function tabMenu(tab, x, y) {
   const terms = T.order.filter((it) => it.kind === "term");
   const i = T.order.indexOf(tab);
-  const dots = `<span class="tv-dots"><button data-color="" title="Sin color">⃠</button>${Object.entries(TAB_COLORS).map(([k, c]) => `<button data-color="${k}" style="background:${c}"${tab.info.color === k ? ' class="on"' : ""} title="${k}"></button>`).join("")}</span>`;
+  const dots = `<span class="tv-dots"><button data-color="" title="Sin color">⃠</button>${Object.entries(TAB_COLORS).map(([k, c]) => `<button data-color="${k}" style="background:${c}"${tab.info.color === k ? ' class="on"' : ""} title="${COLOR_NAME[k] || k}"></button>`).join("")}</span>`;
   menu(x, y, [
     { label: tab.info.pinned ? "Desfijar pestaña" : "Fijar pestaña", run: () => look(tab, { pinned: !tab.info.pinned }) },
     "-",

@@ -242,20 +242,21 @@ main{position:relative;min-height:0}
 .swt b{display:block;font:600 13px var(--sans);color:var(--txt);margin-bottom:3px}
 
 /* splash */
-#splash{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(760px 360px at 50% 34%,rgba(232,184,106,.11),rgba(232,184,106,0) 70%),var(--bg);transition:opacity .35s}
+#splash{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--bg);transition:opacity .35s;font:13px var(--mono)}
+@keyframes spglow{50%{opacity:.55}}
+.sp-ic{image-rendering:pixelated;animation:spglow 1.6s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.sp-ic{animation:none}}
+.sp-t{margin-top:22px;letter-spacing:.04em;color:#eeebe5}
+#boot{margin-top:8px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px;color:#8a857c}
+#boot .w{color:#e9cf9f}#boot .b{color:#f08080}
 #splash.gone{opacity:0;pointer-events:none}
 /* The way in: a key like the app icon. Graphite face, darker lip below, and the amber bar that glows. */
-.enter{position:relative;display:inline-flex;align-items:center;gap:10px;height:52px;padding:0 24px 6px;font:500 14px var(--sans);color:#f2ede3;background:linear-gradient(180deg,#25221e,#1b1916);border:1px solid #3a342c;border-radius:11px;box-shadow:0 0 0 1px #000,inset 0 1px 0 rgba(255,255,255,.07),0 5px 0 #0f0e0c,0 14px 30px -10px rgba(0,0,0,.8);cursor:pointer;transition:transform .08s,box-shadow .08s,border-color .15s}
-.enter::after{content:"";position:absolute;left:50%;bottom:9px;width:22px;height:3px;margin-left:-11px;background:var(--amb);box-shadow:0 0 10px 2px rgba(232,184,106,.45);transition:box-shadow .15s,width .15s,margin .15s}
-.enter:hover{border-color:#4a4237}
-.enter:hover::after{width:30px;margin-left:-15px;box-shadow:0 0 14px 3px rgba(232,184,106,.65)}
-.enter:active{transform:translateY(3px);box-shadow:0 0 0 1px #000,inset 0 1px 0 rgba(255,255,255,.07),0 2px 0 #0f0e0c,0 8px 20px -10px rgba(0,0,0,.8)}
+.enter{margin-top:34px;height:34px;padding:0 22px;font:500 13px var(--sans);color:#eeebe5;background:transparent;border:1px solid #3a352e;border-radius:8px;cursor:pointer;transition:background .12s,border-color .12s}
+.enter:hover{background:#171512;border-color:#4a443b}
+.enter:active{background:#1d1a16}
 .enter:focus-visible{outline:2px solid var(--amb);outline-offset:4px}
 .enter .i{color:var(--mut)}
-.enter-or{font:12px var(--mono);color:var(--dim);display:inline-flex;align-items:center;gap:8px}
-#splash .hi{font:400 24px/1 var(--px);letter-spacing:.3em;color:var(--amb);text-shadow:3px 3px 0 #5a4220}
-#splash .ok{margin-top:34px;font:400 16px/1 var(--px);letter-spacing:.22em}
-#boot{width:min(700px,calc(100% - 80px));margin-top:48px}
+.enter-or{margin-top:12px;font:11.5px var(--mono);color:#6f6a62;display:inline-flex;align-items:center;gap:8px}
 .bl{display:grid;grid-template-columns:76px 26px 140px minmax(0,1fr) auto;align-items:center;min-height:30px;font:12.5px var(--mono)}
 .bl>span:nth-child(4){color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:12px}
 
@@ -587,14 +588,11 @@ main{position:relative;min-height:0}
 <div id="dlg" class="gone" role="dialog" aria-modal="true"><div class="card" id="dlg-card"></div></div>
 
 <div id="splash" class="gone">
-  <div class="hi">BIENVENIDO A</div>
-  <div id="splash-wm" style="margin-top:30px"></div>
-  <div class="ok" id="splash-ok">ACCESO CONCEDIDO. ¡DISFRUTA!<span class="cur" style="margin-left:10px;width:10px"></span></div>
+  <img src="/icon.png" width="96" height="96" alt="Mark" class="sp-ic">
+  <div class="sp-t">Mark está listo</div>
   <div id="boot"></div>
-  <div style="margin-top:44px;display:flex;flex-direction:column;align-items:center;gap:16px">
-    <button class="enter" data-enter>Entrar<svg class="i" style="width:15px;height:15px;stroke-width:2"><use href="#i-arrow"/></svg></button>
-    <span class="enter-or">o presiona <span class="k">Intro</span></span>
-  </div>
+  <button class="enter" data-enter>Entrar</button>
+  <span class="enter-or">o presiona <span class="k">Intro</span></span>
 </div>
 
 <script src="/assets/term.js"></script>
@@ -1182,14 +1180,14 @@ function hoursBar(hours) {
 
 // ---------- splash ----------
 function renderSplash() {
+  // One line, like the loading page: how many services are up, then only the
+  // ones that need a look (a warning or a failure), one line each.
   const svcs = (S.system && S.system.services) || [];
-  const ready = svcs.filter((s) => s.state === "ok").length, total = svcs.filter((s) => s.state !== "off").length;
-  const rows = svcs.map((s) => {
-    const key = s.key || s.name, col = s.state === "ok" ? GRN : SC[s.state] || OFF;
-    const word = { ok: "listo", warn: "aviso", bad: "falla", off: "apagado" }[s.state] || s.state;
-    return `<div class="bl"><span style="display:inline-flex;align-items:center;gap:8px;color:${col}">${led(col, s.state !== "off")}${word}</span>${glyph(key, 15, s.state !== "off", false)}<span>${esc(SVC_NAME[key] || s.name)}</span><span style="${s.state === "warn" ? "color:#e9cf9f" : ""}">${esc(s.detail)}</span><span class="dim">${esc(s.since || "")}</span></div>`;
-  }).join("");
-  setHTML($("boot"), `<div style="display:flex;align-items:center;gap:14px;margin-bottom:12px"><span class="cap">Arranque</span><span style="flex:1;min-width:0;overflow:hidden">${cells(total ? ready / total * 100 : 0, 64, 6, 8, 2, AMB)}</span><span class="m" style="font-size:12px">${ready} de ${total} listos</span></div><div style="border-top:1px solid var(--line);padding-top:8px">${rows}</div>`);
+  const on = svcs.filter((s) => s.state !== "off"), ready = on.filter((s) => s.state === "ok").length;
+  const odd = svcs.filter((s) => s.state === "warn" || s.state === "bad")
+    .map((s) => `<div class="${s.state === "bad" ? "b" : "w"}">${esc(SVC_NAME[s.key || s.name] || s.name)}: ${esc(s.detail)}</div>`).join("");
+  setHTML($("boot"), `<div>${ready === on.length ? "Todo en línea" : `${ready} de ${on.length} servicios listos`}</div>${odd}`);
+  $("splash").querySelector(".sp-t").textContent = ready === on.length ? "Mark está listo" : "Mark está encendido";
 }
 function hideSplash() { $("splash").classList.add("gone"); clearTimeout(splashTimer); if (view === "terminal" && window.MarkTerm) MarkTerm.show(); }
 function showSplash() { $("splash").classList.remove("gone"); if (S) renderSplash(); }
@@ -1745,7 +1743,6 @@ window.addEventListener("resize", () => { fitBoard(); renderTimeline(); });
 
 // ---------- start ----------
 $("home").innerHTML = monogram(16, "#0b0a09");
-$("splash-wm").innerHTML = wordmark(150, "#f6f1e7", "#c98f3a", 2, ["rgba(232,184,106,.30)", 26]);
 document.querySelectorAll(".pm").forEach((el) => (el.innerHTML = pm(AMB, el.closest(".howto") ? 10 : 11)));
 const first = location.hash.slice(1);
 if (VIEWS.includes(first)) show(first);

@@ -58,11 +58,11 @@
 .tv-more{display:inline-flex;align-items:center;justify-content:center;width:18px;height:20px;border-radius:5px;color:var(--td);font-size:14px;cursor:pointer;opacity:0;flex:none}
 .tv-more:hover{background:#333;color:var(--tt)}
 /* a colored tab is tinted whole, as in Warp */
-.tv .tv-vtab.colored{background:color-mix(in srgb,var(--tc) 32%,transparent);border-color:color-mix(in srgb,var(--tc) 60%,transparent)}
-.tv .tv-vtab.colored:hover{background:color-mix(in srgb,var(--tc) 40%,transparent)}
-.tv .tv-vtab.colored.on{background:color-mix(in srgb,var(--tc) 48%,transparent);border-color:color-mix(in srgb,var(--tc) 85%,#fff 0%)}
+.tv .tv-vtab.colored{background:color-mix(in srgb,var(--tc) 16%,transparent);border-color:color-mix(in srgb,var(--tc) 34%,transparent)}
+.tv .tv-vtab.colored:hover{background:color-mix(in srgb,var(--tc) 21%,transparent)}
+.tv .tv-vtab.colored.on{background:color-mix(in srgb,var(--tc) 26%,transparent);border-color:color-mix(in srgb,var(--tc) 60%,transparent)}
 .tv .tv-vtab.colored .tv-vp{color:color-mix(in srgb,var(--tc) 30%,#d0d0d0)}
-.tv .tv-vtab.colored .tv-ico{background:color-mix(in srgb,var(--tc) 55%,#1a1a1a);color:#fff}
+.tv .tv-vtab.colored .tv-ico{background:color-mix(in srgb,var(--tc) 35%,#1e1e1e);color:#eee}
 .tv-pin{font-size:10px;margin-right:2px}
 .tv-mrow{padding:6px 8px}
 .tv-dots{display:flex;gap:8px;align-items:center}
