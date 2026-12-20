@@ -55,8 +55,24 @@ function global:__MarkRedraw {
         $global:__MarkPrompt = $function:prompt
         Set-Item function:global:prompt $global:__MarkOwnPrompt
     }
+    __MarkWrapClaude # the profile may have defined claude again
 }
 $global:__MarkOwnPrompt = $function:prompt
+
+# __MarkWrapClaude makes the claude you type here (your own function, alias or
+# the app) start with Mark's terminal hook (MARK_CLAUDE_SETTINGS), so Mark knows
+# the session and WhatsApp can follow it. Subcommands (auth, mcp…) go untouched.
+function global:__MarkWrapClaude {
+    if (-not $env:MARK_CLAUDE_SETTINGS -or -not (Test-Path $env:MARK_CLAUDE_SETTINGS)) { return }
+    $c = Get-Command claude -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $c -or ($c.CommandType -eq 'Function' -and "$($c.ScriptBlock)" -match '__MarkClaudeInner')) { return }
+    $global:__MarkClaudeInner = if ($c.CommandType -eq 'Function') { $c.ScriptBlock } else { $c }
+    function global:claude {
+        $sub = $args.Count -gt 0 -and "$($args[0])" -match '^(auth|mcp|config|doctor|update|upgrade|install|setup-token|plugin|migrate-installer|-v|--version|-h|--help)$'
+        if ($sub) { & $global:__MarkClaudeInner @args } else { & $global:__MarkClaudeInner --settings $env:MARK_CLAUDE_SETTINGS @args }
+    }
+}
+__MarkWrapClaude
 
 # Use-ClaudeAccount gives this tab a Claude account (its CLAUDE_CONFIG_DIR, ""
 # for Claude's own ~/.claude): what Mark's account selector types. The prompt

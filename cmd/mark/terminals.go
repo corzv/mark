@@ -79,6 +79,18 @@ func newUUID() string {
 // desk the hook answers nothing and Claude Code works as usual). approval is how
 // long the owner has to answer.
 func terminalHookSettings(exe string, hookArgs []string, approval time.Duration) string {
+	return hookSettings(exe, hookArgs, approval, true)
+}
+
+// shellClaudeSettings is the --settings Mark's shells give the claude you type
+// yourself: only `mark hook terminal`, so Mark knows the session (WhatsApp can
+// then follow it) and, while WhatsApp follows, judges tools as for its own.
+// Without the guard: your own Claude works as it always did.
+func shellClaudeSettings(exe string, hookArgs []string, approval time.Duration) string {
+	return hookSettings(exe, hookArgs, approval, false)
+}
+
+func hookSettings(exe string, hookArgs []string, approval time.Duration, guard bool) string {
 	command := func(args ...string) string {
 		cmd := fmt.Sprintf("%q", filepath.ToSlash(exe))
 		for _, a := range append(append([]string(nil), hookArgs...), args...) {
@@ -90,11 +102,12 @@ func terminalHookSettings(exe string, hookArgs []string, approval time.Duration)
 		return []any{map[string]any{"type": "command", "command": cmd, "timeout": timeout}}
 	}
 	terminal := command("terminal")
+	pre := []any{map[string]any{"matcher": "*", "hooks": hook(terminal, int(approval.Seconds())+60)}}
+	if guard {
+		pre = append([]any{map[string]any{"matcher": "*", "hooks": hook(command("pre-tool-use"), 10)}}, pre...)
+	}
 	raw, _ := json.Marshal(map[string]any{"hooks": map[string]any{
-		"PreToolUse": []any{
-			map[string]any{"matcher": "*", "hooks": hook(command("pre-tool-use"), 10)},
-			map[string]any{"matcher": "*", "hooks": hook(terminal, int(approval.Seconds())+60)},
-		},
+		"PreToolUse":        pre,
 		"SessionStart":      []any{map[string]any{"hooks": hook(terminal, 10)}},
 		"PermissionRequest": []any{map[string]any{"matcher": "*", "hooks": hook(terminal, int(approval.Seconds())+60)}},
 	}})

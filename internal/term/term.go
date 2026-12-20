@@ -119,6 +119,8 @@ type Manager struct {
 	Log    *slog.Logger
 	// OnChange, if set, hears every event of every terminal (WhatsApp follows them).
 	OnChange func(Event)
+	// Env is added to every terminal's environment (MARK_CLAUDE_SETTINGS…).
+	Env []string
 
 	mu        sync.Mutex
 	next      int
@@ -207,6 +209,7 @@ func (m *Manager) Create(spec Spec) (*Session, error) {
 	if m.Blocks {
 		env = append(env, "MARK_BLOCKS=1")
 	}
+	env = append(env, m.Env...)
 	env = append(env, spec.Env...)
 	p, err := startPTY(argv, cwd, dedupeEnv(env), cols, rows)
 	if err != nil {

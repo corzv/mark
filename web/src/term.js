@@ -350,6 +350,7 @@ function sendCtl(tab, obj) { if (tab.ws && tab.ws.readyState === 1) tab.ws.send(
 function updateInfo(tab, info, type) {
   const before = tab.info;
   tab.info = info;
+  if (tab === T.active && (before.remote !== info.remote || before.claude !== info.claude)) dispatchEvent(new Event("markterm"));
   // A full-screen program (Claude Code…) repaints the screen as it likes: the
   // block marks would sit over its text, so they hide while something runs.
   tab.el.classList.toggle("busy", info.state === "running" || info.kind === "claude");
@@ -390,6 +391,7 @@ function activate(item, line, col) {
     T.editor.show(item, line, col);
     T.cur = item; T.lastFile = item; applyBg();
   } else {
+    if (T.active !== item) setTimeout(() => dispatchEvent(new Event("markterm")));
     T.active = item;
     showMain("term");
     showPane(item);
@@ -1771,4 +1773,12 @@ function text() {
   return { lines: b.length, baseY: b.baseY, viewportY: b.viewportY, cursorY: b.cursorY, rows: T.active.term.rows, off: T.active.off, text: out.join("\n") };
 }
 
-window.MarkTerm = { mount, show, openFile, focusMark, text, newTab: (o) => newTab(o), get tabs() { return T.tabs.map((t) => t.info); } };
+// whatsApp is the active terminal's "take it to WhatsApp" state, for Mark's top
+// bar: which tab, whether WhatsApp follows it, and whether Claude runs there.
+function whatsApp() {
+  const t = T.active;
+  if (!t || !t.info || !t.id) return null;
+  return { title: t.info.title, on: t.info.remote === "whatsapp", claude: t.info.kind === "claude" || !!t.info.claude };
+}
+function toggleWhatsApp() { const t = T.active; if (t) follow(t, t.info.remote !== "whatsapp"); }
+window.MarkTerm = { mount, show, openFile, focusMark, text, whatsApp, toggleWhatsApp, newTab: (o) => newTab(o), get tabs() { return T.tabs.map((t) => t.info); } };

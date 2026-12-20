@@ -95,7 +95,7 @@ func (l *Link) Attach(id string) (bridge.TermView, error) {
 	}
 	s.SetRemote("whatsapp")
 	go l.watchClosed(ctx, f)
-	if in.Kind == "claude" {
+	if l.claudeIn(in) {
 		go l.watchTranscript(ctx, f)
 	} else {
 		go l.watchShell(ctx, f)
@@ -127,6 +127,19 @@ func (l *Link) Attached() (bridge.TermView, bool) {
 	return view(f.s.Info()), true
 }
 
+// claudeIn reports whether a Claude Code session runs in the terminal: one of
+// Mark's claude tabs, or a shell where you typed claude (its hook told Mark the
+// session) and it is still running. WhatsApp then follows the conversation.
+func (l *Link) claudeIn(in term.Info) bool {
+	if in.Kind == "claude" {
+		return true
+	}
+	l.mu.Lock()
+	known := l.transcripts[in.ID] != ""
+	l.mu.Unlock()
+	return known && in.State == term.StateRunning
+}
+
 func (l *Link) followed() *follow {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -139,7 +152,7 @@ func (l *Link) Submit(text string) error {
 	if f == nil {
 		return errors.New("no terminal followed")
 	}
-	if f.s.Info().Kind != "claude" {
+	if !l.claudeIn(f.s.Info()) {
 		select {
 		case f.cmd <- text:
 		default:
@@ -192,7 +205,7 @@ func (l *Link) Interrupt() {
 		return
 	}
 	key := "\x03"
-	if f.s.Info().Kind == "claude" {
+	if l.claudeIn(f.s.Info()) {
 		key = "\x1b" // Esc stops Claude Code's turn; Ctrl+C twice would quit it
 	}
 	_, _ = f.s.Write([]byte(key))

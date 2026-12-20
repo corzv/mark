@@ -313,6 +313,12 @@ func run(configPath string, log *slog.Logger) error {
 	terms := term.NewManager(cfg.DataDir, cfg.Terminal.Shell, log)
 	terms.Blocks = !cfg.Terminal.OwnPrompt
 	terms.StartDir = cfg.TerminalStart()
+	// The claude you type in Mark's shells gets Mark's terminal hook (a file, as
+	// a shell argument would mangle JSON), so WhatsApp can follow that session.
+	if p := filepath.Join(cfg.DataDir, "terminals", "claude-settings.json"); os.MkdirAll(filepath.Dir(p), 0o700) == nil &&
+		os.WriteFile(p, []byte(shellClaudeSettings(exe, hookArgs, cfg.Permissions.Timeout)), 0o600) == nil {
+		terms.Env = append(terms.Env, "MARK_CLAUDE_SETTINGS="+p)
+	}
 	defer terms.CloseAll()
 	claudeTerms := &claudeTerminals{cfg: cfg, terms: terms, runner: runner, br: br, log: log,
 		settings: terminalHookSettings(exe, hookArgs, cfg.Permissions.Timeout), gitEnv: gitguard.Env(os.Environ(), hooksDir)}
