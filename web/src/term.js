@@ -182,6 +182,7 @@ function makeTab() {
   term.onResize(({ cols, rows }) => { sendCtl(tab, { type: "resize", cols, rows }); anchor(tab); redrawLater(tab); });
   term.onWriteParsed(() => { anchor(tab); tab.changed = true; });
   term.onScroll(() => anchor(tab));
+  term.onRender(() => anchor(tab)); // the cursor also moves on resizes, with no write
   term.attachCustomKeyEventHandler((e) => keyInTerminal(tab, e));
   el.addEventListener("contextmenu", (e) => { e.preventDefault(); paneMenu(tab, e); });
   // The empty space above output that sits on the input scrolls the terminal too.
@@ -225,7 +226,7 @@ function anchor(tab) {
   let off = 0;
   if (buf.type === "normal" && buf.viewportY === buf.baseY) { // at the bottom (scrolled up: as is)
     let used = buf.cursorY + 1;
-    for (let y = term.rows - 1; y > buf.cursorY; y--) { const l = buf.getLine(y); if (l && l.translateToString(true).trim()) { used = y + 1; break; } }
+    for (let y = term.rows - 1; y > buf.cursorY; y--) { const l = buf.getLine(buf.baseY + y); if (l && l.translateToString(true).trim()) { used = y + 1; break; } } // rows of the screen, below the scrollback
     const cell = screen.querySelector(".xterm-screen").offsetHeight / term.rows;
     off = Math.max(0, Math.floor((term.rows - used) * cell));
   }
@@ -1135,8 +1136,14 @@ function keepShown() {
   for (const t of T.tabs) {
     if (!t.changed || !t.id || t.info.kind === "claude") continue;
     t.changed = false;
-    let data;
-    try { data = t.serial.serialize({ scrollback: 3000, excludeAltBuffer: true, excludeModes: true }); } catch (e) { continue; }
+    // From the first command on: the banner the profile prints is printed again
+    // when the tab reopens, so it would show twice. Nothing run yet: nothing kept.
+    const first = t.blocks.find((b) => b.start && b.marker.line >= 0);
+    let data = "";
+    if (first) {
+      const end = t.term.buffer.active.length - 1;
+      try { data = t.serial.serialize({ range: { start: first.marker.line, end }, excludeAltBuffer: true, excludeModes: true }); } catch (e) { continue; }
+    }
     fetch(`/api/term/${t.id}/shown`, { method: "POST", headers: { "X-Mark": "1", "Content-Type": "text/plain" }, body: data }).catch(() => {});
   }
 }
@@ -1167,7 +1174,7 @@ function text() {
   if (!b) return "";
   const out = [];
   for (let i = 0; i < b.length; i++) out.push(b.getLine(i).translateToString(true));
-  return { lines: b.length, baseY: b.baseY, viewportY: b.viewportY, text: out.join("\n") };
+  return { lines: b.length, baseY: b.baseY, viewportY: b.viewportY, cursorY: b.cursorY, rows: T.active.term.rows, off: T.active.off, text: out.join("\n") };
 }
 
 window.MarkTerm = { mount, show, openFile, focusMark, text, newTab: (o) => newTab(o), get tabs() { return T.tabs.map((t) => t.info); } };

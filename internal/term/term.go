@@ -440,7 +440,7 @@ func (s *Session) Subscribe() ([]byte, <-chan Msg, func()) {
 // with colors: what opens above it after Mark restarts.
 func (s *Session) SetShown(b []byte) {
 	s.mu.Lock()
-	s.shown = b
+	s.shown = b // empty: nothing run yet, nothing to show next time
 	s.shownSeq++
 	s.mu.Unlock()
 }

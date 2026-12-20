@@ -131,7 +131,7 @@ func (m *Manager) keepOutput() {
 		s.mu.Lock()
 		// What the window drew (lines that replay anywhere). Raw console output
 		// moves the cursor around a screen of one size, so it doesn't.
-		changed := s.shownSeq != s.savedSeq && s.in.Kind != "claude" && s.shown != nil
+		changed := s.shownSeq != s.savedSeq && s.in.Kind != "claude"
 		var out []byte
 		if changed {
 			s.savedSeq = s.shownSeq
