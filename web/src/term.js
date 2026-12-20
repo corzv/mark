@@ -369,7 +369,6 @@ function activate(item, line, col) {
     showMain("file");
     T.editor.show(item, line, col);
     T.cur = item; T.lastFile = item; applyBg();
-    followMode("files");
   } else {
     T.active = item;
     showMain("term");
@@ -379,22 +378,11 @@ function activate(item, line, col) {
     requestAnimationFrame(() => { fitTab(item); anchor(item); focusInput(); });
     // Going to a terminal makes the explorer follow it again, after browsing elsewhere.
     T.follow = true;
-    followMode("tabs");
     if (item.info.cwd && T.panel === "files" && T.side) browse(item.info.cwd);
   }
   renderTabs();
 }
 
-// followMode keeps the top bar's Terminal | Editor tab on what is shown: a
-// file opened any way (Ctrl+P, a link) is the editor; a terminal, the terminal.
-// It leaves a hidden panel hidden.
-function followMode(p) {
-  if (!T.head || T.panel === p) return;
-  T.panel = p;
-  save("mark.panel", p);
-  applySide();
-  if (p === "files" && T.side) browse((T.follow && T.active && T.active.info.cwd) || T.browse || HOME);
-}
 
 function dropItem(item) {
   const i = T.order.indexOf(item);
@@ -1474,14 +1462,9 @@ function wire() {
       case "newmenu": { const r = t.getBoundingClientRect(); return newMenu(r.left, r.bottom + 4); }
       case "side": T.side = !T.side; save("mark.side", T.side); return applySide();
       case "bg": save("mark.bg", !load("mark.bg", true)); return applyBg();
-      case "panel-tabs": setPanel("tabs"); if (T.cur && T.cur.kind === "file" && T.active) activate(T.active); return;
-      case "panel-files": {
-        setPanel("files");
-        const files = T.order.filter((it) => it.kind === "file");
-        const f = files.includes(T.lastFile) ? T.lastFile : files[files.length - 1];
-        if (f && T.cur !== f) activate(f);
-        return;
-      }
+      // Terminal | Editor picks the left panel only; the tabs on the right pick what is shown.
+      case "panel-tabs": return setPanel("tabs");
+      case "panel-files": return setPanel("files");
       case "mode": return setMode(T.mode === "mark" ? "term" : "mark");
       case "rich": return rich(!T.rich);
       case "markx": clearInterval(markPoll); q(".tv-mark").hidden = true; return focusInput();
