@@ -17,6 +17,7 @@ import (
 	"mark/internal/health"
 	"mark/internal/secret"
 	"mark/internal/store"
+	"mark/internal/term"
 	"mark/internal/ui"
 	"mark/internal/voice"
 )
@@ -56,6 +57,10 @@ type windowDeps struct {
 	log       *slog.Logger
 	shutdown  func()
 	delegates *delegateHost
+	terms     *term.Manager
+	claude    func(term.Spec) (*term.Session, error)
+	hook      func(ctx context.Context, id string, body []byte) ([]byte, error)
+	follow    func(id string, on bool)
 }
 
 // startWindow serves Mark's window and keeps its health checks fresh.
@@ -147,7 +152,8 @@ func startWindow(ctx context.Context, d windowDeps) error {
 
 	accts := &accountsHost{cfg: cfg, br: d.bridge, terminal: terminal}
 	team := &teamHost{cfg: cfg, br: d.bridge, st: d.store, vault: d.vault, delegates: d.delegates, log: d.log}
-	srv := &ui.Server{Bridge: d.bridge, Store: d.store, System: system, Actions: actions, Accts: accts, Team: team, Shutdown: d.shutdown, Log: d.log}
+	srv := &ui.Server{Bridge: d.bridge, Store: d.store, System: system, Actions: actions, Accts: accts, Team: team, Shutdown: d.shutdown, Log: d.log,
+		Terms: d.terms, Claude: d.claude, Open: desktop.Open, Hook: d.hook, Follow: d.follow}
 	return srv.Start(ctx, cfg.DataDir)
 }
 

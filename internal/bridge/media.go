@@ -53,6 +53,9 @@ func (b *Bridge) HandleIncoming(in wa.Incoming) {
 		if c := strings.TrimSpace(in.Text); c != "" {
 			prompt += "\n" + c
 		}
+		if b.toTerminal(prompt) {
+			return
+		}
 		b.submit(prompt)
 	default:
 		b.reply("Todavía no sé qué hacer con ese tipo de mensaje.")
@@ -72,6 +75,9 @@ func (b *Bridge) handleText(text string) {
 		return
 	}
 	if b.tryResolve(text) {
+		return
+	}
+	if b.toTerminal(text) {
 		return
 	}
 	b.submit(text)
@@ -114,6 +120,9 @@ func (b *Bridge) handleVoiceNote(path string) {
 		return
 	}
 	if b.tryResolve(text) {
+		return
+	}
+	if b.toTerminal(text) {
 		return
 	}
 	b.submit("[Nota de voz transcrita; responde en texto salvo que pida audio] " + text)

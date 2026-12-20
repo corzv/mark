@@ -47,6 +47,8 @@ import (
 	"mark/internal/qrpage"
 	"mark/internal/secret"
 	"mark/internal/store"
+	"mark/internal/term"
+	"mark/internal/termlink"
 	"mark/internal/totp"
 	"mark/internal/voice"
 	"mark/internal/wa"
@@ -308,8 +310,21 @@ func run(configPath string, log *slog.Logger) error {
 	}
 	defer br.Close()
 	mcpSrv.Serve(br, mail)
+	terms := term.NewManager(cfg.DataDir, cfg.Terminal.Shell, log)
+	defer terms.CloseAll()
+	claudeTerms := &claudeTerminals{cfg: cfg, terms: terms, runner: runner, br: br, log: log,
+		settings: terminalHookSettings(exe, hookArgs, cfg.Permissions.Timeout), gitEnv: gitguard.Env(os.Environ(), hooksDir)}
+	link := &termlink.Link{Terms: terms, Say: br.Say, Approve: br.ApproveTerminal, ProgressEvery: cfg.Chat.ProgressInterval, Log: log,
+		ConfigDir: func(account string) string { a, _ := cfg.Account(account); return a.ConfigDir }}
+	br.SetTerminals(link)
 	if err := startWindow(ctx, windowDeps{cfg: cfg, store: st, bridge: br, desk: desk, tr: tr, sp: sp, vault: vault,
-		wa: waState, mcpURL: mcpSrv.URL(), started: time.Now(), log: log, shutdown: shutdown, delegates: delegates}); err != nil {
+		wa: waState, mcpURL: mcpSrv.URL(), started: time.Now(), log: log, shutdown: shutdown, delegates: delegates,
+		terms: terms, claude: claudeTerms.open, hook: link.HandleHook, follow: func(id string, on bool) {
+			if !on {
+				id = ""
+			}
+			br.FollowTerminal(id)
+		}}); err != nil {
 		log.Warn("window server not started", "err", err)
 	}
 

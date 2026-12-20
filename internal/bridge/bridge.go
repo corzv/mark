@@ -142,6 +142,7 @@ type turn struct {
 
 // Bridge is Mark's core.
 type Bridge struct {
+	terms     termHolder // the window's terminals, which WhatsApp can follow
 	notesMu   sync.Mutex
 	sessNotes map[int64][]string  // context for a session's next message (0: the owner's)
 	envPastes map[int64]envPaste  // pasted .env values waiting for set_env (0: the owner's)

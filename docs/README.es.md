@@ -36,10 +36,11 @@ Mark mantiene un proceso de Claude Code vivo por cuenta y proyecto. Tus mensajes
 | **Chat** | Respuestas en mensajes cortos de WhatsApp, indicador de "escribiendo", avances con `⚙️` y markdown convertido al formato de WhatsApp. |
 | **Aprobaciones** | Una política clasifica cada acción en `allow`, `ask` (respondes *si*), `totp` (código de la app) o `deny`. Las reglas incluidas cubren `rm -r`, force push, `reset --hard`, deploys a producción, SQL destructivo, borrados, correos y mensajes a otras personas. |
 | **Preguntas** | Cuando Claude necesita que decidas, te llega una encuesta de WhatsApp. Tocas una opción o contestas con texto. |
-| **Multimedia** | Los audios se transcriben en tu GPU con whisper.cpp (unos 4 s). Claude abre las imágenes, documentos y stickers que mandas (los animados como una tira de cuadros, para que entienda el chiste) y te regresa archivos. Contesta en texto salvo que pidas audio. |
+| **Multimedia** | Los audios se transcriben en tu GPU con whisper.cpp (unos 4 s; el modelo se carga con el primer audio y deja la GPU tras unos minutos sin uso). Claude abre las imágenes, documentos y stickers que mandas (los animados como una tira de cuadros, para que entienda el chiste) y te regresa archivos. Contesta en texto salvo que pidas audio. |
 | **Tu equipo** | Las personas que agregas a la agenda le escriben directo a Mark, cada una en una sesión aislada limitada por los permisos que les marques ([Acceso del equipo](#acceso-del-equipo)). Los demás te llegan reenviados. Mark también le escribe a tus contactos desde su número ("Hola Alex, soy Mark, asistente de Sam…") después de tu OK. |
 | **Ventana de Mark** | Una ventana de escritorio (WebView2) en vez de una terminal: el hilo de cada tarea con sus herramientas y respuestas, aprobaciones que respondes con tu código, tus pendientes e ideas, el estado de cada servicio y conexión con un botón para resolver lo que falta, tu equipo y tus cuentas de Claude. Mark vive con ella: abrirla enciende a Mark y cerrarla lo apaga junto con todo lo que corre. |
 | **Pendientes e ideas** | Empieza un mensaje o nota de voz de WhatsApp con *anota* y Mark lo guarda sin molestar a Claude. `#idea` lo vuelve idea y `!urgente` lo marca. Claude también puede listarlos y cerrarlos. |
+| **Terminal** | Terminales reales dentro de la ventana: PowerShell, cmd, Git Bash o el propio Claude Code, en pestañas, con un panel de carpetas que sigue tus `cd`, una caja de texto donde escribes con el mouse y en varias líneas, rutas que abres con un clic en un editor, y `Ctrl+P` para abrir cualquier archivo. Deja una pestaña de Claude Code y llévatela a WhatsApp: sigues escribiéndole a la misma sesión, y lo que preguntaría en la terminal te llega como aprobación. |
 | **Mark en la PC** | Toca `Ctrl+Alt+M` y aparece una barra flotante: escribe o pulsa 🎙. Mantén `Ctrl+Alt+M` para hablar y suelta para enviar. Lo que pides en la PC se responde en la barra (y en voz alta si hablaste), nunca en WhatsApp. Si le hablas encima, se calla. |
 | **Cuentas** | Varias cuentas de Claude (`/account`) y una sesión por cuenta y proyecto (`/project`), que se retoma al reiniciar. |
 | **Conexiones** | GitHub, Supabase, Linear, Railway o cualquier servidor MCP, configurados por servicio *y* por cuenta, más un Gmail multicuenta integrado. |
@@ -75,6 +76,8 @@ Mark le da manos a una IA sobre tu computadora, por eso los valores por defecto 
 | `/suspend NOMBRE\|todos` · `/resume NOMBRE <código>` | Corta el acceso de alguien al instante · lo devuelve |
 | `/cut CONEXIÓN` · `/uncut CONEXIÓN <código>` | Apaga una conexión para todos, tú incluido |
 | `/catalog [CONEXIÓN]` | Qué hace cada herramienta: lectura, escritura o crítica, con sus marcas MCP |
+| `/term` · `/term N` · `/term off` | Las terminales de la ventana · seguir la N desde WhatsApp · soltarla |
+| `/k TECLAS` · `/pantalla [N]` | Teclas para la terminal que sigues (`/k 1`, `/k esc`, `/k up enter`) · lo que muestra una terminal |
 
 Para responder una aprobación, contesta *si* o *no*, o manda el código de 6 dígitos en las críticas. Usa *si 3* si hay varias abiertas.
 
@@ -134,8 +137,9 @@ Al arrancar, Mark abre su propia ventana y vive con ella: al cerrarla se apagan 
 
 ## La ventana de Mark
 
-Una ventana nativa (WebView2) con cinco vistas. Cambias entre ellas con la línea de estado de abajo o con `Alt+1` a `Alt+5`, y `Ctrl+K` le pide algo a Mark desde cualquier vista. Los comandos también funcionan ahí: `/clear`, `/status` y los demás responden en la ventana, no en WhatsApp.
+Una ventana nativa (WebView2) con seis vistas. Cambias entre ellas con la línea de estado de abajo o con `Alt+1` a `Alt+6`, y `Ctrl+K` le pide algo a Mark desde cualquier vista. Los comandos también funcionan ahí: `/clear`, `/status` y los demás responden en la ventana, no en WhatsApp.
 
+- **Terminal.** Tus terminales, la primera vista ([abajo](#terminal)).
 - **Hilo.** Cada tarea con su origen (WhatsApp, voz, la barra), las herramientas que usó y lo que Mark respondió. Las aprobaciones y preguntas aparecen ahí mismo: escribes tu código o eliges una opción.
 - **Pendientes.** Lo que guardaste con *anota*, lo urgente primero, y tus ideas.
 - **Conexiones.** Una placa de circuito con todo lo que Mark puede usar. Cada pista es una revisión real que se repite cada 5 minutos, y por las vivas corren paquetes (más rápido mientras Claude trabaja); lo que falta trae sus pasos y el comando para resolverlo.
@@ -146,6 +150,22 @@ Una ventana nativa (WebView2) con cinco vistas. Cambias entre ellas con la líne
   <img src="screenshots/hilo.png" alt="La ventana de Mark, el hilo: tareas con sus herramientas y respuestas, y una aprobación crítica esperando el código del autenticador" width="100%">
   <br><sub>Hilo</sub>
 </p>
+
+### Terminal
+
+Una terminal que trabaja por carpetas, no por proyectos. Cada pestaña es una consola real de Windows (ConPTY) dibujada con xterm.js, así que `claude`, `vim` o un build se comportan como en cualquier terminal.
+
+- **Carpetas.** El panel de la izquierda sigue la carpeta de la pestaña activa (PowerShell y cmd la reportan; Mark carga una pequeña integración que envuelve tu propio prompt, oh-my-posh incluido). Navega a cualquier lado sin mover la shell, fija lugares, y con doble clic o su botón `cd` vas a una carpeta. `+` abre una pestaña nueva ahí.
+- **Caja de texto.** Debajo de la terminal, con el mouse funcionando: clic para mover el cursor, seleccionar, varias líneas (`Shift+Enter`), y `Enter` lo manda como un solo pegado. Es la forma de escribirle prompts largos a Claude Code. Historial con `↑`/`↓`; vacía, `Ctrl+C`, `Tab` y las flechas van a la terminal. ``Ctrl+` `` alterna entre la caja y la terminal.
+- **Archivos.** Las rutas que imprime la terminal (`src/app.ts:42:7`, `C:\…\main.go`) se abren con un clic en un editor al lado, en esa línea. `Ctrl+P` busca cualquier archivo bajo la carpeta de la pestaña. El editor respeta los saltos de línea del archivo, guarda con `Ctrl+S` y recarga lo que cambió en disco (Claude, git, un formateador), o te avisa si tienes cambios sin guardar.
+- **Comandos.** Con la integración cada prompt es una marca: `Ctrl+↑`/`Ctrl+↓` saltan entre comandos y los que fallaron se ven en rojo en la barra de desplazamiento. `Ctrl+Shift+F` busca en la salida.
+- **Claude Code en una pestaña.** *Nueva pestaña ▾ → Claude Code aquí* lo abre en tu cuenta actual, con el guard y los hooks de git de Mark.
+- **Llévatela.** Pulsa el botón de WhatsApp de una pestaña (o envía `/term N`) y Mark te escribe: desde ahí tus mensajes, notas de voz y archivos van a esa terminal. De Claude Code recibes sus respuestas y una línea por herramienta, leídas del transcript de la sesión, y mientras WhatsApp la sigue cada herramienta pasa por la política de Mark: lo riesgoso espera tu *si* o tu código, igual que en las sesiones de Mark. Las preguntas de opción múltiple llegan numeradas: responde con `/k 1`. En una shell recibes la salida de cada comando cuando vuelve el prompt. `/pantalla` muestra lo que se ve en la terminal; `/term off` la suelta.
+- **Ligera.** Una terminal vive mientras su pestaña está abierta: cerrar la pestaña, o Mark, la termina junto con todo lo que inició (un job de Windows, así que no queda nada aunque Mark muera). Nada corre en segundo plano por su cuenta.
+
+Teclas: `Ctrl+Shift+T` pestaña nueva · `Ctrl+Shift+W` cerrar · `Ctrl+Tab` / `Ctrl+1…9` cambiar · `Ctrl+B` panel de carpetas · `Ctrl+P` abrir archivo · `Ctrl+=`/`Ctrl+-` tamaño del texto · `Ctrl+C` copia si hay selección y si no interrumpe · `Ctrl+V` pega.
+
+La shell por defecto es PowerShell 7 (si no, Windows PowerShell); cámbiala con `terminal.shell` en la config. El código de la vista está en [`web/`](../web): ahí corre `npm install && npm run build` después de cambiarlo (el build va en el repo, así que `go build` no necesita Node).
 
 <p align="center">
   <img src="screenshots/sistema.png" alt="Sistema: límites de Claude, uso de hoy, memoria y cada servicio con su última hora de actividad" width="100%">

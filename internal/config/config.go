@@ -84,6 +84,13 @@ func (v Voice) WhisperIdle() time.Duration {
 	return time.Duration(v.IdleMinutes) * time.Minute
 }
 
+// Terminal configures the terminals in Mark's window.
+type Terminal struct {
+	// Shell is the default shell for new tabs: pwsh, powershell, cmd, bash or a
+	// path. Default: pwsh, then Windows PowerShell.
+	Shell string `yaml:"shell"`
+}
+
 // Desktop configures talking to Mark at the PC.
 type Desktop struct {
 	Enabled bool   `yaml:"enabled"`
@@ -108,6 +115,7 @@ type Config struct {
 	Contacts    map[string]string        `yaml:"contacts"`   // name → phone (digits, country code)
 	Voice       Voice                    `yaml:"voice"`
 	Desktop     Desktop                  `yaml:"desktop"`
+	Terminal    Terminal                 `yaml:"terminal"`
 	Connections []connections.Connection `yaml:"connections"`
 	Gmail       Gmail                    `yaml:"gmail"`
 	DataDir     string                   `yaml:"data_dir"`

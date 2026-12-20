@@ -339,6 +339,13 @@ func buildArgs(req Request) []string {
 	return args
 }
 
+// Path is the Claude Code executable.
+func (r *Runner) Path() string { return r.path }
+
+// Env is the environment for a Claude Code process on the account whose
+// CLAUDE_CONFIG_DIR is configDir ("" = Claude's default).
+func Env(configDir string) []string { return buildEnv(configDir) }
+
 // buildEnv inherits the environment but controls which Claude account is used.
 func buildEnv(configDir string) []string {
 	env := make([]string, 0, len(os.Environ())+1)

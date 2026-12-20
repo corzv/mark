@@ -62,6 +62,10 @@ func newGuard(cfg *config.Config, inbox string, extra ...string) (*guard.Guard, 
 // can't judge. In a session run for someone in the agenda it also checks the call
 // against their permissions as they are now in Mark's database.
 func runHook(configPath string, args []string) {
+	if len(args) == 1 && args[0] == "terminal" {
+		runTerminalHook(configPath)
+		return
+	}
 	var personID int64
 	switch {
 	case len(args) == 1 && args[0] == "pre-tool-use":

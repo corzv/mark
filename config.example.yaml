@@ -104,6 +104,11 @@ desktop:
   keep_running: false
   # mic: "Micrófono (HyperX Cloud III)"   # default: first microphone
 
+# Terminals in Mark's window. The default shell for new tabs: pwsh, powershell,
+# cmd, bash (Git Bash) or a path. Default: pwsh, then Windows PowerShell.
+# terminal:
+#   shell: pwsh
+
 # Built-in multi-account Gmail (search, read, draft, send-with-approval).
 # Create an OAuth client of type "Desktop app" in Google Cloud, enable the Gmail API,
 # publish the consent screen to "In production" (tokens in "Testing" expire in 7 days),

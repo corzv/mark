@@ -21,6 +21,7 @@ import (
 
 	"mark/internal/bridge"
 	"mark/internal/store"
+	"mark/internal/term"
 )
 
 //go:embed index.html
@@ -34,6 +35,12 @@ var icon []byte
 
 //go:embed fonts/*.woff2
 var fonts embed.FS
+
+// assets are the terminal view's scripts and styles (xterm.js, CodeMirror), built
+// from web/ by web/build.mjs.
+//
+//go:embed assets
+var assets embed.FS
 
 // Bridge is what the window can ask of Mark.
 type Bridge interface {
@@ -90,6 +97,15 @@ type Server struct {
 	// Shutdown stops Mark and everything it runs (the window closing, when Mark lives with it).
 	Shutdown func()
 	Log      *slog.Logger
+	// Terms are the window's terminals; Claude opens one running Claude Code.
+	Terms  *term.Manager
+	Claude func(term.Spec) (*term.Session, error)
+	// Open shows a web link in the default browser.
+	Open func(target string) error
+	// Hook answers a Claude Code hook from a terminal (`mark hook terminal`).
+	Hook func(ctx context.Context, id string, body []byte) ([]byte, error)
+	// Follow lets WhatsApp follow terminal id, or stops following when on is false.
+	Follow func(id string, on bool)
 
 	token string
 	addr  string
@@ -157,6 +173,8 @@ func (s *Server) Start(ctx context.Context, dataDir string) error {
 	mux.HandleFunc("DELETE /api/connections/{name}", s.deleteConn)
 	mux.HandleFunc("GET /fonts/{file}", s.font)
 	mux.HandleFunc("GET /icon.png", s.icon)
+	mux.HandleFunc("GET /assets/{file}", s.asset)
+	s.routeTerms(mux)
 	s.srv = &http.Server{Handler: s.guard(mux), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		if err := s.srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -216,7 +234,7 @@ func (s *Server) guard(next http.Handler) http.Handler {
 
 func (s *Server) index(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'")
+	w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' ws://"+s.addr)
 	_, _ = w.Write(indexHTML)
 }
 
@@ -259,6 +277,25 @@ func (s *Server) icon(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "image/png")
 	w.Header().Set("Cache-Control", "private, max-age=86400")
 	_, _ = w.Write(icon)
+}
+
+func (s *Server) asset(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("file")
+	b, err := assets.ReadFile("assets/" + name)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	switch {
+	case strings.HasSuffix(name, ".js"):
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+	case strings.HasSuffix(name, ".css"):
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+	default:
+		http.NotFound(w, r)
+		return
+	}
+	_, _ = w.Write(b)
 }
 
 func (s *Server) font(w http.ResponseWriter, r *http.Request) {

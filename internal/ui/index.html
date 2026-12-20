@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Mark</title>
+<link rel="stylesheet" href="/assets/term.css">
 <style>
 @font-face{font-family:"Geist";src:url(/fonts/geist.woff2) format("woff2");font-weight:100 900;font-display:swap}
 @font-face{font-family:"Geist Mono";src:url(/fonts/geist-mono.woff2) format("woff2");font-weight:100 900;font-display:swap}
@@ -473,6 +474,7 @@ main{position:relative;min-height:0}
   </header>
 
   <main>
+    <section class="view" id="v-terminal" aria-label="Terminal"></section>
     <section class="view" id="v-hilo">
       <div class="col">
         <div id="thread"></div>
@@ -546,7 +548,7 @@ main{position:relative;min-height:0}
   <footer id="status">
     <a class="home" data-splash aria-label="Pantalla de inicio" id="home"></a>
     <nav aria-label="Vistas" id="segs" style="display:flex;align-items:center"></nav>
-    <span id="keys"><span class="k">Alt</span><span class="k">1</span><span>a</span><span class="k">5</span></span>
+    <span id="keys"><span class="k">Alt</span><span class="k">1</span><span>a</span><span class="k">6</span></span>
     <div id="meters"></div>
   </footer>
 </div>
@@ -562,11 +564,12 @@ main{position:relative;min-height:0}
   <div class="ok" id="splash-ok">ACCESO CONCEDIDO. ¡DISFRUTA!<span class="cur" style="margin-left:10px;width:10px"></span></div>
   <div id="boot"></div>
   <div style="margin-top:44px;display:flex;flex-direction:column;align-items:center;gap:16px">
-    <button class="enter" data-enter>Entrar al hilo<svg class="i" style="width:15px;height:15px;stroke-width:2"><use href="#i-arrow"/></svg></button>
+    <button class="enter" data-enter>Entrar<svg class="i" style="width:15px;height:15px;stroke-width:2"><use href="#i-arrow"/></svg></button>
     <span class="enter-or">o presiona <span class="k">Intro</span></span>
   </div>
 </div>
 
+<script src="/assets/term.js"></script>
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
@@ -706,7 +709,7 @@ function renderFrame() {
   const sBad = svcs.filter((s) => s.state === "bad").length, sWarn = svcs.filter((s) => s.state === "warn").length;
   const sus = TEAM ? TEAM.people.filter((p) => p.suspended).length : 0, inSession = TEAM ? TEAM.people.filter((p) => p.live).length : 0;
   const badge = { pendientes: todos ? [todos, AMB] : null, conexiones: cBad ? [cBad, RED] : cWarn ? [cWarn, AMB] : null, agenda: sus ? [sus, RED] : inSession ? [inSession, GRN] : null, sistema: sBad ? [sBad, RED] : sWarn ? [sWarn, AMB] : null };
-  const names = [["hilo", "hilo"], ["pendientes", "pendientes"], ["conexiones", "conexiones"], ["agenda", "agenda"], ["sistema", "sistema"]];
+  const names = [["terminal", "terminal"], ["hilo", "hilo"], ["pendientes", "pendientes"], ["conexiones", "conexiones"], ["agenda", "agenda"], ["sistema", "sistema"]];
   setHTML($("segs"), names.map(([k, n], i) => {
     const on = k === view, bd = badge[k];
     return `<a href="#${k}" data-goto="${k}" class="seg${on ? " on" : ""}"${on ? ' aria-current="page"' : ""}><span class="n">${i + 1}</span><span>${n}</span>${bd ? `<span class="b" style="color:${on ? "#1b1407" : bd[1]}">${led(on ? "#1b1407" : bd[1], !on)}${bd[0]}</span>` : ""}</a>`;
@@ -1151,7 +1154,7 @@ function renderSplash() {
   }).join("");
   setHTML($("boot"), `<div style="display:flex;align-items:center;gap:14px;margin-bottom:12px"><span class="cap">Arranque</span><span style="flex:1;min-width:0;overflow:hidden">${cells(total ? ready / total * 100 : 0, 64, 6, 8, 2, AMB)}</span><span class="m" style="font-size:12px">${ready} de ${total} listos</span></div><div style="border-top:1px solid var(--line);padding-top:8px">${rows}</div>`);
 }
-function hideSplash() { $("splash").classList.add("gone"); clearTimeout(splashTimer); }
+function hideSplash() { $("splash").classList.add("gone"); clearTimeout(splashTimer); if (view === "terminal" && window.MarkTerm) MarkTerm.show(); }
 function showSplash() { $("splash").classList.remove("gone"); if (S) renderSplash(); }
 
 // ---------- toasts, dialog and commands ----------
@@ -1484,9 +1487,9 @@ async function loadThread() { try { RUNS = (await api("/api/thread?limit=25")) |
 async function loadNotes() { try { NOTES = (await api("/api/notes")) || []; renderNotes(); if (S) renderFrame(); } catch (e) {} }
 
 // ---------- events ----------
-const VIEWS = ["hilo", "pendientes", "conexiones", "agenda", "sistema"];
+const VIEWS = ["terminal", "hilo", "pendientes", "conexiones", "agenda", "sistema"];
 function show(v) {
-  if (!VIEWS.includes(v)) v = "hilo";
+  if (!VIEWS.includes(v)) v = "terminal";
   view = v;
   document.querySelectorAll(".view").forEach((el) => el.classList.toggle("on", el.id === "v-" + v));
   if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v);
@@ -1496,6 +1499,7 @@ function show(v) {
   if (v === "pendientes") renderTimeline();
   if (v === "agenda") loadTeam();
   if (v === "hilo") { const t = $("thread"); t.scrollTop = t.scrollHeight; }
+  if (v === "terminal" && window.MarkTerm) { MarkTerm.mount($("v-terminal")); MarkTerm.show(); }
 }
 async function sendText(text) {
   if (text.startsWith("/")) return runCmd(text); // /clear, /status, /agenda… answer here, not on WhatsApp
@@ -1504,8 +1508,8 @@ async function sendText(text) {
 }
 document.addEventListener("keydown", (e) => {
   if (!$("splash").classList.contains("gone") && (e.key === "Enter" || e.key === "Escape")) { e.preventDefault(); return hideSplash(); }
-  if (e.ctrlKey && !e.altKey && (e.key === "k" || e.key === "K")) { e.preventDefault(); hideSplash(); return $("cmd-in").focus(); }
-  if (e.altKey && !e.ctrlKey && /^[1-5]$/.test(e.key)) { e.preventDefault(); return show(VIEWS[+e.key - 1]); }
+  if (e.ctrlKey && !e.altKey && (e.key === "k" || e.key === "K") && !e.target.closest("#v-terminal")) { e.preventDefault(); hideSplash(); return $("cmd-in").focus(); }
+  if (e.altKey && !e.ctrlKey && /^[1-6]$/.test(e.key)) { e.preventDefault(); return show(VIEWS[+e.key - 1]); }
   if (e.key === "Escape") { if (!$("dlg").classList.contains("gone")) return closeDlg(null); if (popKind) return closePop(); }
 });
 $("cmd").onsubmit = (e) => { e.preventDefault(); const v = $("cmd-in").value.trim(); if (!v) return; $("cmd-in").value = ""; $("cmd-in").blur(); show("hilo"); sendText(v); };
@@ -1699,7 +1703,7 @@ $("splash-wm").innerHTML = wordmark(150, "#f6f1e7", "#c98f3a", 2, ["rgba(232,184
 document.querySelectorAll(".pm").forEach((el) => (el.innerHTML = pm(AMB, el.closest(".howto") ? 10 : 11)));
 const first = location.hash.slice(1);
 if (VIEWS.includes(first)) show(first);
-else { show("hilo"); showSplash(); splashTimer = setTimeout(hideSplash, 4000); }
+else { show("terminal"); showSplash(); splashTimer = setTimeout(hideSplash, 4000); }
 loadNotes(); loadThread(); loadState();
 loadTeam();
 setInterval(loadState, 2000); setInterval(loadThread, 3000); setInterval(loadNotes, 6000);

@@ -1,0 +1,631 @@
+package ui
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/coder/websocket"
+
+	"mark/internal/term"
+)
+
+// The window's terminals and files: the terminal view draws each terminal over a
+// websocket and opens files from it in its editor.
+
+func (s *Server) routeTerms(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/term", s.termList)
+	mux.HandleFunc("POST /api/term", s.termCreate)
+	mux.HandleFunc("DELETE /api/term/{id}", s.termClose)
+	mux.HandleFunc("POST /api/term/{id}/title", s.termTitle)
+	mux.HandleFunc("POST /api/term/{id}/input", s.termInput)
+	mux.HandleFunc("GET /api/term/{id}/ws", s.termWS)
+	mux.HandleFunc("POST /api/term/{id}/follow", s.termFollow)
+	mux.HandleFunc("POST /api/hook/terminal", s.termHook)
+	mux.HandleFunc("GET /api/fs/list", s.fsList)
+	mux.HandleFunc("GET /api/fs/read", s.fsRead)
+	mux.HandleFunc("POST /api/fs/write", s.fsWrite)
+	mux.HandleFunc("GET /api/fs/resolve", s.fsResolve)
+	mux.HandleFunc("GET /api/fs/stat", s.fsStat)
+	mux.HandleFunc("GET /api/fs/find", s.fsFind)
+	mux.HandleFunc("POST /api/open", s.open)
+}
+
+func (s *Server) terms(w http.ResponseWriter) *term.Manager {
+	if s.Terms == nil {
+		http.Error(w, "terminals are off", http.StatusServiceUnavailable)
+	}
+	return s.Terms
+}
+
+func (s *Server) termList(w http.ResponseWriter, _ *http.Request) {
+	m := s.terms(w)
+	if m == nil {
+		return
+	}
+	home, _ := os.UserHomeDir()
+	writeJSON(w, map[string]any{"terms": m.List(), "shells": term.Shells(), "home": home}, nil)
+}
+
+func (s *Server) termCreate(w http.ResponseWriter, r *http.Request) {
+	m := s.terms(w)
+	if m == nil {
+		return
+	}
+	var in struct {
+		Cwd     string `json:"cwd"`
+		Shell   string `json:"shell"`
+		Kind    string `json:"kind"`
+		Cols    int    `json:"cols"`
+		Rows    int    `json:"rows"`
+		Resume  string `json:"resume"`  // claude: a session id to resume
+		Account string `json:"account"` // claude: an account name
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&in); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	var (
+		sess *term.Session
+		err  error
+	)
+	if in.Kind == "claude" {
+		if s.Claude == nil {
+			http.Error(w, "claude terminals are off", http.StatusServiceUnavailable)
+			return
+		}
+		sess, err = s.Claude(term.Spec{Cwd: in.Cwd, Cols: in.Cols, Rows: in.Rows, Claude: in.Resume, Account: in.Account})
+	} else {
+		sess, err = m.Create(term.Spec{Cwd: in.Cwd, Shell: in.Shell, Cols: in.Cols, Rows: in.Rows})
+	}
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	writeJSON(w, sess.Info(), nil)
+}
+
+func (s *Server) termClose(w http.ResponseWriter, r *http.Request) {
+	m := s.terms(w)
+	if m == nil {
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": m.Close(r.PathValue("id"))}, nil)
+}
+
+func (s *Server) termTitle(w http.ResponseWriter, r *http.Request) {
+	m := s.terms(w)
+	if m == nil {
+		return
+	}
+	sess := m.Get(r.PathValue("id"))
+	text, err := readText(r)
+	if sess == nil || err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	sess.SetTitle(truncate(text, 60))
+	writeJSON(w, map[string]bool{"ok": true}, nil)
+}
+
+// termInput types text into a terminal: the composer under it sends here, as one
+// paste followed by Enter when submit is set.
+func (s *Server) termInput(w http.ResponseWriter, r *http.Request) {
+	m := s.terms(w)
+	if m == nil {
+		return
+	}
+	sess := m.Get(r.PathValue("id"))
+	if sess == nil {
+		http.NotFound(w, r)
+		return
+	}
+	var in struct {
+		Text   string `json:"text"`
+		Submit bool   `json:"submit"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&in); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	var err error
+	if in.Submit {
+		err = sess.Submit(in.Text)
+	} else {
+		err = sess.Paste(in.Text)
+	}
+	writeJSON(w, map[string]bool{"ok": err == nil}, err)
+}
+
+// termFollow is the window's "follow on WhatsApp" switch for a terminal.
+func (s *Server) termFollow(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		On bool `json:"on"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&in); err != nil || s.Follow == nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	id := r.PathValue("id")
+	go s.Follow(id, in.On) // it messages WhatsApp
+	writeJSON(w, map[string]bool{"ok": true}, nil)
+}
+
+// termHook answers a Claude Code hook sent by `mark hook terminal` from inside a
+// terminal; the body is the hook's input and the answer is its output. It can
+// wait for the owner (a permission asked on WhatsApp).
+func (s *Server) termHook(w http.ResponseWriter, r *http.Request) {
+	if s.Hook == nil {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 8<<20))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	out, err := s.Hook(r.Context(), r.URL.Query().Get("id"), body)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if len(out) == 0 {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write(out)
+}
+
+// termWS streams a terminal: binary frames carry output (to the page) and
+// keystrokes (from it); text frames carry JSON: events to the page, resizes from it.
+func (s *Server) termWS(w http.ResponseWriter, r *http.Request) {
+	m := s.terms(w)
+	if m == nil {
+		return
+	}
+	sess := m.Get(r.PathValue("id"))
+	if sess == nil {
+		http.NotFound(w, r)
+		return
+	}
+	c, err := websocket.Accept(w, r, nil) // same origin only
+	if err != nil {
+		return
+	}
+	c.SetReadLimit(1 << 20)
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	defer c.CloseNow()
+
+	backlog, ch, unsub := sess.Subscribe()
+	defer unsub()
+	hello, _ := json.Marshal(term.Event{Type: "hello", Info: sess.Info()})
+	if err := c.Write(ctx, websocket.MessageText, hello); err != nil {
+		return
+	}
+	if len(backlog) > 0 {
+		if err := c.Write(ctx, websocket.MessageBinary, backlog); err != nil {
+			return
+		}
+	}
+	go func() {
+		defer cancel()
+		for {
+			typ, data, err := c.Read(ctx)
+			if err != nil {
+				return
+			}
+			if typ == websocket.MessageBinary {
+				_, _ = sess.Write(data)
+				continue
+			}
+			var ctl struct {
+				Type       string `json:"type"`
+				Cols, Rows int
+			}
+			if json.Unmarshal(data, &ctl) == nil && ctl.Type == "resize" {
+				_ = sess.Resize(ctl.Cols, ctl.Rows)
+			}
+		}
+	}()
+	var held *term.Msg // a message read while joining output, sent next
+	for {
+		var msg term.Msg
+		ok := true
+		if held != nil {
+			msg, held = *held, nil
+			ok = msg.Event == nil || msg.Event.Type != "eof"
+		} else {
+			select {
+			case <-ctx.Done():
+				return
+			case msg, ok = <-ch:
+			}
+		}
+		if !ok {
+			select {
+			case <-sess.Done():
+				c.Close(websocket.StatusNormalClosure, "closed")
+			default:
+				c.Close(websocket.StatusTryAgainLater, "behind") // the page reconnects
+			}
+			return
+		}
+		wctx, wcancel := context.WithTimeout(ctx, 10*time.Second)
+		if msg.Event != nil {
+			b, _ := json.Marshal(msg.Event)
+			err = c.Write(wctx, websocket.MessageText, b)
+		} else {
+			var data []byte
+			data, held = coalesce(msg.Data, ch)
+			err = c.Write(wctx, websocket.MessageBinary, data)
+		}
+		wcancel()
+		if err != nil {
+			return
+		}
+	}
+}
+
+// coalesce joins output already waiting in ch into one frame, so a burst (a
+// build log, a big diff) goes out in few writes. A message it reads that is not
+// output (an event, or the channel closing) comes back to be sent next.
+func coalesce(first []byte, ch <-chan term.Msg) ([]byte, *term.Msg) {
+	out := first
+	for len(out) < 256<<10 {
+		select {
+		case msg, ok := <-ch:
+			if !ok {
+				return out, &term.Msg{Event: &term.Event{Type: "eof"}}
+			}
+			if msg.Event != nil {
+				return out, &msg
+			}
+			out = append(out, msg.Data...)
+		default:
+			return out, nil
+		}
+	}
+	return out, nil
+}
+
+// ---------- files ----------
+
+type fsEntry struct {
+	Name  string    `json:"name"`
+	Dir   bool      `json:"dir"`
+	Size  int64     `json:"size"`
+	MTime time.Time `json:"mtime"`
+	Link  bool      `json:"link,omitempty"`
+}
+
+func cleanPath(p string) (string, error) {
+	if p == "" {
+		return "", errors.New("no path")
+	}
+	if strings.HasPrefix(p, "~") {
+		home, _ := os.UserHomeDir()
+		p = filepath.Join(home, p[1:])
+	}
+	if !filepath.IsAbs(p) {
+		return "", errors.New("path must be absolute")
+	}
+	return filepath.Clean(p), nil
+}
+
+func (s *Server) fsList(w http.ResponseWriter, r *http.Request) {
+	dir, err := cleanPath(r.URL.Query().Get("path"))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	des, err := os.ReadDir(dir)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusNotFound)
+		return
+	}
+	out := make([]fsEntry, 0, len(des))
+	for _, d := range des {
+		e := fsEntry{Name: d.Name(), Dir: d.IsDir(), Link: d.Type()&os.ModeSymlink != 0}
+		if info, err := d.Info(); err == nil {
+			e.Size, e.MTime = info.Size(), info.ModTime()
+		}
+		if e.Link { // a junction or link to a folder lists as a folder
+			if st, err := os.Stat(filepath.Join(dir, d.Name())); err == nil {
+				e.Dir = st.IsDir()
+			}
+		}
+		out = append(out, e)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Dir != out[j].Dir {
+			return out[i].Dir
+		}
+		return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name)
+	})
+	writeJSON(w, map[string]any{"path": dir, "parent": parentOf(dir), "entries": out}, nil)
+}
+
+func parentOf(dir string) string {
+	p := filepath.Dir(dir)
+	if p == dir {
+		return ""
+	}
+	return p
+}
+
+const maxEdit = 8 << 20 // the editor opens text files up to this size
+
+func (s *Server) fsRead(w http.ResponseWriter, r *http.Request) {
+	p, err := cleanPath(r.URL.Query().Get("path"))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	st, err := os.Stat(p)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusNotFound)
+		return
+	}
+	if st.IsDir() {
+		http.Error(w, "is a folder", http.StatusBadRequest)
+		return
+	}
+	if st.Size() > maxEdit {
+		http.Error(w, "too big to edit here ("+strconv.FormatInt(st.Size()>>20, 10)+" MB)", http.StatusRequestEntityTooLarge)
+		return
+	}
+	b, err := os.ReadFile(p)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if !utf8.Valid(b) || strings.ContainsRune(string(b[:min(len(b), 8000)]), 0) {
+		http.Error(w, "binary file", http.StatusUnsupportedMediaType)
+		return
+	}
+	writeJSON(w, map[string]any{"path": p, "content": string(b), "mtime": st.ModTime().UnixNano(), "size": st.Size()}, nil)
+}
+
+func (s *Server) fsWrite(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Path    string `json:"path"`
+		Content string `json:"content"`
+		MTime   int64  `json:"mtime"` // what the editor loaded; 0 = new file
+		Force   bool   `json:"force"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxEdit+64<<10)).Decode(&in); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	p, err := cleanPath(in.Path)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	mode := os.FileMode(0o644)
+	if st, err := os.Stat(p); err == nil {
+		if st.IsDir() {
+			http.Error(w, "is a folder", http.StatusBadRequest)
+			return
+		}
+		// Someone else (Claude, a formatter, git) changed it since it was opened.
+		if !in.Force && in.MTime != 0 && st.ModTime().UnixNano() != in.MTime {
+			http.Error(w, "changed on disk", http.StatusConflict)
+			return
+		}
+		mode = st.Mode().Perm()
+	}
+	if err := os.WriteFile(p, []byte(in.Content), mode); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	st, _ := os.Stat(p)
+	var mt int64
+	if st != nil {
+		mt = st.ModTime().UnixNano()
+	}
+	writeJSON(w, map[string]any{"ok": true, "mtime": mt}, nil)
+}
+
+// fsResolve turns a path printed in a terminal into a file the editor can open.
+func (s *Server) fsResolve(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	p, line, col, ok := resolvePrinted(q.Get("path"), q.Get("cwd"))
+	if !ok {
+		http.Error(w, "relative path without a folder", http.StatusBadRequest)
+		return
+	}
+	st, err := os.Stat(p)
+	if err != nil {
+		writeJSON(w, map[string]any{"exists": false}, nil)
+		return
+	}
+	writeJSON(w, map[string]any{"exists": true, "path": p, "dir": st.IsDir(), "line": line, "col": col}, nil)
+}
+
+// resolvePrinted reads a path as tools print it (relative to cwd, in quotes,
+// with :line:col or (line,col) after it) into an absolute path and a position.
+func resolvePrinted(raw, cwd string) (path string, line, col int, ok bool) {
+	raw = strings.Trim(strings.TrimSpace(raw), `"'[]<>,;`)
+	if i := strings.LastIndex(raw, "("); i > 0 && strings.HasSuffix(raw, ")") && strings.Trim(raw[i+1:len(raw)-1], "0123456789,") == "" { // file.go(12,5)
+		nums := strings.Split(raw[i+1:len(raw)-1], ",")
+		line, _ = strconv.Atoi(nums[0])
+		if len(nums) > 1 {
+			col, _ = strconv.Atoi(nums[1])
+		}
+		raw = raw[:i]
+	}
+	raw = strings.Trim(raw, "()")
+	for k := 0; k < 2; k++ { // file.go:12:5, file.go:12
+		i := strings.LastIndex(raw, ":")
+		if i <= 1 { // a drive letter's colon
+			break
+		}
+		n, err := strconv.Atoi(raw[i+1:])
+		if err != nil {
+			break
+		}
+		col, line = line, n
+		raw = raw[:i]
+	}
+	p := filepath.FromSlash(raw)
+	if strings.HasPrefix(p, "~") {
+		home, _ := os.UserHomeDir()
+		p = filepath.Join(home, p[1:])
+	}
+	if !filepath.IsAbs(p) {
+		if cwd == "" {
+			return "", 0, 0, false
+		}
+		p = filepath.Join(cwd, p)
+	}
+	return filepath.Clean(p), line, col, true
+}
+
+// skipDirs are folders quick open never walks into.
+var skipDirs = map[string]bool{"node_modules": true, ".git": true, ".hg": true, ".svn": true, "target": true, "dist": true,
+	"build": true, ".next": true, ".nuxt": true, ".venv": true, "venv": true, "__pycache__": true, ".cache": true, ".turbo": true, "vendor": true}
+
+// fsFind is quick open (Ctrl+P): files under root whose path contains the
+// letters of q in order, best matches first.
+func (s *Server) fsFind(w http.ResponseWriter, r *http.Request) {
+	root, err := cleanPath(r.URL.Query().Get("root"))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	q := strings.ToLower(strings.ReplaceAll(r.URL.Query().Get("q"), " ", ""))
+	type hit struct {
+		Path  string `json:"path"`
+		Rel   string `json:"rel"`
+		score int
+	}
+	var hits []hit
+	seen := 0
+	deadline := time.Now().Add(1500 * time.Millisecond)
+	_ = filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() {
+			if p != root && (skipDirs[d.Name()] || strings.HasPrefix(d.Name(), ".")) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if seen++; seen > 60000 || time.Now().After(deadline) {
+			return filepath.SkipAll
+		}
+		rel, _ := filepath.Rel(root, p)
+		if sc, ok := fuzzy(strings.ToLower(filepath.ToSlash(rel)), q); ok {
+			hits = append(hits, hit{Path: p, Rel: filepath.ToSlash(rel), score: sc})
+		}
+		return nil
+	})
+	sort.SliceStable(hits, func(i, j int) bool {
+		if hits[i].score != hits[j].score {
+			return hits[i].score > hits[j].score
+		}
+		return len(hits[i].Rel) < len(hits[j].Rel)
+	})
+	if len(hits) > 60 {
+		hits = hits[:60]
+	}
+	writeJSON(w, map[string]any{"root": root, "hits": hits, "truncated": seen > 60000}, nil)
+}
+
+// fuzzy matches q's letters in order in the path s. A match in the file name
+// alone beats one spread over the folders; consecutive letters and starts of
+// words score more.
+func fuzzy(s, q string) (int, bool) {
+	if q == "" {
+		return 0, true
+	}
+	name := strings.LastIndexByte(s, '/') + 1
+	if sc, ok := subseq(s[name:], q, 0); ok {
+		return 100 + sc - len(s[name:])/4, true
+	}
+	return subseq(s, q, name)
+}
+
+func subseq(s, q string, name int) (int, bool) {
+	score, qi, prev := 0, 0, -2
+	for i := 0; i < len(s) && qi < len(q); i++ {
+		if s[i] != q[qi] {
+			continue
+		}
+		score++
+		if i == prev+1 {
+			score += 3
+		}
+		if i == 0 || strings.IndexByte("/_-. ", s[i-1]) >= 0 {
+			score += 2
+		}
+		if i >= name {
+			score += 2
+		}
+		prev = i
+		qi++
+	}
+	if qi < len(q) {
+		return 0, false
+	}
+	if strings.Contains(s[name:], q) {
+		score += 10
+	}
+	return score, true
+}
+
+// fsStat tells the editor whether an open file changed on disk.
+func (s *Server) fsStat(w http.ResponseWriter, r *http.Request) {
+	p, err := cleanPath(r.URL.Query().Get("path"))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	st, err := os.Stat(p)
+	if err != nil {
+		writeJSON(w, map[string]any{"exists": false}, nil)
+		return
+	}
+	writeJSON(w, map[string]any{"exists": true, "mtime": st.ModTime().UnixNano(), "size": st.Size(), "dir": st.IsDir()}, nil)
+}
+
+// open shows a web link from a terminal in the browser.
+func (s *Server) open(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Target string `json:"target"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&in); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if !strings.HasPrefix(in.Target, "https://") && !strings.HasPrefix(in.Target, "http://") {
+		http.Error(w, "only web links", http.StatusBadRequest)
+		return
+	}
+	if s.Open == nil {
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true}, s.Open(in.Target))
+}
+
+func truncate(s string, n int) string {
+	if utf8.RuneCountInString(s) <= n {
+		return s
+	}
+	r := []rune(s)
+	return string(r[:n-1]) + "…"
+}
