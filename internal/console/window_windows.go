@@ -157,7 +157,7 @@ func (w *window) create() error {
 	_ = windows.GetModuleHandleEx(0, nil, &inst)
 	cls, _ := windows.UTF16PtrFromString(className)
 	cursor, _, _ := procLoadCursor.Call(0, 32512)
-	bg, _, _ := windows.NewLazySystemDLL("gdi32.dll").NewProc("CreateSolidBrush").Call(0x000d0f10)
+	bg, _, _ := windows.NewLazySystemDLL("gdi32.dll").NewProc("CreateSolidBrush").Call(0x000c0b0b)
 	wc := wndClassEx{WndProc: windows.NewCallback(wndProc), Instance: inst, ClassName: cls, Cursor: windows.Handle(cursor), Background: windows.Handle(bg),
 		Icon: appIcon(inst, 11, 96), IconSm: appIcon(inst, 49, 96)}
 	wc.Size = uint32(unsafe.Sizeof(wc))
@@ -183,7 +183,7 @@ func (w *window) create() error {
 	w.hwnd = hwnd
 	w.setIcons()
 	dark := uint32(1)
-	caption := uint32(0x00101214) // #141210 (BGR), the page's top bar
+	caption := uint32(0x00100e0e) // #0e0e10, the page's title bar
 	procDwmSetAttribute.Call(hwnd, 20, uintptr(unsafe.Pointer(&dark)), 4)
 	procDwmSetAttribute.Call(hwnd, 35, uintptr(unsafe.Pointer(&caption)), 4)
 	procDwmSetAttribute.Call(hwnd, 34, uintptr(unsafe.Pointer(&caption)), 4)

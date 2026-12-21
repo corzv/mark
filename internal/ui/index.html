@@ -8,7 +8,7 @@
 @font-face{font-family:"Geist";src:url(/fonts/geist.woff2) format("woff2");font-weight:100 900;font-display:swap}
 @font-face{font-family:"Geist Mono";src:url(/fonts/geist-mono.woff2) format("woff2");font-weight:100 900;font-display:swap}
 @font-face{font-family:"Silkscreen";src:url(/fonts/silkscreen.woff2) format("woff2");font-weight:400;font-display:swap}
-:root{--bg:#100f0d;--bar:#141210;--side:#12110f;--line:#24211d;--txt:#ece7de;--mut:#a6a197;--dim:#8a857c;--off:#5d5951;--amb:#e8b86a;--grn:#7fd49b;--red:#f08080;--blu:#8fb5ff;
+:root{--bg:#0b0a09;--bar:#0d0c0a;--side:#0c0b0a;--line:#1f1d1a;--txt:#eeebe5;--mut:#a6a197;--dim:#8a857c;--off:#5d5951;--amb:#e8b86a;--grn:#7fd49b;--red:#f08080;--blu:#8fb5ff;
   --mono:"Geist Mono","Cascadia Mono",Consolas,monospace;--sans:"Geist","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;--px:"Silkscreen","Geist Mono",monospace}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:14px/1.45 var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased}
@@ -44,7 +44,7 @@ input::placeholder{color:var(--dim)}
 
 /* frame */
 #app{height:100%;display:grid;grid-template-rows:46px minmax(0,1fr) 36px}
-#top{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,470px) minmax(0,1fr);align-items:center;gap:18px;padding:0 20px;border-bottom:1px solid var(--line);background:radial-gradient(900px 110px at 68% -30px,rgba(232,184,106,.075),transparent 70%),var(--bar)}
+#top{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,470px) minmax(0,1fr);align-items:center;gap:18px;padding:0 20px;border-bottom:1px solid var(--line);background:var(--bar)}
 #top-left{display:flex;align-items:center;gap:18px;min-width:0}
 #crumb{display:flex;align-items:center;gap:6px;font:12.5px var(--mono);color:var(--mut);white-space:nowrap;min-width:0;overflow:hidden}
 #cmd{width:100%;height:30px;display:flex;align-items:center;gap:10px;padding:0 8px 0 12px;border-radius:8px;border:1px solid #262320;background:#11100e}
@@ -56,7 +56,7 @@ main{position:relative;min-height:0}
 .in-term #cmd{display:none}
 .in-term #top{grid-template-columns:minmax(0,1fr) auto}
 #term-head{display:none}.in-term #term-head{display:flex}
-.in-term #top{padding-left:10px;border-bottom-color:transparent}.in-term #top-left{align-self:stretch}
+.in-term #top{padding-left:10px}.in-term #top-left{align-self:stretch}
 /* in the terminal everything shares the line of the mode tabs' text (10 px lower than the bar's middle) */
 .in-term #crumb,.in-term #top-right{align-self:stretch;padding-top:10px;box-sizing:border-box}
 .view{position:absolute;inset:0;display:none}.view.on{display:flex}
@@ -293,27 +293,27 @@ main{position:relative;min-height:0}
 .addrow{display:flex;gap:8px;margin-top:10px}
 .addrow .inp{flex:1;min-width:0}
 /* account menu: the terminal view's look (sans, neutral greys, line icons) */
-#pop.ac{width:340px;padding:6px;border-radius:12px;border-color:rgba(255,240,220,.12);background:#211f1c;box-shadow:0 18px 48px -10px rgba(0,0,0,.7)}
-.ac-h{padding:8px 10px 4px;font:500 11.5px var(--sans);color:#908981}
+#pop.ac{width:340px;padding:6px;border-radius:12px;border-color:#2e2e2e;background:#1b1b1b;box-shadow:0 18px 48px -10px rgba(0,0,0,.7)}
+.ac-h{padding:8px 10px 4px;font:500 11.5px var(--sans);color:#8a8a8a}
 .ac-row{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;font-family:var(--sans)}
-.ac-row.pick{cursor:pointer}.ac-row.pick:hover,.ac-row:hover{background:#262421}
-.ac-row.on{background:#252320}
-.ac-av{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#302e2a;color:#efe4d7;font:600 12px var(--sans)}
-.ac-av.off{background:transparent;border:1px dashed #47433f;color:#7c766f}
+.ac-row.pick{cursor:pointer}.ac-row.pick:hover,.ac-row:hover{background:#242424}
+.ac-row.on{background:#232323}
+.ac-av{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#2e2e2e;color:#e6e6e6;font:600 12px var(--sans)}
+.ac-av.off{background:transparent;border:1px dashed #444;color:#777}
 .ac-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
-.ac-nm{font:500 13.5px var(--sans);color:#efe4d7}
-.ac-sb{font:12px var(--sans);color:#908981;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ac-nm{font:500 13.5px var(--sans);color:#e6e6e6}
+.ac-sb{font:12px var(--sans);color:#8a8a8a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ac-tools{display:none;gap:2px}.ac-row:hover .ac-tools{display:flex}
-.ac-ib{height:26px;min-width:26px;padding:0 6px;border-radius:6px;border:0;background:transparent;color:#908981;display:grid;place-items:center;cursor:pointer;font:12px var(--sans)}
-.ac-ib:hover{background:#302e2a;color:#efe4d7}
+.ac-ib{height:26px;min-width:26px;padding:0 6px;border-radius:6px;border:0;background:transparent;color:#8a8a8a;display:grid;place-items:center;cursor:pointer;font:12px var(--sans)}
+.ac-ib:hover{background:#2e2e2e;color:#e6e6e6}
 .ac-ib.armed{background:#4a2320;color:#f4b4ae}
-.ac-ok{color:#efe4d7;display:grid;place-items:center;width:26px}
-.ac-btn{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border-radius:6px;border:1px solid #36322f;background:#252320;color:#efe4d7;font:500 12px var(--sans);cursor:pointer;white-space:nowrap}
-.ac-btn:hover{background:#302e2a}
-.ac-add{display:flex;align-items:center;gap:10px;margin-top:6px;padding:9px 10px 7px 16px;border-top:1px solid #2c2a27}
-.ac-add input{flex:1;min-width:0;border:0;outline:none;background:transparent;color:#efe4d7;font:13px var(--sans)}
-.ac-add input::placeholder{color:#7c766f}
-.ac-k{font:11px var(--sans);color:#6a655f;border:1px solid #36322f;border-radius:4px;padding:0 5px}
+.ac-ok{color:#e6e6e6;display:grid;place-items:center;width:26px}
+.ac-btn{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border-radius:6px;border:1px solid #333;background:#232323;color:#e6e6e6;font:500 12px var(--sans);cursor:pointer;white-space:nowrap}
+.ac-btn:hover{background:#2e2e2e}
+.ac-add{display:flex;align-items:center;gap:10px;margin-top:6px;padding:9px 10px 7px 16px;border-top:1px solid #2a2a2a}
+.ac-add input{flex:1;min-width:0;border:0;outline:none;background:transparent;color:#e6e6e6;font:13px var(--sans)}
+.ac-add input::placeholder{color:#777}
+.ac-k{font:11px var(--sans);color:#666;border:1px solid #333;border-radius:4px;padding:0 5px}
 
 /* toasts and dialog */
 #toasts{position:fixed;right:20px;bottom:56px;z-index:30;display:flex;flex-direction:column;gap:10px;align-items:flex-end;pointer-events:none}
