@@ -348,8 +348,8 @@ button.sv{cursor:pointer}button.sv:hover{background:var(--hv)}.sv .two{flex:1}
 .hero-t{position:relative;display:flex;flex-direction:column;justify-content:center;height:100%;max-width:440px;padding:0 24px;pointer-events:none}
 .hero h2{margin:0;font:600 23px/1.25 var(--sans);letter-spacing:-.015em;color:#fff}.hero p{margin-top:6px;font:13.5px/1.5 var(--sans);color:var(--mut)}
 .lgs{display:grid;gap:9px;margin-top:22px;max-width:330px}
-.lg{display:grid;grid-template-columns:12px 66px 52px minmax(0,1fr);gap:0 9px;align-items:center;font:13px var(--sans);color:var(--mut)}
-.lg-r{width:11px;height:11px;border-radius:50%;border:2.5px solid var(--c)}.lg b{font:600 15px var(--sans);color:#fff}.lg i,.big i{font:400 12.5px var(--sans);color:var(--off)}.lg-s{color:var(--off);white-space:nowrap}
+.lgi{display:grid;grid-template-columns:12px 66px 52px minmax(0,1fr);gap:0 9px;align-items:center;font:13px var(--sans);color:var(--mut)}
+.lg-r{width:11px;height:11px;border-radius:50%;border:2.5px solid var(--c)}.lgi b{font:600 15px var(--sans);color:#fff}.lgi i,.big i{font:400 12.5px var(--sans);color:var(--off)}.lg-s{color:var(--off);white-space:nowrap}
 #svc{padding:0 20px 20px}
 .sh2{display:flex;align-items:center;margin:18px 0 8px;font:600 13px var(--sans);color:var(--txt)}
 .ax{display:flex;justify-content:space-between;flex:1;margin:0 96px 0 194px;font:400 11.5px var(--sans);color:var(--off)}
@@ -359,7 +359,7 @@ button.sv{cursor:pointer}button.sv:hover{background:var(--hv)}.sv .two{flex:1}
 .fl-v{display:grid;justify-items:end;font:12px var(--sans);color:var(--dim)}.fl-v b{font:600 16px var(--sans);color:#fff}
 .sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:8px}
 .sg{display:flex;gap:12px;padding:13px;border:1px solid #282828;border-radius:9px;background:#1d1d1d}
-.sg.warn{border-color:#4a3c22}.sg.bad{border-color:#5a2c36}
+.sg>div{flex:1}.sg.warn{border-color:#4a3c22}.sg.bad{border-color:#5a2c36}
 .sg-h{display:flex;align-items:center;justify-content:space-between;gap:10px;font:12px var(--sans)}.sg p{margin:4px 0 0;font:12.5px/1.45 var(--sans);color:var(--dim);overflow-wrap:anywhere}.sg .btn{margin-top:9px}
 .big{display:flex;align-items:baseline;gap:9px;padding:2px 14px 10px 26px;font:12.5px var(--sans);color:var(--dim)}.big b{font:600 22px var(--sans);letter-spacing:-.01em;color:#fff}.big i{margin-left:4px}
 .h24{display:flex;align-items:flex-end;gap:3px;height:52px;margin:0 14px 0 26px}.h24 i{flex:1;min-height:3px;border-radius:1.5px}
@@ -938,7 +938,7 @@ const markFace = (size = 28) => `<img class="mk" src="/icon.png" width="${size}"
 // MSGS are Mark's messages with other people. The ones inside a turn already show
 // in it; the rest (what you had Mark tell someone, an onboarding) stand alone.
 let MSGS = [], threadWho = "";
-async function loadMessages() { try { MSGS = (await api("/api/messages")) || []; if (S) { renderThread(); renderHiloAside(); } } catch (e) {} }
+async function loadMessages() { try { MSGS = (await api("/api/messages")) || []; if (S) { renderThread(); renderHiloAside(); } if (view === "agenda") renderTeam(); } catch (e) {} }
 function looseMessages() {
   const spans = RUNS.filter((r) => r.person).map((r) => [r.person.toLowerCase(), new Date(r.started) - 4000, (r.finished ? +new Date(r.finished) : Date.now()) + 4000]);
   const from = RUNS.length ? +new Date(RUNS[RUNS.length - 1].started) : 0;
@@ -1325,7 +1325,7 @@ function renderSystem() {
   const mem = (res.claude || []).filter((v) => v > 0), last = mem.length ? Math.round(mem[mem.length - 1]) : 0;
   const on = svcs.filter((s) => s.state !== "off"), okN = on.filter((s) => s.state === "ok").length, odd = on.filter((s) => s.state !== "ok");
   setHTML($("sys-act"), `<span style="padding-right:6px">up for ${up}</span>${ibtn('data-action="open-log"', "list", "Open the log")}`);
-  const ring = (col, name, big, note) => `<div class="lg"><span class="lg-r" style="--c:${col}"></span><span class="lg-n">${name}</span><b>${big}</b><span class="lg-s">${note}</span></div>`;
+  const ring = (col, name, big, note) => `<div class="lgi"><span class="lg-r" style="--c:${col}"></span><span class="lg-n">${name}</span><b>${big}</b><span class="lg-s">${note}</span></div>`;
   setHTML($("hero"), `<h2>${b.paused ? "Mark is stopped" : odd.length ? (odd.length === 1 ? `${esc(SVC_NAME[odd[0].key] || odd[0].name)} needs a look` : `${odd.length} services need a look`) : "Everything is running"}</h2><p>${odd.length ? esc(odd.map((s) => s.detail).join(". ")) : `${okN} services up for ${up}`}</p>
     <div class="lgs">${ring(AMB, "5 hours", five ? pct(five) + "%" : "–", five ? resets(five) || "5-hour window" : "known after the next turn")}${ring(PUR, "Week", week ? pct(week) + "%" : "–", week ? resets(week) || "weekly plan" : "known after the next turn")}${ring(GRN, "Services", `${okN}<i>/${on.length}</i>`, odd.length ? "running well" : "all running well")}</div>`);
   grain("orbits", { rings: [{ color: AMB, value: five ? five.Utilization : 0 }, { color: PUR, value: week ? week.Utilization : 0 }, { color: GRN, value: on.length ? okN / on.length : 0 }] });
@@ -1618,7 +1618,7 @@ function teamSwitch(active, cut) {
   return `<div class="swt" title="${tip}"><span>${armedSw ? "Cut everyone off?" : active ? "Team access" : `Access cut for ${cut}`}</span>${sw}</div>`;
 }
 let agTab = "people", personSel = null;
-const PPL_COLS = "--c:minmax(170px,1.2fr) 120px 170px minmax(0,1fr) 140px minmax(0,1.3fr) 32px";
+const PPL_COLS = "--c:minmax(170px,1.2fr) 156px 160px minmax(0,1fr) 130px minmax(0,1.3fr) 32px";
 const AUTH = { active: ["shield", "#a9dc76", "active", "They confirm merges and deploys with their own code."], pending: ["clock", "#e8b86a", "not activated", "They have the QR but haven't sent the first code yet."], expired: ["warn", "#e8b86a", "QR expired", "Resend the onboarding and they get a new one."] };
 const authOf = (p) => AUTH[p.auth] || ["shield", OFF, p.contact ? "" : "none yet", "It goes with the onboarding."];
 function renderTeam() {
@@ -1790,7 +1790,7 @@ async function loadState() {
   renderFrame(); renderHiloAside(); renderThread(); renderConn(); renderSystem(); tellPending();
   if (!$("splash").classList.contains("gone")) renderSplash();
 }
-async function loadThread() { try { RUNS = (await api("/api/thread?limit=60")) || []; if (S) { renderThread(); renderHiloAside(); } } catch (e) {} }
+async function loadThread() { try { RUNS = (await api("/api/thread?limit=60")) || []; if (S) { renderThread(); renderHiloAside(); } if (view === "agenda") renderTeam(); } catch (e) {} }
 async function loadNotes() { try { NOTES = (await api("/api/notes")) || []; renderNotes(); if (S) renderFrame(); } catch (e) {} }
 
 // ---------- events ----------
