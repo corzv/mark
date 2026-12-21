@@ -229,10 +229,20 @@ func TestOnboarding(t *testing.T) {
 	if strings.Contains(h.msg.all(), "echo: 000000") || strings.Contains(h.msg.all(), "→ Mark:\n000000") {
 		t.Fatal("a code leaked")
 	}
-	// The owner sees the whole conversation.
-	h.waitMsg(t, "💬 *Sam* → Mark:\nhola")
-	h.waitMsg(t, "↩️ Mark → *Sam*:\necho: hola")
-	h.waitMsg(t, "↩️ Mark → *Sam*:\n[QR y clave del autenticador]")
+	// The conversation is kept (the thread shows it) but not copied to the owner's chat.
+	if strings.Contains(h.msg.all(), "→ Mark:") || strings.Contains(h.msg.all(), "Mark → *Sam*") {
+		t.Fatal("the agenda's conversation was copied to the owner's chat")
+	}
+	if msgs, _ := h.b.Store.RecentContactMessages(p.Phone, 50); !func() bool {
+		for _, m := range msgs {
+			if m.Direction == "in" && m.Body == "hola" {
+				return true
+			}
+		}
+		return false
+	}() {
+		t.Fatal("Sam's message is not in the record")
+	}
 
 	// Sending it again without renewing keeps the authenticator; renewing replaces it.
 	if _, err := h.b.SendOnboarding("Sam", false, h.freshCode(t)); err != nil {

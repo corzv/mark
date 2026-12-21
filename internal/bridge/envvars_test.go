@@ -102,7 +102,12 @@ func TestEnvNeverReachesClaudeNorLogs(t *testing.T) {
 			t.Fatal("the value was logged")
 		}
 	}
-	if !strings.Contains(h.msg.all(), "/env [API_KEY, OTHER: valores ocultos]") {
+	// The owner sees which names were pasted, in the record (the thread), not their chat.
+	named := false
+	for _, m := range msgs {
+		named = named || strings.Contains(m.Body, "/env [API_KEY, OTHER: valores ocultos]")
+	}
+	if !named {
 		t.Fatal("the owner must see which names were pasted")
 	}
 }

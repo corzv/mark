@@ -2,21 +2,24 @@ package store
 
 import (
 	"database/sql"
+	"strings"
 	"time"
 )
 
 // Run is one Claude turn with what happened in it, for the thread view.
 type Run struct {
-	ID       int64      `json:"id"`
-	Started  time.Time  `json:"started"`
-	Finished time.Time  `json:"finished,omitzero"`
-	Status   string     `json:"status"`
-	Origin   string     `json:"origin"`
-	Prompt   string     `json:"prompt"`
-	CostUSD  float64    `json:"cost"`
-	Error    string     `json:"error,omitempty"`
-	Tools    []ToolCall `json:"tools"`
-	Replies  []string   `json:"replies"`
+	ID       int64     `json:"id"`
+	Started  time.Time `json:"started"`
+	Finished time.Time `json:"finished,omitzero"`
+	Status   string    `json:"status"`
+	Origin   string    `json:"origin"`
+	// Person is who asked, for someone of the agenda; "" is the owner.
+	Person  string     `json:"person,omitempty"`
+	Prompt  string     `json:"prompt"`
+	CostUSD float64    `json:"cost"`
+	Error   string     `json:"error,omitempty"`
+	Tools   []ToolCall `json:"tools"`
+	Replies []string   `json:"replies"`
 }
 
 // ToolCall is one tool use inside a run.
@@ -29,7 +32,7 @@ type ToolCall struct {
 // RecentRuns returns the latest runs, newest first, with their tool calls and the
 // messages Mark sent while each one ran.
 func (s *Store) RecentRuns(limit int) ([]Run, error) {
-	rows, err := s.db.Query(`SELECT id, started_at, finished_at, status, origin, prompt, cost_usd, error
+	rows, err := s.db.Query(`SELECT id, started_at, finished_at, status, origin, project, prompt, cost_usd, error
 		FROM runs ORDER BY id DESC LIMIT ?`, limit)
 	if err != nil {
 		return nil, err
@@ -41,7 +44,8 @@ func (s *Store) RecentRuns(limit int) ([]Run, error) {
 		var finished sql.NullInt64
 		var cost sql.NullFloat64
 		var errText sql.NullString
-		if err := rows.Scan(&r.ID, &started, &finished, &r.Status, &r.Origin, &r.Prompt, &cost, &errText); err != nil {
+		var project string
+		if err := rows.Scan(&r.ID, &started, &finished, &r.Status, &r.Origin, &project, &r.Prompt, &cost, &errText); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -50,6 +54,9 @@ func (s *Store) RecentRuns(limit int) ([]Run, error) {
 			r.Finished = time.Unix(finished.Int64, 0)
 		}
 		r.CostUSD, r.Error = cost.Float64, errText.String
+		if name, ok := strings.CutPrefix(project, "@"); ok && r.Origin == "delegate" {
+			r.Person = name
+		}
 		runs = append(runs, r)
 	}
 	rows.Close()
@@ -77,8 +84,13 @@ func (s *Store) RecentRuns(limit int) ([]Run, error) {
 		if end.IsZero() {
 			end = time.Now()
 		}
-		mr, err := s.db.Query(`SELECT body FROM messages WHERE direction = 'out' AND ts >= ? AND ts <= ? ORDER BY id`,
-			r.Started.Unix(), end.Unix()+1)
+		// Each one's answers are in their own chat: the owner's, or that person's.
+		q, args := `SELECT body FROM messages WHERE direction = 'out' AND ts >= ? AND ts <= ? ORDER BY id`, []any{r.Started.Unix(), end.Unix() + 1}
+		if r.Person != "" {
+			q = `SELECT body FROM contact_messages WHERE direction = 'out' AND ts >= ? AND ts <= ? AND name = ? COLLATE NOCASE ORDER BY id`
+			args = append(args, r.Person)
+		}
+		mr, err := s.db.Query(q, args...)
 		if err != nil {
 			return nil, err
 		}

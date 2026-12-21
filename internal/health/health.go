@@ -95,7 +95,7 @@ type Checker struct {
 func NewChecker(probes []Probe, every time.Duration) *Checker {
 	c := &Checker{probes: probes, every: every, results: map[string]Connection{}, kick: make(chan struct{}, 1)}
 	for _, p := range probes {
-		c.results[p.Name] = p.connection(Off, "", "revisando")
+		c.results[p.Name] = p.connection(Off, "", "checking")
 	}
 	return c
 }
@@ -168,15 +168,15 @@ func GitHub(ctx context.Context) (string, string, string) {
 	out, err := Output(ctx, "gh", "auth", "status")
 	if err != nil {
 		if isMissing(err) {
-			return Off, "", "gh no está instalado"
+			return Off, "", "gh is not installed"
 		}
-		return Bad, "", "falta iniciar sesión"
+		return Bad, "", "sign in needed"
 	}
 	acc := ""
 	if m := ghAccount.FindStringSubmatch(out); m != nil {
 		acc = m[1]
 	}
-	return OK, acc, "conectado"
+	return OK, acc, "connected"
 }
 
 // CLIWhoami checks a CLI that prints the signed-in user (vercel, railway).
@@ -185,27 +185,27 @@ func CLIWhoami(name string, args ...string) func(ctx context.Context) (string, s
 		out, err := Output(ctx, name, args...)
 		if err != nil {
 			if isMissing(err) {
-				return Off, "", name + " no está instalado"
+				return Off, "", name + " is not installed"
 			}
-			return Bad, "", "falta iniciar sesión"
+			return Bad, "", "sign in needed"
 		}
-		return OK, lastLine(out), "conectado"
+		return OK, lastLine(out), "connected"
 	}
 }
 
 // Supabase checks for the CLI's access token.
 func Supabase(ctx context.Context) (string, string, string) {
 	if os.Getenv("SUPABASE_ACCESS_TOKEN") != "" {
-		return OK, "token", "conectado"
+		return OK, "token", "connected"
 	}
 	home, _ := os.UserHomeDir()
 	if _, err := os.Stat(filepath.Join(home, ".supabase", "access-token")); err == nil {
-		return OK, "", "conectado"
+		return OK, "", "connected"
 	}
 	if _, err := exec.LookPath("supabase"); err != nil {
-		return Off, "", "supabase no está instalado"
+		return Off, "", "supabase is not installed"
 	}
-	return Bad, "", "falta iniciar sesión"
+	return Bad, "", "sign in needed"
 }
 
 func isMissing(err error) bool {

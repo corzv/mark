@@ -42,6 +42,15 @@ func (b *Bridge) githubAvatar(id int64) string {
 
 func avatarKey(id int64) string { return "avatar-wa:" + strconv.FormatInt(id, 10) }
 
+// OwnerName is how the window asks for the owner's own picture.
+const OwnerName = "@me"
+
+// ownerPerson stands for the owner, who is not in the agenda, where a picture is
+// concerned: id 0, their number and the GitHub account gh is signed in with.
+func (b *Bridge) ownerPerson() store.Person {
+	return store.Person{Name: OwnerName, Phone: canonical(b.cfg.OwnerPhone), GitHub: b.grantsEnv().Owner.GitHub}
+}
+
 // avatarLoop refreshes everyone's picture a minute after starting, then daily.
 func (b *Bridge) avatarLoop() {
 	timer := time.NewTimer(time.Minute)
@@ -54,7 +63,7 @@ func (b *Bridge) avatarLoop() {
 		}
 		people, err := b.Store.People()
 		if err == nil {
-			for _, p := range people {
+			for _, p := range append([]store.Person{b.ownerPerson()}, people...) {
 				b.refreshAvatar(p)
 				select { // gently: WhatsApp limits how often it's asked
 				case <-b.root.Done():
@@ -71,7 +80,10 @@ func (b *Bridge) avatarLoop() {
 func (b *Bridge) PictureChanged(phone string) {
 	p, err := b.Store.PersonByPhone(phone)
 	if err != nil {
-		return
+		if canonical(phone) != canonical(b.cfg.OwnerPhone) {
+			return
+		}
+		p = b.ownerPerson()
 	}
 	_ = b.Store.Set(avatarKey(p.ID), "") // ask for the new one, whatever we had
 	b.refreshAvatar(p)
@@ -119,6 +131,9 @@ func (b *Bridge) refreshAvatar(p store.Person) {
 // (downloaded once a week); os.ErrNotExist when there is none.
 func (b *Bridge) Avatar(name string) (string, error) {
 	p, err := b.Store.PersonByName(name)
+	if name == OwnerName {
+		p, err = b.ownerPerson(), nil
+	}
 	if err != nil {
 		return "", os.ErrNotExist
 	}

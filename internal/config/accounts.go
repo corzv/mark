@@ -55,10 +55,10 @@ func ValidAccountName(name string) bool { return accountName.MatchString(name) }
 // ~/.claude-NAME. Only the account's two lines are added: comments and layout stay.
 func (c *Config) AddAccount(name, dir string) error {
 	if !ValidAccountName(name) {
-		return errors.New("el nombre va en minúsculas, sin espacios (letras, números, - y _)")
+		return errors.New("the name goes in lower case, without spaces (letters, numbers, - and _)")
 	}
 	if _, ok := c.Account(name); ok {
-		return fmt.Errorf("ya existe la cuenta %q", name)
+		return fmt.Errorf("the account %q already exists", name)
 	}
 	if dir == "" {
 		dir = "~/.claude-" + name
@@ -69,7 +69,7 @@ func (c *Config) AddAccount(name, dir string) error {
 	}
 	for n, d := range c.AccountDirs() {
 		if d != "" && strings.EqualFold(filepath.Clean(d), filepath.Clean(abs)) {
-			return fmt.Errorf("esa carpeta ya es de la cuenta %q", n)
+			return fmt.Errorf("that folder already belongs to the account %q", n)
 		}
 	}
 	if c.path != "" {
@@ -90,15 +90,15 @@ func (c *Config) AddAccount(name, dir string) error {
 // Claude directory (and login) stays on disk.
 func (c *Config) RemoveAccount(name string) error {
 	if _, ok := c.Account(name); !ok {
-		return fmt.Errorf("no existe la cuenta %q", name)
+		return fmt.Errorf("there is no account %q", name)
 	}
 	if name == c.Claude.DefaultAccount {
-		return errors.New("es la cuenta por defecto de la config (claude.default_account)")
+		return errors.New("it is the config's default account (claude.default_account)")
 	}
 	for _, conn := range c.ConnectionList() {
 		for _, a := range conn.Accounts {
 			if a == name {
-				return fmt.Errorf("la conexión %q la usa", conn.Name)
+				return fmt.Errorf("the connection %q uses it", conn.Name)
 			}
 		}
 	}
@@ -136,10 +136,10 @@ func editFile(path string, edit func([]string) ([]string, error), name string, w
 		} `yaml:"claude"`
 	}
 	if err := yaml.Unmarshal([]byte(next), &check); err != nil {
-		return fmt.Errorf("no pude editar la config sin romperla: %w", err)
+		return fmt.Errorf("could not edit the config without breaking it: %w", err)
 	}
 	if _, ok := check.Claude.Accounts[name]; ok != want {
-		return errors.New("no pude editar la config: revisa claude.accounts a mano")
+		return errors.New("could not edit the config: check claude.accounts by hand")
 	}
 	if err := os.WriteFile(path+".bak", raw, 0o600); err != nil {
 		return err
@@ -183,7 +183,7 @@ func accountsBlock(lines []string) (start, indent, end int, err error) {
 		}
 	}
 	if claude < 0 {
-		return 0, 0, 0, errors.New("no encontré claude: en la config")
+		return 0, 0, 0, errors.New("could not find claude: in the config")
 	}
 	start = -1
 	for i := claude + 1; i < len(lines); i++ {
@@ -196,14 +196,14 @@ func accountsBlock(lines []string) (start, indent, end int, err error) {
 		}
 		if t := strings.TrimSpace(l); strings.HasPrefix(t, "accounts:") {
 			if !keyLine(l, indentOf(l), "accounts") {
-				return 0, 0, 0, errors.New("claude.accounts está escrito en una línea: pásalo a varias para editarlo desde la app")
+				return 0, 0, 0, errors.New("claude.accounts is written on one line: split it into several to edit it from the app")
 			}
 			start, indent = i, indentOf(l)
 			break
 		}
 	}
 	if start < 0 {
-		return 0, 0, 0, errors.New("no encontré claude.accounts en la config")
+		return 0, 0, 0, errors.New("could not find claude.accounts in the config")
 	}
 	end = start
 	for i := start + 1; i < len(lines); i++ {
@@ -260,7 +260,7 @@ func deleteAccount(lines []string, name string) ([]string, error) {
 		}
 		return append(append([]string{}, lines[:i]...), lines[j:]...), nil
 	}
-	return nil, fmt.Errorf("no encontré la cuenta %q en la config", name)
+	return nil, fmt.Errorf("could not find the account %q in the config", name)
 }
 
 var plainScalar = regexp.MustCompile(`^[A-Za-z0-9~/._-]+$`)

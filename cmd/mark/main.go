@@ -47,6 +47,8 @@ import (
 	"mark/internal/qrpage"
 	"mark/internal/secret"
 	"mark/internal/store"
+	"mark/internal/term"
+	"mark/internal/termlink"
 	"mark/internal/totp"
 	"mark/internal/voice"
 	"mark/internal/wa"
@@ -232,7 +234,7 @@ func run(configPath string, log *slog.Logger) error {
 			log.Warn("write status", "err", err)
 		}
 	}
-	client.QRPage = qrpage.New(filepath.Join(cfg.DataDir, "run"), "whatsapp", "Vincular WhatsApp con Mark")
+	client.QRPage = qrpage.New(filepath.Join(cfg.DataDir, "run"), "whatsapp", "Link WhatsApp to Mark")
 	client.OpenPage = desktop.Open
 
 	deps := bridge.Deps{
@@ -263,7 +265,7 @@ func run(configPath string, log *slog.Logger) error {
 		return err
 	}
 	if tr != nil { // keep the interface nil when not configured
-		tr.KeepLoaded(ctx, log)
+		tr.OnDemand(ctx, log, v.WhisperIdle())
 		deps.Transcriber = tr
 	} else {
 		log.Warn("voice notes disabled: set voice.whisper_cli and voice.whisper_model (scripts/setup-voice.ps1)")
@@ -299,17 +301,38 @@ func run(configPath string, log *slog.Logger) error {
 			Text:   br.HandleBar,
 			Stop: func() {
 				if br.StopTask() {
-					desk.Post("note", "⏹️ Cancelado. La sesión sigue.", nil)
+					desk.Post("note", "⏹️ Cancelled. The session stays.", nil)
 				} else {
-					desk.Post("note", "No hay nada en curso.", nil)
+					desk.Post("note", "There is nothing running.", nil)
 				}
 			},
 		})
 	}
 	defer br.Close()
 	mcpSrv.Serve(br, mail)
+	terms := term.NewManager(cfg.DataDir, cfg.Terminal.Shell, log)
+	terms.Blocks = !cfg.Terminal.OwnPrompt
+	terms.StartDir = cfg.TerminalStart()
+	// The claude you type in Mark's shells gets Mark's terminal hook (a file, as
+	// a shell argument would mangle JSON), so WhatsApp can follow that session.
+	if p := filepath.Join(cfg.DataDir, "terminals", "claude-settings.json"); os.MkdirAll(filepath.Dir(p), 0o700) == nil &&
+		os.WriteFile(p, []byte(shellClaudeSettings(exe, hookArgs, cfg.Permissions.Timeout)), 0o600) == nil {
+		terms.Env = append(terms.Env, "MARK_CLAUDE_SETTINGS="+p)
+	}
+	defer terms.CloseAll()
+	claudeTerms := &claudeTerminals{cfg: cfg, terms: terms, runner: runner, br: br, log: log,
+		settings: terminalHookSettings(exe, hookArgs, cfg.Permissions.Timeout), gitEnv: gitguard.Env(os.Environ(), hooksDir)}
+	link := &termlink.Link{Terms: terms, Say: br.Say, Approve: br.ApproveTerminal, ProgressEvery: cfg.Chat.ProgressInterval, Log: log,
+		ConfigDir: func(account string) string { a, _ := cfg.Account(account); return a.ConfigDir }}
+	br.SetTerminals(link)
 	if err := startWindow(ctx, windowDeps{cfg: cfg, store: st, bridge: br, desk: desk, tr: tr, sp: sp, vault: vault,
-		wa: waState, mcpURL: mcpSrv.URL(), started: time.Now(), log: log, shutdown: shutdown, delegates: delegates}); err != nil {
+		wa: waState, mcpURL: mcpSrv.URL(), started: time.Now(), log: log, shutdown: shutdown, delegates: delegates,
+		terms: terms, claude: claudeTerms.open, hook: link.HandleHook, follow: func(id string, on bool) {
+			if !on {
+				id = ""
+			}
+			br.FollowTerminal(id)
+		}, session: func(id string) (any, bool) { return link.Session(id) }}); err != nil {
 		log.Warn("window server not started", "err", err)
 	}
 
@@ -364,9 +387,9 @@ func totpSetup(configPath string) error {
 	if err := totp.Save(totpPendingPath(cfg), key); err != nil {
 		return err
 	}
-	page := qrpage.New(filepath.Join(cfg.DataDir, "run"), "totp", "Mark · app autenticadora")
-	if err := page.Show(key.URL(), "Escanea con tu app autenticadora (Google Authenticator, Authy, 1Password…). "+
-		"Después mándale a Mark por WhatsApp: /totp y el código de 6 dígitos. Clave manual: "+key.Secret()); err != nil {
+	page := qrpage.New(filepath.Join(cfg.DataDir, "run"), "totp", "Mark authenticator app")
+	if err := page.Show(key.URL(), "Scan it with your authenticator app (Google Authenticator, Authy, 1Password…). "+
+		"Then send Mark on WhatsApp: /totp and the 6-digit code. Manual key: "+key.Secret()); err != nil {
 		return err
 	}
 	_ = desktop.Open(page.HTMLPath())

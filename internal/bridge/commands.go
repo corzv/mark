@@ -26,6 +26,8 @@ const helpText = `*Comandos*
 /project [nombre] · ver o cambiar proyecto
 /agenda · personas que pueden pedirle cosas a Mark (/agenda help)
 /suspend NOMBRE|todos · /resume NOMBRE · /cut CONEXIÓN · /catalog
+/term [N|off] · ver las terminales de la ventana, seguir una desde aquí o soltarla
+/k TECLAS · teclas para la terminal que sigues (/k 1, /k esc) · /pantalla [N] · lo que muestra
 /help · esta ayuda
 
 Aprobaciones: responde *si*/*no*, o tu código de 6 dígitos en las críticas. Con varias abiertas: *si 3*.
@@ -101,6 +103,12 @@ func (b *Bridge) runCommand(say func(string), text string) {
 		b.uncutCommand(say, args)
 	case "/catalog":
 		b.catalogCommand(say, args)
+	case "/term", "/terminal":
+		b.termCommand(say, args)
+	case "/k", "/keys", "/teclas":
+		b.keysCommand(say, args)
+	case "/pantalla", "/screen":
+		b.screenCommand(say, args)
 	case "/env":
 		say("Le pasé a tu sesión los nombres de las variables; los valores se quedan con Mark.")
 		go b.ownerEnv(text, originBar)

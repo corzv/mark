@@ -17,6 +17,7 @@ import (
 	"mark/internal/health"
 	"mark/internal/secret"
 	"mark/internal/store"
+	"mark/internal/term"
 	"mark/internal/ui"
 	"mark/internal/voice"
 )
@@ -56,6 +57,11 @@ type windowDeps struct {
 	log       *slog.Logger
 	shutdown  func()
 	delegates *delegateHost
+	terms     *term.Manager
+	claude    func(term.Spec) (*term.Session, error)
+	hook      func(ctx context.Context, id string, body []byte) ([]byte, error)
+	follow    func(id string, on bool)
+	session   func(id string) (any, bool)
 }
 
 // startWindow serves Mark's window and keeps its health checks fresh.
@@ -101,39 +107,39 @@ func startWindow(ctx context.Context, d windowDeps) error {
 		claude := health.Service{Key: "claude", Name: "claude code", State: health.OK, Spark: tools}
 		switch {
 		case snap.Paused:
-			claude.State, claude.Detail = health.Bad, "Detenido con /kill; /start para reanudar"
+			claude.State, claude.Detail = health.Bad, "Stopped with /kill; /start resumes"
 		case snap.Busy:
-			claude.Detail = "Trabajando desde hace " + humanize(time.Since(snap.TurnStarted))
+			claude.Detail = "Working for " + humanize(time.Since(snap.TurnStarted))
 		case snap.Live:
-			claude.Detail = "En espera con la sesión abierta"
+			claude.Detail = "Idle with the session open"
 		default:
-			claude.Detail = "Se abre con el próximo mensaje"
+			claude.Detail = "Opens with the next message"
 		}
 		svc = append(svc, claude, health.Service{Key: "mcp", Name: "mcp server", State: health.OK, Detail: strings.TrimPrefix(d.mcpURL, "http://"), Spark: mcpTools})
 		if d.tr != nil {
-			svc = append(svc, health.Service{Key: "whisper", Name: "whisper.cpp", State: health.OK, Detail: "Modelo " + strings.TrimSuffix(filepath.Base(cfg.Voice.WhisperModel), ".bin")})
+			svc = append(svc, health.Service{Key: "whisper", Name: "whisper.cpp", State: health.OK, Detail: "Model " + strings.TrimSuffix(filepath.Base(cfg.Voice.WhisperModel), ".bin")})
 		} else {
-			svc = append(svc, health.Service{Key: "whisper", Name: "whisper.cpp", State: health.Off, Detail: "Sin configurar, corre scripts/setup-voice.ps1"})
+			svc = append(svc, health.Service{Key: "whisper", Name: "whisper.cpp", State: health.Off, Detail: "Not set up, run scripts/setup-voice.ps1"})
 		}
 		if d.sp != nil {
-			svc = append(svc, health.Service{Key: "voice", Name: "voz", State: health.OK, Detail: "edge-tts " + cfg.Voice.TTSVoice})
+			svc = append(svc, health.Service{Key: "voice", Name: "voice", State: health.OK, Detail: "edge-tts " + cfg.Voice.TTSVoice})
 		} else {
-			svc = append(svc, health.Service{Key: "voice", Name: "voz", State: health.Off, Detail: "Sin configurar"})
+			svc = append(svc, health.Service{Key: "voice", Name: "voice", State: health.Off, Detail: "Not set up"})
 		}
-		bar := health.Service{Key: "bar", Name: "barra", State: health.OK, Detail: "Ctrl+Alt+M: tocar abre la barra, mantener para hablar"}
+		bar := health.Service{Key: "bar", Name: "bar", State: health.OK, Detail: "Ctrl+Alt+M: tap to open the bar, hold to talk"}
 		switch {
 		case d.desk == nil:
-			bar.State, bar.Detail = health.Off, "Desactivada en la config"
+			bar.State, bar.Detail = health.Off, "Turned off in the config"
 		case !d.desk.HasBar():
-			bar.State, bar.Detail = health.Warn, "WebView2 no disponible, solo mantener para hablar"
+			bar.State, bar.Detail = health.Warn, "WebView2 not available, only hold to talk"
 		case !d.desk.HotkeyRegistered():
-			bar.State, bar.Detail = health.Warn, "Otra app tiene Ctrl+Alt+M, se detecta por sondeo"
+			bar.State, bar.Detail = health.Warn, "Another app has Ctrl+Alt+M, detected by polling"
 		}
-		svc = append(svc, bar, health.Service{Key: "git", Name: "git guard", State: health.OK, Detail: "Commits sin co-autor con hooks propios"})
+		svc = append(svc, bar, health.Service{Key: "git", Name: "git guard", State: health.OK, Detail: "Commits without co-author, with its own hooks"})
 		if cfg.Alerts.NtfyURL != "" {
-			svc = append(svc, health.Service{Key: "ntfy", Name: "alertas", State: health.OK, Detail: "ntfy, fuera de WhatsApp"})
+			svc = append(svc, health.Service{Key: "ntfy", Name: "alerts", State: health.OK, Detail: "ntfy, outside WhatsApp"})
 		} else {
-			svc = append(svc, health.Service{Key: "ntfy", Name: "alertas", State: health.Off, Detail: "Sin ntfy_url en la config"})
+			svc = append(svc, health.Service{Key: "ntfy", Name: "alerts", State: health.Off, Detail: "No ntfy_url in the config"})
 		}
 		return map[string]any{
 			"started":     d.started,
@@ -147,7 +153,8 @@ func startWindow(ctx context.Context, d windowDeps) error {
 
 	accts := &accountsHost{cfg: cfg, br: d.bridge, terminal: terminal}
 	team := &teamHost{cfg: cfg, br: d.bridge, st: d.store, vault: d.vault, delegates: d.delegates, log: d.log}
-	srv := &ui.Server{Bridge: d.bridge, Store: d.store, System: system, Actions: actions, Accts: accts, Team: team, Shutdown: d.shutdown, Log: d.log}
+	srv := &ui.Server{Bridge: d.bridge, Store: d.store, System: system, Actions: actions, Accts: accts, Team: team, Shutdown: d.shutdown, Log: d.log,
+		Terms: d.terms, Claude: d.claude, Open: desktop.Open, Hook: d.hook, Follow: d.follow, Session: d.session}
 	return srv.Start(ctx, cfg.DataDir)
 }
 
@@ -155,52 +162,52 @@ func waService(state string, since time.Time, spark []int) health.Service {
 	s := health.Service{Key: "whatsapp", Name: "whatsapp", Spark: spark}
 	switch state {
 	case "connected":
-		s.State, s.Detail = health.OK, "Dispositivo vinculado"
+		s.State, s.Detail = health.OK, "Device linked"
 		s.Since = humanize(time.Since(since))
 	case "waiting_qr":
-		s.State, s.Detail = health.Bad, "Falta escanear el código QR"
-		s.Action = &health.Action{ID: "whatsapp-qr", Label: "Ver QR"}
+		s.State, s.Detail = health.Bad, "The QR code still needs scanning"
+		s.Action = &health.Action{ID: "whatsapp-qr", Label: "Show QR"}
 	case "logged_out":
-		s.State, s.Detail = health.Bad, "Se cerró la sesión; vuelve a vincular"
-		s.Action = &health.Action{ID: "whatsapp-qr", Label: "Ver QR"}
+		s.State, s.Detail = health.Bad, "Signed out; link it again"
+		s.Action = &health.Action{ID: "whatsapp-qr", Label: "Show QR"}
 	default:
-		s.State, s.Detail = health.Warn, "Conectando"
+		s.State, s.Detail = health.Warn, "Connecting"
 	}
 	return s
 }
 
 // channels are the ways Mark reaches the owner and Claude, shown with the connections.
 func channels(cfg *config.Config, snap bridge.Snapshot, waState string) []health.Connection {
-	wa := health.Connection{Key: "whatsapp", Group: "channel", Name: "WhatsApp", Method: "dispositivo vinculado"}
+	wa := health.Connection{Key: "whatsapp", Group: "channel", Name: "WhatsApp", Method: "linked device"}
 	switch waState {
 	case "connected":
-		wa.State, wa.Account, wa.Text = health.OK, "dispositivo vinculado", "conectado"
+		wa.State, wa.Account, wa.Text = health.OK, "linked device", "connected"
 	case "waiting_qr", "logged_out":
-		wa.State, wa.Text = health.Bad, "falta vincular"
-		wa.Action = &health.Action{ID: "whatsapp-qr", Label: "Ver QR", Primary: true}
-		wa.Steps = []string{"Abre WhatsApp en el teléfono de Mark", "Dispositivos vinculados, Vincular un dispositivo", "Escanea el código QR"}
+		wa.State, wa.Text = health.Bad, "not linked"
+		wa.Action = &health.Action{ID: "whatsapp-qr", Label: "Show QR", Primary: true}
+		wa.Steps = []string{"Open WhatsApp on Mark's phone", "Linked devices, Link a device", "Scan the QR code"}
 	default:
-		wa.State, wa.Text = health.Warn, "conectando"
+		wa.State, wa.Text = health.Warn, "connecting"
 	}
-	cl := health.Connection{Key: "claude", Group: "channel", Name: "Claude", Method: "Claude Code", State: health.OK, Text: "listo"}
+	cl := health.Connection{Key: "claude", Group: "channel", Name: "Claude", Method: "Claude Code", State: health.OK, Text: "ready"}
 	switch n := len(snap.Accounts); {
 	case n == 0:
-		cl.State, cl.Text = health.Bad, "sin cuentas en la config"
+		cl.State, cl.Text = health.Bad, "no accounts in the config"
 	case n == 1:
 		cl.Account = snap.Account
 	default:
-		cl.Account = fmt.Sprintf("%d cuentas", n)
+		cl.Account = fmt.Sprintf("%d accounts", n)
 	}
 	if snap.Paused {
-		cl.State, cl.Text = health.Bad, "detenido con /kill"
-		cl.Steps = []string{"Manda /start con tu código por WhatsApp para reanudar"}
+		cl.State, cl.Text = health.Bad, "stopped with /kill"
+		cl.Steps = []string{"Send /start with your code on WhatsApp to resume"}
 	}
-	nt := health.Connection{Key: "ntfy", Group: "channel", Name: "ntfy", Method: "alertas fuera de WhatsApp"}
+	nt := health.Connection{Key: "ntfy", Group: "channel", Name: "ntfy", Method: "alerts outside WhatsApp"}
 	if cfg.Alerts.NtfyURL != "" {
-		nt.State, nt.Account, nt.Text = health.OK, "tema privado", "listo"
+		nt.State, nt.Account, nt.Text = health.OK, "private topic", "ready"
 	} else {
-		nt.State, nt.Text = health.Off, "sin configurar"
-		nt.Steps = []string{"Pon alerts.ntfy_url en la config con un tema largo y privado"}
+		nt.State, nt.Text = health.Off, "not set up"
+		nt.Steps = []string{"Set alerts.ntfy_url in the config to a long, private topic"}
 	}
 	return []health.Connection{wa, cl, nt}
 }
@@ -213,26 +220,26 @@ func probes(cfg *config.Config, vault *secret.Vault) []health.Probe {
 			break
 		}
 	}
-	login := func() []string { return []string{"Inicia sesión una vez en tu terminal"} }
+	login := func() []string { return []string{"Sign in once in your terminal"} }
 	ps := []health.Probe{
 		{Key: "github", Group: "dev", Name: "GitHub", Icon: "branch", Method: "gh cli", Check: health.GitHub,
-			Action: &health.Action{ID: "login-github", Label: "Abrir terminal"}, Steps: login(), Command: "gh auth login"},
+			Action: &health.Action{ID: "login-github", Label: "Open terminal"}, Steps: login(), Command: "gh auth login"},
 		{Key: "vercel", Group: "dev", Name: "Vercel", Icon: "out", Method: "cli", Check: health.CLIWhoami("vercel", "whoami"),
-			Action: &health.Action{ID: "login-vercel", Label: "Abrir terminal"}, Steps: login(), Command: "vercel login"},
+			Action: &health.Action{ID: "login-vercel", Label: "Open terminal"}, Steps: login(), Command: "vercel login"},
 		{Key: "railway", Group: "dev", Name: "Railway", Icon: "term", Method: "cli", Check: health.CLIWhoami("railway", "whoami"),
-			Action: &health.Action{ID: "login-railway", Label: "Abrir terminal"}, Steps: login(), Command: "railway login"},
+			Action: &health.Action{ID: "login-railway", Label: "Open terminal"}, Steps: login(), Command: "railway login"},
 		{Key: "supabase", Group: "dev", Name: "Supabase", Icon: "cpu", Method: "cli", Check: health.Supabase,
-			Action: &health.Action{ID: "login-supabase", Label: "Abrir terminal"}, Steps: login(), Command: "supabase login"},
+			Action: &health.Action{ID: "login-supabase", Label: "Open terminal"}, Steps: login(), Command: "supabase login"},
 		{Key: "sentry", Group: "dev", Name: "Sentry", Icon: "bell", Method: "sentry-cli", Check: func(ctx context.Context) (string, string, string) {
 			if _, err := health.Output(ctx, "sentry-cli", "info", "--quiet"); err == nil {
-				return health.OK, "", "conectado"
+				return health.OK, "", "connected"
 			}
-			return health.Bad, "", "falta token"
-		}, Action: &health.Action{ID: "login-sentry", Label: "Abrir terminal"},
-			Steps: []string{"Crea un token de autenticación en Sentry", "Pégalo cuando lo pida sentry-cli"}, Command: "sentry-cli login"},
-		{Key: "gmail", Group: "work", Name: "Gmail", Icon: "wa", Method: "OAuth con PKCE", Check: func(context.Context) (string, string, string) {
+			return health.Bad, "", "token missing"
+		}, Action: &health.Action{ID: "login-sentry", Label: "Open terminal"},
+			Steps: []string{"Create an auth token in Sentry", "Paste it when sentry-cli asks"}, Command: "sentry-cli login"},
+		{Key: "gmail", Group: "work", Name: "Gmail", Icon: "wa", Method: "OAuth with PKCE", Check: func(context.Context) (string, string, string) {
 			if cfg.Gmail.Credentials == "" {
-				return health.Bad, "", "falta el cliente OAuth"
+				return health.Bad, "", "OAuth client missing"
 			}
 			var missing []string
 			for alias := range cfg.Gmail.Accounts {
@@ -241,19 +248,19 @@ func probes(cfg *config.Config, vault *secret.Vault) []health.Probe {
 				}
 			}
 			if len(missing) > 0 {
-				return health.Bad, "", "falta autorizar " + missing[0]
+				return health.Bad, "", "to authorize: " + missing[0]
 			}
-			return health.OK, fmt.Sprintf("%d cuentas", len(cfg.Gmail.Accounts)), "conectado"
-		}, Action: &health.Action{ID: "gmail-setup", Label: "Abrir Google Cloud", Primary: true},
-			Steps:   []string{"Crea un cliente OAuth de escritorio en Google Cloud", "Pon su JSON en gmail.credentials de la config", "Autoriza la cuenta en tu terminal"},
+			return health.OK, fmt.Sprintf("%d accounts", len(cfg.Gmail.Accounts)), "connected"
+		}, Action: &health.Action{ID: "gmail-setup", Label: "Open Google Cloud", Primary: true},
+			Steps:   []string{"Create a desktop OAuth client in Google Cloud", "Put its JSON in gmail.credentials in the config", "Authorize the account in your terminal"},
 			Command: "mark gmail-auth " + gmailAlias},
 	}
 	for _, c := range []struct{ key, name string }{{"googlecalendar", "Calendar"}, {"googledrive", "Drive"}, {"linear", "Linear"}, {"slack", "Slack"}} {
-		ps = append(ps, health.Probe{Key: c.key, Group: "work", Name: c.name, Icon: "link", Method: "conector de claude.ai",
+		ps = append(ps, health.Probe{Key: c.key, Group: "work", Name: c.name, Icon: "link", Method: "claude.ai connector",
 			Check: func(context.Context) (string, string, string) {
-				return health.Warn, "vía claude.ai", "sin verificar"
-			}, Action: &health.Action{ID: "claude-connectors", Label: "Abrir claude.ai"},
-			Steps: []string{"Se autoriza en claude.ai, Configuración, Conectores", "Mark no puede comprobarlo desde aquí"}})
+				return health.Warn, "through claude.ai", "not verified"
+			}, Action: &health.Action{ID: "claude-connectors", Label: "Open claude.ai"},
+			Steps: []string{"Authorize it in claude.ai, Settings, Connectors", "Mark can't check it from here"}})
 	}
 	for _, c := range cfg.ConnectionList() {
 		method := "MCP " + c.Type
@@ -261,7 +268,7 @@ func probes(cfg *config.Config, vault *secret.Vault) []health.Probe {
 			method = "MCP"
 		}
 		ps = append(ps, health.Probe{Key: strings.ToLower(c.Name), Group: "work", Name: c.Name, Icon: "link", Method: method, Check: func(context.Context) (string, string, string) {
-			return health.OK, strings.Join(c.Accounts, ", "), "configurada"
+			return health.OK, strings.Join(c.Accounts, ", "), "set up"
 		}})
 	}
 	return ps

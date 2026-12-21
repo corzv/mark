@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 
 	"mark/internal/wa"
@@ -78,5 +79,27 @@ func TestAvatars(t *testing.T) {
 	}
 	if _, err := os.Stat(h.b.githubAvatar(p.ID)); err == nil {
 		t.Fatal("pictures must go with the person")
+	}
+}
+
+// The owner is not in the agenda, but has a picture too.
+func TestOwnerAvatar(t *testing.T) {
+	h := newTeamHarness(t)
+	pic := &picMessenger{Messenger: h.b.Messenger, data: []byte("\xff\xd8\xff\xe0 jpeg"), id: "o1"}
+	h.b.Messenger = pic
+	if v := h.b.Snapshot().OwnerAvatar; strings.HasPrefix(v, "w") {
+		t.Fatalf("no WhatsApp picture yet: %q", v)
+	}
+	h.b.PictureChanged(h.b.cfg.OwnerPhone)
+	if path, err := h.b.Avatar(OwnerName); err != nil || path != h.b.waAvatar(0) {
+		t.Fatalf("owner's picture: %q %v", path, err)
+	}
+	if v := h.b.Snapshot().OwnerAvatar; !strings.HasPrefix(v, "w") {
+		t.Fatalf("the window must know there is a picture: %q", v)
+	}
+	pic.asked = nil
+	h.b.PictureChanged("5219999999999") // a stranger's changes nothing
+	if len(pic.asked) != 0 {
+		t.Fatalf("asked for a stranger's: %v", pic.asked)
 	}
 }

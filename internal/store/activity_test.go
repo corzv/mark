@@ -46,3 +46,33 @@ func TestTurnsPerHourAndMCPCounts(t *testing.T) {
 		t.Fatalf("mcp counts: %v (sum %d)", counts, sum)
 	}
 }
+
+// Someone in the agenda asks: the turn says who, with the answers from their own
+// chat; the owner's turn keeps the owner's.
+func TestRunsSayWhoAsked(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "m.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if _, err := st.StartRun("a", "dev", "s1", "mine", "whatsapp"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.StartRun("a", "@Sam", "s2", "theirs", "delegate"); err != nil {
+		t.Fatal(err)
+	}
+	_ = st.LogMessage("out", "for the owner")
+	_ = st.LogContactMessage("in", "521", "Sam", "theirs")
+	_ = st.LogContactMessage("out", "521", "Sam", "for Sam")
+	_ = st.LogContactMessage("out", "522", "Alex", "for Alex")
+	runs, err := st.RecentRuns(10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := runs[0]; r.Person != "Sam" || len(r.Replies) != 1 || r.Replies[0] != "for Sam" {
+		t.Errorf("Sam's turn: %+v", r)
+	}
+	if r := runs[1]; r.Person != "" || len(r.Replies) != 1 || r.Replies[0] != "for the owner" {
+		t.Errorf("the owner's turn: %+v", r)
+	}
+}

@@ -195,7 +195,7 @@ func (d *Desktop) startListening(ctx context.Context) {
 	r, err := d.startRecording(ctx)
 	if err != nil {
 		d.Log.Error("start recording", "err", err)
-		d.bar.Post("error", "No pude abrir el micrófono: "+err.Error(), nil)
+		d.bar.Post("error", "Could not open the microphone: "+err.Error(), nil)
 		return
 	}
 	d.rec = r

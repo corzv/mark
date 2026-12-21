@@ -64,3 +64,25 @@ func TestStatsSinceCountsSessionGrowth(t *testing.T) {
 		t.Fatalf("got %+v, want 2 turns and $0.40", got)
 	}
 }
+
+func TestEditNote(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "m.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	n, _ := st.AddNote(Note{Text: "one", Tags: []string{"a"}, Source: "bar"})
+	if err := st.EditNote(n.ID, Note{Text: " two!  words ", Kind: "idea", Tags: []string{"#Web", "bad tag", " "}, Urgent: true}); err != nil {
+		t.Fatal(err)
+	}
+	all, _ := st.Notes(true, 10)
+	if g := all[0]; g.Text != "two! words" || g.Kind != "idea" || !g.Urgent || len(g.Tags) != 2 || g.Tags[0] != "web" || g.Source != "bar" {
+		t.Errorf("edited: %+v", g)
+	}
+	if err := st.EditNote(n.ID, Note{Text: " "}); err == nil {
+		t.Error("an empty note was saved")
+	}
+	if err := st.EditNote(99, Note{Text: "x"}); err != ErrNoNote {
+		t.Errorf("unknown note: %v", err)
+	}
+}

@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // Transcriber converts audio files to text with whisper.cpp.
@@ -24,21 +25,16 @@ type Transcriber struct {
 	log    *slog.Logger
 }
 
-// KeepLoaded starts whisper-server in the background with the model on the GPU, so
-// notes don't wait for the model to load. Without whisper-server next to
-// whisper-cli it does nothing. The server lives as long as ctx (and Mark).
-func (t *Transcriber) KeepLoaded(ctx context.Context, log *slog.Logger) {
+// OnDemand uses whisper-server when it sits next to whisper-cli: the first voice
+// note starts it, and it stops after idle without notes (0 keeps it loaded until
+// ctx ends). Without whisper-server every note runs whisper-cli.
+func (t *Transcriber) OnDemand(ctx context.Context, log *slog.Logger, idle time.Duration) {
 	exe := serverExe(t.CLI)
 	if exe == "" {
 		return
 	}
 	t.log = log
-	t.server = &warmServer{exe: exe, model: t.Model, lang: t.Language, log: log}
-	go func() {
-		if _, err := t.server.ensure(ctx); err != nil {
-			log.Warn("whisper-server not started; using whisper-cli per note", "err", err)
-		}
-	}()
+	t.server = &warmServer{exe: exe, model: t.Model, lang: t.Language, log: log, base: ctx, idle: idle}
 }
 
 // NewTranscriber validates paths; it returns (nil, nil) when cli or model are unset.

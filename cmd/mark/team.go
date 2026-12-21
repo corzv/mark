@@ -58,16 +58,16 @@ func (t *teamHost) SaveConnection(in ui.ConnIn) error {
 	case "http", "sse":
 		c.URL = strings.TrimSpace(in.URL)
 		if !strings.HasPrefix(c.URL, "https://") && !strings.HasPrefix(c.URL, "http://127.0.0.1") && !strings.HasPrefix(c.URL, "http://localhost") {
-			return errors.New("la URL debe ser https:// (o http://localhost)")
+			return errors.New("the URL must be https:// (or http://localhost)")
 		}
 	case "stdio":
 		f := strings.Fields(in.Command)
 		if len(f) == 0 {
-			return errors.New("falta el comando")
+			return errors.New("the command is missing")
 		}
 		c.Command, c.Args = f[0], f[1:]
 	default:
-		return errors.New("tipo: http, sse o stdio")
+		return errors.New("type: http, sse or stdio")
 	}
 	token := strings.TrimSpace(in.Token)
 	ref := "${secret:" + connSecret(name) + "}"
@@ -76,7 +76,7 @@ func (t *teamHost) SaveConnection(in ui.ConnIn) error {
 		if c.Type == "stdio" {
 			v := strings.TrimSpace(in.EnvVar)
 			if v == "" {
-				return errors.New("di en qué variable de entorno va el token (ej. GITHUB_TOKEN)")
+				return errors.New("say which environment variable takes the token (e.g. GITHUB_TOKEN)")
 			}
 			c.Env = map[string]string{v: ref}
 		} else {
@@ -95,7 +95,7 @@ func (t *teamHost) SaveConnection(in ui.ConnIn) error {
 	}
 	if token != "" {
 		if err := t.vault.Set(connSecret(name), token); err != nil {
-			return fmt.Errorf("guardé la conexión pero no su token: %w", err)
+			return fmt.Errorf("saved the connection but not its token: %w", err)
 		}
 	}
 	t.br.ConnectionChanged(name)

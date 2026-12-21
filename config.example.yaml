@@ -90,6 +90,7 @@ voice:
   whisper_model: ~/.mark/tools/whisper/ggml-large-v3-turbo-q5_0.bin
   language: es
   tts_voice: es-MX-DaliaNeural   # edge-tts voice; empty disables spoken replies
+  # whisper_idle_minutes: 3      # whisper loads with a voice note and exits after this idle; -1 keeps it loaded
   # python: python
   # ffmpeg: ffmpeg
 
@@ -102,6 +103,13 @@ desktop:
   # true keeps Mark on in the background with the window closed.
   keep_running: false
   # mic: "Micrófono (HyperX Cloud III)"   # default: first microphone
+
+# Terminals in Mark's window. The default shell for new tabs: pwsh, powershell,
+# cmd, bash (Git Bash) or a path. Default: pwsh, then Windows PowerShell.
+# terminal:
+#   shell: pwsh
+#   start_dir: ~/dev     # where new terminals open (default: the folder you were last in)
+#   own_prompt: false   # true keeps your prompt instead of Warp-style blocks
 
 # Built-in multi-account Gmail (search, read, draft, send-with-approval).
 # Create an OAuth client of type "Desktop app" in Google Cloud, enable the Gmail API,

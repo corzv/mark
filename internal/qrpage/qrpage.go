@@ -43,7 +43,7 @@ func (p *Page) Show(text, instructions string) error {
 // Done replaces the QR with a final message and stops refreshing.
 func (p *Page) Done(message string) error {
 	_ = os.Remove(filepath.Join(p.dir, p.name+".png"))
-	return p.write("<h2>"+html.EscapeString(message)+"</h2><p>Ya puedes cerrar esta pestaña.</p>", false)
+	return p.write("<h2>"+html.EscapeString(message)+"</h2><p>You can close this tab.</p>", false)
 }
 
 func (p *Page) write(body string, refresh bool) error {
@@ -51,7 +51,7 @@ func (p *Page) write(body string, refresh bool) error {
 	if refresh {
 		meta = `<meta http-equiv="refresh" content="2">`
 	}
-	page := fmt.Sprintf(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">%s<title>%s</title>
+	page := fmt.Sprintf(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">%s<title>%s</title>
 <style>body{font-family:system-ui,sans-serif;background:#111;color:#eee;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;margin:0}
 img{background:#fff;padding:16px;border-radius:12px;image-rendering:pixelated}p{max-width:28rem;text-align:center;line-height:1.5}</style>
 </head><body><h1>%s</h1>%s</body></html>`, meta, html.EscapeString(p.title), html.EscapeString(p.title), body)

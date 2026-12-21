@@ -24,12 +24,24 @@ const ownerCode int64 = 0
 // Approve implements mcpserver.Host: Claude Code calls it before running a tool.
 func (b *Bridge) Approve(ctx context.Context, tool string, input map[string]any) (bool, map[string]any, string) {
 	b.mu.Lock()
-	paused, tainted := b.paused, b.tainted
+	tainted := b.tainted
 	projectDir, _ := b.cfg.ProjectDir(b.project)
 	b.mu.Unlock()
+	ok, out, msg, _ := b.approve(ctx, tool, input, projectDir, tainted, b.currentOrigin())
+	return ok, out, msg
+}
+
+// approve judges a tool call with the policy and the guard, and asks the owner
+// where origin replies (the bar or WhatsApp) when the policy says so. asked
+// reports whether the owner (or their recent code) decided, not the policy alone.
+func (b *Bridge) approve(ctx context.Context, tool string, input map[string]any, projectDir string, tainted bool, origin string) (ok bool, out map[string]any, msg string, asked bool) {
+	b.mu.Lock()
+	paused := b.paused
+	b.mu.Unlock()
 	if paused {
-		return false, nil, "Mark is stopped (/kill). Do nothing else."
+		return false, nil, "Mark is stopped (/kill). Do nothing else.", false
 	}
+	notify := func(kind, text string) { b.out(origin, kind, text) }
 
 	// Commit hygiene is enforced here, not by Claude Code settings.
 	if tool == "Bash" || tool == "PowerShell" {
@@ -55,15 +67,15 @@ func (b *Bridge) Approve(ctx context.Context, tool string, input map[string]any)
 	b.Log.Info("approval", "tool", tool, "level", dec.Level, "reason", dec.Reason)
 	switch dec.Level {
 	case policy.Allow:
-		return true, input, ""
+		return true, input, "", false
 	case policy.Deny:
-		b.notify("error", fmt.Sprintf("⛔ Bloqueé %s (%s).", toolDetail(tool, input), dec.Reason))
-		return false, nil, "Blocked by the owner's policy: " + dec.Reason + ". Do not retry it another way."
+		notify("error", fmt.Sprintf("⛔ Bloqueé %s (%s).", toolDetail(tool, input), dec.Reason))
+		return false, nil, "Blocked by the owner's policy: " + dec.Reason + ". Do not retry it another way.", false
 	}
 	needTOTP := dec.Level == policy.TOTP
 	if needTOTP && b.verifier() == nil {
-		b.notify("error", "🔐 Bloqueé una acción crítica ("+dec.Reason+") porque no hay app autenticadora configurada. En la PC ejecuta `mark totp-setup`.")
-		return false, nil, "Blocked: this action needs the owner's authenticator code, which is not set up yet. Tell the owner and stop."
+		notify("error", "🔐 Bloqueé una acción crítica ("+dec.Reason+") porque no hay app autenticadora configurada. En la PC ejecuta `mark totp-setup`.")
+		return false, nil, "Blocked: this action needs the owner's authenticator code, which is not set up yet. Tell the owner and stop.", false
 	}
 
 	// Right after the owner confirmed with their code, the next critical steps of
@@ -71,9 +83,9 @@ func (b *Bridge) Approve(ctx context.Context, tool string, input map[string]any)
 	// that content could be what asks for the next step.
 	if needTOTP && !tainted && b.recentCode(ownerCode) {
 		detail := toolDetail(tool, input)
-		b.notify("note", "🔓 "+detail+" ("+dec.Reason+"): aprobada con tu código de hace unos minutos.")
+		notify("note", "🔓 "+detail+" ("+dec.Reason+"): aprobada con tu código de hace unos minutos.")
 		b.Alerts.Send("Acción crítica aprobada", detail, true)
-		return true, input, ""
+		return true, input, "", true
 	}
 
 	item := b.pending.Add(&pending.Item{
@@ -90,7 +102,6 @@ func (b *Bridge) Approve(ctx context.Context, tool string, input map[string]any)
 	} else {
 		sb.WriteString("\nResponde *si* o *no*.")
 	}
-	origin := b.currentOrigin()
 	if b.local(origin) {
 		_ = b.Store.LogMessage("out", "[PC] "+sb.String())
 		var opts []string
@@ -118,20 +129,20 @@ func (b *Bridge) Approve(ctx context.Context, tool string, input map[string]any)
 			if needTOTP {
 				b.Alerts.Send("Acción crítica aprobada", item.Detail, true)
 			}
-			return true, input, ""
+			return true, input, "", true
 		}
 		msg := "The owner denied this action."
 		if r.Reason != "" {
 			msg += " (" + r.Reason + ")"
 		}
-		return false, nil, msg + " Do not retry it another way; ask if unsure."
+		return false, nil, msg + " Do not retry it another way; ask if unsure.", true
 	case <-ctx.Done():
 		b.pending.Remove(item.ID)
-		return false, nil, "Approval cancelled."
+		return false, nil, "Approval cancelled.", false
 	case <-timer.C:
 		b.pending.Remove(item.ID)
-		b.notify("note", fmt.Sprintf("⌛ La aprobación #%d expiró y la rechacé.", item.ID))
-		return false, nil, "The owner did not answer in time; the action was denied."
+		notify("note", fmt.Sprintf("⌛ La aprobación #%d expiró y la rechacé.", item.ID))
+		return false, nil, "The owner did not answer in time; the action was denied.", false
 	}
 }
 
@@ -289,6 +300,11 @@ func (b *Bridge) kill(reason string) {
 	b.mu.Unlock()
 	_ = b.Store.Set(keyPaused, "1")
 	b.dropProc(true, "killed")
+	if t, _, ok := b.followedTerminal(); ok {
+		// What WhatsApp was driving in a terminal stops too, and WhatsApp lets go of it.
+		t.Interrupt()
+		t.Detach()
+	}
 	b.stopAllDelegates("killed")
 	b.clearAllCodes()
 	b.pending.RejectAll("Mark detenido")

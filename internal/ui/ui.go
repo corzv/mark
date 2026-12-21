@@ -17,10 +17,12 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"mark/internal/bridge"
 	"mark/internal/store"
+	"mark/internal/term"
 )
 
 //go:embed index.html
@@ -34,6 +36,12 @@ var icon []byte
 
 //go:embed fonts/*.woff2
 var fonts embed.FS
+
+// assets are the terminal view's scripts and styles (xterm.js, CodeMirror), built
+// from web/ by web/build.mjs.
+//
+//go:embed assets
+var assets embed.FS
 
 // Bridge is what the window can ask of Mark.
 type Bridge interface {
@@ -90,6 +98,23 @@ type Server struct {
 	// Shutdown stops Mark and everything it runs (the window closing, when Mark lives with it).
 	Shutdown func()
 	Log      *slog.Logger
+	// Terms are the window's terminals; Claude opens one running Claude Code.
+	Terms  *term.Manager
+	Claude func(term.Spec) (*term.Session, error)
+	// Open shows a web link in the default browser; OpenLocal opens a file in
+	// its default app (nil: the system's, as Explorer does).
+	Open      func(target string) error
+	OpenLocal func(path string) error
+	// Hook answers a Claude Code hook from a terminal (`mark hook terminal`).
+	Hook func(ctx context.Context, id string, body []byte) ([]byte, error)
+	// Follow lets WhatsApp follow terminal id, or stops following when on is false.
+	Follow func(id string, on bool)
+	// Session describes the Claude Code session in terminal id (model, effort,
+	// context, MCP servers), for the status bar.
+	Session func(id string) (any, bool)
+
+	statusMu sync.Mutex
+	status   map[string]json.RawMessage // terminal id → Claude Code's last status line JSON
 
 	token string
 	addr  string
@@ -133,6 +158,7 @@ func (s *Server) Start(ctx context.Context, dataDir string) error {
 	mux.HandleFunc("GET /{$}", s.index)
 	mux.HandleFunc("GET /api/state", s.state)
 	mux.HandleFunc("GET /api/thread", s.thread)
+	mux.HandleFunc("GET /api/messages", s.messages)
 	mux.HandleFunc("GET /api/notes", s.notes)
 	mux.HandleFunc("POST /api/notes", s.addNote)
 	mux.HandleFunc("POST /api/notes/{id}", s.updateNote)
@@ -157,6 +183,8 @@ func (s *Server) Start(ctx context.Context, dataDir string) error {
 	mux.HandleFunc("DELETE /api/connections/{name}", s.deleteConn)
 	mux.HandleFunc("GET /fonts/{file}", s.font)
 	mux.HandleFunc("GET /icon.png", s.icon)
+	mux.HandleFunc("GET /assets/{file}", s.asset)
+	s.routeTerms(mux)
 	s.srv = &http.Server{Handler: s.guard(mux), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		if err := s.srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -216,7 +244,7 @@ func (s *Server) guard(next http.Handler) http.Handler {
 
 func (s *Server) index(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'")
+	w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' ws://"+s.addr)
 	_, _ = w.Write(indexHTML)
 }
 
@@ -251,7 +279,7 @@ func (s *Server) state(w http.ResponseWriter, _ *http.Request) {
 	if s.System != nil {
 		system = s.System()
 	}
-	writeJSON(w, map[string]any{"now": time.Now(), "bridge": s.Bridge.Snapshot(), "system": system, "today": t}, err)
+	writeJSON(w, map[string]any{"now": time.Now(), "bridge": snapshotEN(s.Bridge.Snapshot()), "system": system, "today": t}, err)
 }
 
 // icon is the app icon (brand/mark-icon.png), at the heart of the system view.
@@ -259,6 +287,25 @@ func (s *Server) icon(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "image/png")
 	w.Header().Set("Cache-Control", "private, max-age=86400")
 	_, _ = w.Write(icon)
+}
+
+func (s *Server) asset(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("file")
+	b, err := assets.ReadFile("assets/" + name)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	switch {
+	case strings.HasSuffix(name, ".js"):
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+	case strings.HasSuffix(name, ".css"):
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+	default:
+		http.NotFound(w, r)
+		return
+	}
+	_, _ = w.Write(b)
 }
 
 func (s *Server) font(w http.ResponseWriter, r *http.Request) {
@@ -309,6 +356,15 @@ func (s *Server) thread(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, runs, err)
 }
 
+// messages are the latest ones between Mark and other people, oldest first.
+func (s *Server) messages(w http.ResponseWriter, _ *http.Request) {
+	msgs, err := s.Store.RecentContactMessages("", 400)
+	if msgs == nil {
+		msgs = []store.ContactMessage{}
+	}
+	writeJSON(w, msgs, err)
+}
+
 func (s *Server) notes(w http.ResponseWriter, _ *http.Request) {
 	notes, err := s.Store.Notes(true, 500)
 	if notes == nil {
@@ -351,9 +407,19 @@ func (s *Server) updateNote(w http.ResponseWriter, r *http.Request) {
 	}
 	var in struct {
 		Done bool `json:"done"`
+		// With an edit the note is rewritten instead.
+		Edit *store.Note `json:"edit"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 4<<10)).Decode(&in); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if in.Edit != nil {
+		if err := s.Store.EditNote(id, *in.Edit); err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, map[string]bool{"ok": true}, nil)
 		return
 	}
 	writeJSON(w, map[string]bool{"ok": true}, s.Store.SetNoteDone(id, in.Done))
@@ -407,7 +473,10 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	out := s.Bridge.Command(text)
+	out := []string{}
+	for _, r := range s.Bridge.Command(text) {
+		out = append(out, english(r))
+	}
 	if out == nil {
 		out = []string{}
 	}
@@ -416,6 +485,7 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) team(w http.ResponseWriter, _ *http.Request) {
 	v, err := s.Bridge.Team()
+	v = teamEN(v)
 	writeJSON(w, v, err)
 }
 
@@ -431,7 +501,7 @@ func (s *Server) accounts(w http.ResponseWriter, _ *http.Request) {
 func fail(w http.ResponseWriter, err error) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusUnprocessableEntity)
-	_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+	_ = json.NewEncoder(w).Encode(map[string]string{"error": english(err.Error())})
 }
 
 func (s *Server) addAccount(w http.ResponseWriter, r *http.Request) {
@@ -444,7 +514,7 @@ func (s *Server) addAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.Accts == nil {
-		fail(w, errors.New("no disponible"))
+		fail(w, errors.New("not available"))
 		return
 	}
 	if err := s.Accts.Add(strings.TrimSpace(in.Name), strings.TrimSpace(in.Dir)); err != nil {
@@ -456,7 +526,7 @@ func (s *Server) addAccount(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) removeAccount(w http.ResponseWriter, r *http.Request) {
 	if s.Accts == nil {
-		fail(w, errors.New("no disponible"))
+		fail(w, errors.New("not available"))
 		return
 	}
 	if err := s.Accts.Remove(r.PathValue("name")); err != nil {
@@ -468,7 +538,7 @@ func (s *Server) removeAccount(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) loginAccount(w http.ResponseWriter, r *http.Request) {
 	if s.Accts == nil {
-		fail(w, errors.New("no disponible"))
+		fail(w, errors.New("not available"))
 		return
 	}
 	if err := s.Accts.Login(r.PathValue("name")); err != nil {
@@ -507,7 +577,7 @@ func (s *Server) deleteConn(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) teamDo(w http.ResponseWriter, f func() error) {
 	if s.Team == nil {
-		fail(w, errors.New("no disponible"))
+		fail(w, errors.New("not available"))
 		return
 	}
 	if err := f(); err != nil {
@@ -572,5 +642,5 @@ func (s *Server) onboarding(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	writeJSON(w, map[string]string{"message": msg}, nil)
+	writeJSON(w, map[string]string{"message": english(msg)}, nil)
 }

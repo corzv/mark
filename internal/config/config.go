@@ -68,6 +68,47 @@ type Voice struct {
 	TTSVoice     string `yaml:"tts_voice"`     // edge-tts voice, e.g. es-MX-DaliaNeural; empty disables TTS
 	Python       string `yaml:"python"`        // python with edge-tts, default "python"
 	FFmpeg       string `yaml:"ffmpeg"`        // default: ffmpeg from PATH
+	// IdleMinutes is how long whisper stays loaded after a voice note, so the next
+	// one is fast; then it exits and frees the GPU. Default 3; -1 keeps it loaded.
+	IdleMinutes int `yaml:"whisper_idle_minutes"`
+}
+
+// WhisperIdle is how long whisper-server outlives its last voice note (0 = forever).
+func (v Voice) WhisperIdle() time.Duration {
+	switch {
+	case v.IdleMinutes < 0:
+		return 0
+	case v.IdleMinutes == 0:
+		return 3 * time.Minute
+	}
+	return time.Duration(v.IdleMinutes) * time.Minute
+}
+
+// Terminal configures the terminals in Mark's window.
+type Terminal struct {
+	// Shell is the default shell for new tabs: pwsh, powershell, cmd, bash or a
+	// path. Default: pwsh, then Windows PowerShell.
+	Shell string `yaml:"shell"`
+	// OwnPrompt keeps your shell's own prompt instead of Mark's blocks (the folder
+	// on its own line above each command, as Warp shows it).
+	OwnPrompt bool `yaml:"own_prompt"`
+	// StartDir is where new terminals open. Default: the folder you were last in
+	// (Warp's "previous session's directory"), else home.
+	StartDir string `yaml:"start_dir"`
+}
+
+// TerminalStart is the configured folder new terminals open in ("" = none set:
+// the last folder you were in).
+func (c *Config) TerminalStart() string {
+	d := c.Terminal.StartDir
+	if d == "" {
+		return ""
+	}
+	if strings.HasPrefix(d, "~") {
+		home, _ := os.UserHomeDir()
+		d = filepath.Join(home, d[1:])
+	}
+	return d
 }
 
 // Desktop configures talking to Mark at the PC.
@@ -94,6 +135,7 @@ type Config struct {
 	Contacts    map[string]string        `yaml:"contacts"`   // name → phone (digits, country code)
 	Voice       Voice                    `yaml:"voice"`
 	Desktop     Desktop                  `yaml:"desktop"`
+	Terminal    Terminal                 `yaml:"terminal"`
 	Connections []connections.Connection `yaml:"connections"`
 	Gmail       Gmail                    `yaml:"gmail"`
 	DataDir     string                   `yaml:"data_dir"`

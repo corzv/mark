@@ -510,19 +510,11 @@ func (b *Bridge) endDelegate(s *dsession, status string) {
 	}
 }
 
-// mirror copies a person's conversation with Mark to the owner's chat, so the
-// owner sees everything said on their behalf.
-func (b *Bridge) mirror(p store.Person, in bool, text string) {
-	text = claude.Truncate(strings.TrimSpace(text), 1500)
-	if text == "" {
-		return
-	}
-	if in {
-		b.reply(fmt.Sprintf("💬 *%s* → Mark:\n%s", p.Name, text))
-	} else {
-		b.reply(fmt.Sprintf("↩️ Mark → *%s*:\n%s", p.Name, text))
-	}
-}
+// mirror was a copy of each message between someone in the agenda and Mark,
+// sent to the owner's chat. It no longer sends anything: the conversation stays
+// in the thread (a run per request, each message in contact_messages), where
+// the owner reads it without it crowding their own session.
+func (b *Bridge) mirror(store.Person, bool, string) {}
 
 // sendToPerson writes to someone in the agenda, split like any chat reply, and
 // mirrors it to the owner.

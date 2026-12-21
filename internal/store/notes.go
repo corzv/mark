@@ -110,6 +110,31 @@ func (s *Store) Notes(includeDone bool, limit int) ([]Note, error) {
 	return out, rows.Err()
 }
 
+// EditNote replaces what a note says: its text, kind, tags and urgency.
+func (s *Store) EditNote(id int64, n Note) error {
+	n.Text = strings.Join(strings.Fields(n.Text), " ")
+	if n.Kind != "idea" {
+		n.Kind = "todo"
+	}
+	var tags []string
+	for _, t := range n.Tags {
+		if m := tagRe.FindStringSubmatch("#" + strings.TrimPrefix(t, "#")); m != nil {
+			tags = append(tags, strings.ToLower(m[1]))
+		}
+	}
+	if n.Text == "" {
+		return errors.New("a note needs some text")
+	}
+	res, err := s.db.Exec(`UPDATE notes SET kind = ?, text = ?, tags = ?, urgent = ? WHERE id = ?`, n.Kind, n.Text, strings.Join(tags, " "), n.Urgent, id)
+	if err != nil {
+		return err
+	}
+	if c, _ := res.RowsAffected(); c == 0 {
+		return ErrNoNote
+	}
+	return nil
+}
+
 // ErrNoNote is returned for an unknown note id.
 var ErrNoNote = errors.New("no such note")
 

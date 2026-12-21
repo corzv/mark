@@ -17,19 +17,43 @@ import (
 	"time"
 )
 
-// warmServer keeps whisper-server running with the model already on the GPU (with
-// the same beam search as whisper-cli, which transcribes better), so a
-// voice note only pays for the transcription. Starting whisper-cli for each note
-// loads the 570 MB model every time: about 3 s when the file is cached, 20 s or
-// more when Windows dropped it from the cache or the GPU is busy.
+// warmServer runs whisper-server on demand: the first voice note starts it with the
+// model on the GPU (with the same beam search as whisper-cli, which transcribes
+// better), notes that follow reuse it, and it exits after idle without one, so
+// the model holds no VRAM or RAM while nobody talks. Starting whisper-cli for
+// each note loads the 570 MB model every time: about 3 s when the file is cached,
+// 20 s or more when Windows dropped it from the cache or the GPU is busy.
 type warmServer struct {
 	exe, model, lang string
 	log              *slog.Logger
+	base             context.Context // the server lives at most as long as this (Mark)
+	idle             time.Duration   // stop after this long without a note; 0 keeps it
 
 	mu      sync.Mutex
 	url     string // "" while not running
 	cmd     *exec.Cmd
 	backoff time.Time // no restart before this
+	timer   *time.Timer
+}
+
+// touch restarts the idle countdown. Callers hold s.mu.
+func (s *warmServer) touch() {
+	if s.idle <= 0 {
+		return
+	}
+	if s.timer != nil {
+		s.timer.Stop()
+	}
+	cmd := s.cmd
+	s.timer = time.AfterFunc(s.idle, func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.cmd == cmd && cmd != nil && cmd.Process != nil {
+			s.log.Info("whisper-server idle; stopping it to free memory")
+			_ = cmd.Process.Kill()
+			s.url, s.cmd = "", nil
+		}
+	})
 }
 
 // serverExe finds whisper-server next to whisper-cli.
@@ -56,7 +80,11 @@ func (s *warmServer) start(ctx context.Context) error {
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
 	ln.Close()
-	cmd := exec.CommandContext(ctx, s.exe, "-m", s.model, "-l", s.lang, "-nt", "-bs", "5", "-bo", "5", "--host", "127.0.0.1", "--port", fmt.Sprint(port))
+	base := s.base
+	if base == nil {
+		base = ctx
+	}
+	cmd := exec.CommandContext(base, s.exe, "-m", s.model, "-l", s.lang, "-nt", "-bs", "5", "-bo", "5", "--host", "127.0.0.1", "--port", fmt.Sprint(port))
 	cmd.Dir = filepath.Dir(s.exe) // CUDA/ggml DLLs live next to the binary
 	hide(cmd)
 	if err := cmd.Start(); err != nil {
@@ -102,12 +130,14 @@ func (s *warmServer) ensure(ctx context.Context) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.url != "" {
+		s.touch()
 		return s.url, nil
 	}
 	if err := s.start(ctx); err != nil {
 		return "", err
 	}
 	s.log.Info("whisper-server ready", "url", s.url)
+	s.touch()
 	return s.url, nil
 }
 
@@ -119,6 +149,7 @@ func (s *warmServer) transcribe(ctx context.Context, wav string) (string, error)
 	if url == "" {
 		return "", errors.New("whisper-server not running")
 	}
+	defer func() { s.mu.Lock(); s.touch(); s.mu.Unlock() }() // the countdown starts after the note
 	f, err := os.Open(wav)
 	if err != nil {
 		return "", err
