@@ -108,6 +108,9 @@ type Server struct {
 	Hook func(ctx context.Context, id string, body []byte) ([]byte, error)
 	// Follow lets WhatsApp follow terminal id, or stops following when on is false.
 	Follow func(id string, on bool)
+	// Session describes the Claude Code session in terminal id (model, effort,
+	// context, MCP servers), for the status bar.
+	Session func(id string) (any, bool)
 
 	token string
 	addr  string

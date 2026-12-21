@@ -1838,4 +1838,4 @@ function whatsApp() {
   return { title: t.info.title, on: t.info.remote === "whatsapp", claude: t.info.kind === "claude" || !!t.info.claude };
 }
 function toggleWhatsApp() { const t = T.active; if (t) follow(t, t.info.remote !== "whatsapp"); }
-window.MarkTerm = { mount, show, openFile, focusMark, text, whatsApp, toggleWhatsApp, newTab: (o) => newTab(o), get tabs() { return T.tabs.map((t) => t.info); } };
+window.MarkTerm = { mount, show, openFile, focusMark, text, whatsApp, toggleWhatsApp, activeId: () => (T.active && T.active.id) || null, newTab: (o) => newTab(o), get tabs() { return T.tabs.map((t) => t.info); } };

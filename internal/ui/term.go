@@ -31,6 +31,7 @@ func (s *Server) routeTerms(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/term/{id}/input", s.termInput)
 	mux.HandleFunc("GET /api/term/{id}/ws", s.termWS)
 	mux.HandleFunc("POST /api/term/{id}/follow", s.termFollow)
+	mux.HandleFunc("GET /api/term/{id}/session", s.termSession)
 	mux.HandleFunc("POST /api/term/{id}/shown", s.termShown)
 	mux.HandleFunc("POST /api/term/{id}/look", s.termLook)
 	mux.HandleFunc("POST /api/term/order", s.termOrder)
@@ -277,6 +278,21 @@ func (s *Server) termShown(w http.ResponseWriter, r *http.Request) {
 }
 
 // termFollow is the window's "follow on WhatsApp" switch for a terminal.
+// termSession is the Claude Code session in a terminal, for the status bar;
+// {"ok":false} when none runs there.
+func (s *Server) termSession(w http.ResponseWriter, r *http.Request) {
+	if s.Session == nil {
+		writeJSON(w, map[string]any{"ok": false}, nil)
+		return
+	}
+	info, ok := s.Session(r.PathValue("id"))
+	if !ok {
+		writeJSON(w, map[string]any{"ok": false}, nil)
+		return
+	}
+	writeJSON(w, map[string]any{"ok": true, "session": info}, nil)
+}
+
 func (s *Server) termFollow(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		On bool `json:"on"`

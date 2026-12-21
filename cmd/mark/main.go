@@ -332,7 +332,7 @@ func run(configPath string, log *slog.Logger) error {
 				id = ""
 			}
 			br.FollowTerminal(id)
-		}}); err != nil {
+		}, session: func(id string) (any, bool) { return link.Session(id) }}); err != nil {
 		log.Warn("window server not started", "err", err)
 	}
 
