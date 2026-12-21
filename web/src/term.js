@@ -65,11 +65,12 @@ const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
 // symbols font when the PC has no Nerd Font.
 const FONT = '"Cascadia Code NF","CaskaydiaCove Nerd Font","CaskaydiaMono Nerd Font","Cascadia Mono","Mark Symbols","Geist Mono",Consolas,monospace';
 const THEME = {
-  background: "rgba(0,0,0,0)", // the prism shows through foreground: "#e6e6e6", cursor: "#e8b86a", cursorAccent: "#161616",
+  background: "rgba(0,0,0,0)", // the prism shows through
+  foreground: "#e6e0d6", cursor: "#e8b86a", cursorAccent: "#12100f",
   selectionBackground: "rgba(120,160,255,.28)", selectionInactiveBackground: "rgba(120,160,255,.14)",
-  black: "#2a2a2a", red: "#f07178", green: "#9fd67e", yellow: "#e5c07b", blue: "#7aa7ff", magenta: "#c792ea", cyan: "#7fd4e0", white: "#d4d4d4",
-  brightBlack: "#6b6b6b", brightRed: "#ff8f95", brightGreen: "#b8eb9a", brightYellow: "#f0d49a", brightBlue: "#9cc0ff", brightMagenta: "#dcb3f5", brightCyan: "#a3e6ef", brightWhite: "#ffffff",
-  overviewRulerBorder: "#161616",
+  black: "#2c2926", red: "#f07178", green: "#9fd67e", yellow: "#e5c07b", blue: "#7aa7ff", magenta: "#c792ea", cyan: "#7fd4e0", white: "#d8d2c7",
+  brightBlack: "#7d766c", brightRed: "#ff8f95", brightGreen: "#b8eb9a", brightYellow: "#f0d49a", brightBlue: "#9cc0ff", brightMagenta: "#dcb3f5", brightCyan: "#a3e6ef", brightWhite: "#fbf7ef",
+  overviewRulerBorder: "rgba(0,0,0,0)",
   scrollbarSliderBackground: "rgba(120,120,120,.25)", scrollbarSliderHoverBackground: "rgba(150,150,150,.4)", scrollbarSliderActiveBackground: "rgba(170,170,170,.5)",
 };
 
