@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="brand/mark-banner.png" alt="Mark's start screen: BIENVENIDO A, the MARK pixel wordmark with an amber shadow, ACCESO CONCEDIDO" width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/mark-header-dark.svg">
+    <img src="brand/mark-header-light.svg" alt="Mark: the app icon, a dark key with a pixel M and an amber light, beside the name in ANSI Shadow letters" width="560">
+  </picture>
 </p>
 
 **Mark** is a personal assistant you talk to on WhatsApp, or out loud at your desk. It runs on your own PC, links to a dedicated WhatsApp number as a device, and drives a live [Claude Code](https://claude.com/claude-code) session on your machine. You send a message from your phone; Mark codes, deploys, reads your email, writes to your team and sends you the result, and it asks you first before doing anything that can't be undone.
@@ -9,7 +12,7 @@
 - **You stay in control.** Risky actions wait for your "yes". Critical ones need your authenticator code, and `/kill` stops everything.
 
 <p align="center">
-  <img src="docs/screenshots/conexiones.png" alt="Connections: a circuit board linking WhatsApp, Claude, GitHub, Vercel, Gmail and more to Mark, with the steps to fix what is missing" width="100%">
+  <img src="docs/screenshots/thread.png" alt="Mark's window, the thread: what each person asked and what Mark did and answered, with a production deploy waiting for the authenticator code" width="100%">
 </p>
 
 *Leer en español: [README.es.md](docs/README.es.md)*
@@ -38,9 +41,9 @@ Mark keeps one Claude Code process alive per account and project. Your messages 
 | **Questions** | When Claude needs a decision, you get a WhatsApp poll. Tap an option, or answer with text. |
 | **Media** | Voice notes are transcribed on your GPU with whisper.cpp (about 4 s; the model loads with the first note and leaves the GPU after a few idle minutes). Claude opens the images, documents and stickers you send (animated ones as a strip of frames, so it gets the joke), and sends files back. Replies are text unless you ask for audio. |
 | **Your team** | People you add to the agenda talk to Mark directly, each in an isolated session limited by the permissions you tick ([Team access](#team-access)). Everyone else is forwarded to you. Mark also writes to your contacts from its own number ("Hi Alex, I'm Mark, Sam's assistant…") after your OK. |
-| **Mark's window** | A desktop window (WebView2) instead of a terminal: the thread of every task with its tools and replies, approvals you can answer with your code, your to-dos and ideas, the state of every service and connection with a button to fix what is missing, your team, and your Claude accounts. Mark lives with it: opening it starts Mark, closing it stops Mark and everything it runs. |
+| **Mark's window** | A desktop window (WebView2) laid out like a code editor: real terminals and a file editor, every conversation with who asked and what Mark did, approvals you answer with your code, your to-dos and ideas, the state of every service and connection with how to fix what is missing, your team, and your Claude accounts. Mark lives with it: opening it starts Mark, closing it stops Mark and everything it runs. |
 | **To-dos and ideas** | Start a WhatsApp message or voice note with *anota*: Mark saves it without bothering Claude. `#idea` makes it an idea, `!urgente` flags it. Claude can list and close them too. |
-| **Terminal** | Real terminals inside the window: PowerShell, cmd, Git Bash or Claude Code itself, in tabs, with a folder panel that follows where you `cd`, a composer you write in with the mouse and several lines, file paths you click to open in an editor, and `Ctrl+P` to open any file. Leave a Claude Code tab and take it to WhatsApp: you keep writing to the same session, and what it would ask in the terminal comes to you as an approval ([Terminal](#terminal)). |
+| **Terminal** | Real terminals inside the window: PowerShell, cmd, Git Bash or Claude Code itself, in tabs that come back after a restart, with one input you write in with the mouse and several lines, file paths you click to open in an editor, and `Ctrl+P` to open any file. Take a tab to WhatsApp and keep writing to the same session from your phone; what it would ask in the terminal comes to you as an approval ([Terminal](#terminal)). |
 | **Mark at the PC** | Tap `Ctrl+Alt+M` for a floating bar: type, or press 🎙. Hold `Ctrl+Alt+M` to talk, release to send. What you ask at the PC is answered on the bar (spoken too if you talked), never on WhatsApp. Talk over it to interrupt. |
 | **Accounts** | Several Claude accounts (`/account`), one session per account and project (`/project`), resumed across restarts. |
 | **Connections** | GitHub, Supabase, Linear, Railway or any MCP server, configured per service *and* per account, plus built-in multi-account Gmail. |
@@ -101,7 +104,7 @@ More:
 
 - **Nothing reaches them until you say so.** Adding someone tells them nothing: Mark knows them and can write to them when you ask (and introduces itself the first time). Their permissions start with **Send onboarding**: Mark introduces itself, says what they can ask for and sends a QR for their own authenticator. The QR is deleted from the chat for everyone when they activate it, or after 24 h if they don't (then it stops working). Their authenticator doesn't expire; send the onboarding again with *renew* to replace it.
 - **Changes apply at once.** Permissions are read again on every tool call, by Mark's hook (which sees every call, reads included) and by its approval tool, so a session that remembers older permissions can't use them. Giving a new permission after the onboarding needs your code; taking one away doesn't.
-- **You see every conversation.** What people send Mark and what Mark answers them is copied to your chat (authenticator codes excepted). The onboarding also asks them to save Mark's number as a contact, so WhatsApp doesn't treat it as spam.
+- **You see every conversation.** What people send Mark and what Mark answers them is in the window's thread, a tab per person (authenticator codes excepted). The onboarding also asks them to save Mark's number as a contact, so WhatsApp doesn't treat it as spam.
 - **The session is isolated:** none of your settings, CLAUDE.md, mail, notes or secrets; the file tools are confined to their folders and the guard still keeps credentials off limits.
 - **Cuts:** `/suspend` one person or everyone, `/cut` a connection, or `/kill` everything. Giving access back needs your code. Mark suspends someone on its own after 5 blocked attempts in 10 minutes, 30 changes in an hour, or 3 wrong codes.
 - **The agenda** (names, numbers, permissions) lives in Mark's local database, never in the config or the repo. `/agenda add Sam +52 1 55 1234 5678` works from WhatsApp too.
@@ -137,52 +140,68 @@ When Mark starts it opens its own window, and Mark lives with it: closing the wi
 
 ## Mark's window
 
-A native window (WebView2) with six views. Switch with the status line at the bottom or `Alt+1` to `Alt+6`, and press `Ctrl+K` to ask Mark something from any view. Commands work there too: `/clear`, `/status` and the rest answer in the window, not on WhatsApp.
+A native window (WebView2) with six views. Switch with the bar at the bottom or `Alt+1` to `Alt+6`. Side and bottom panels resize by dragging and hide with `Ctrl+B` and `Ctrl+J`.
+
+`Ctrl+K` (`Ctrl+Shift+P` in the terminal) opens the command palette: go to a view, switch folder or account, run a command, or type anything to ask Mark. Commands answer in the window, not on WhatsApp. Notifications wait while you point at them, and the bell keeps the last ones.
+
+The window is in English; what Mark writes on WhatsApp is in Spanish.
 
 - **Terminal.** Your terminals, the first view ([below](#terminal)).
-- **Thread.** Every task with where it came from (WhatsApp, voice, the bar), the tools it ran and what Mark answered. Approvals and questions show up in place: type your code or pick an option.
-- **To-dos.** What you saved with *anota*, urgent first, plus your ideas.
-- **Connections.** A circuit board of everything Mark can use. Each trace is a real check, redone every 5 minutes, and packets flow along the live ones (faster while Claude works); what is missing comes with its steps and the command to fix it.
-- **Agenda.** The people Mark knows. Add anyone with their WhatsApp number (they aren't told), tick their permissions, and send the onboarding when you're ready; you see whether their authenticator is active. Suspend or remove them, cut a connection for everyone, and create MCP connections (with their token, kept encrypted, saved in `~/.mark/team.yaml` so your `config.yaml` is never rewritten). Sending the onboarding asks for your authenticator code.
-- **System.** Each service with its last hour of activity, Claude's limits, today's turns and cost, memory, and the kill switch.
+- **Thread.** Every conversation with Mark: yours and your team's, each person with their picture and color, and a tab to see only theirs. Under each request, the tools Mark ran and its answer; *Activity* lists every tool as a log. Approvals and questions show up in place: type your code or pick an option.
+- **To-dos.** What you saved with *anota*, as a list with status, priority and tags. Open one to edit it, ask Mark about it and see where it came from.
+- **Connections.** A board of everything Mark can use. Each wire is a real check, redone every 5 minutes; the *Problems* panel lists what is missing with its steps and the command to fix it.
+- **Agenda.** The people Mark knows. Add anyone with their WhatsApp number (they aren't told), tick their permissions, and send the onboarding when you're ready; you see whether their authenticator is active and what they asked last. Suspend or remove them, cut a connection for everyone, and create MCP connections (with their token, kept encrypted, saved in `~/.mark/team.yaml` so your `config.yaml` is never rewritten). Sending the onboarding asks for your authenticator code.
+- **System.** Claude's limits, each service with its last hour of activity, today's turns and cost, memory, and the kill switch.
 
 <p align="center">
-  <img src="docs/screenshots/hilo.png" alt="Mark's window, the thread: tasks with their tools and replies, and a critical approval waiting for the authenticator code" width="100%">
-  <br><sub>Thread</sub>
+  <img src="docs/screenshots/connections.png" alt="Connections: WhatsApp, Claude, GitHub, Vercel, Gmail and more wired to Mark, and a problems panel with the steps and command to fix one" width="100%">
+  <br><sub>Connections</sub>
 </p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/todos.png" alt="To-dos grouped by status, with an editable note at the side"></td>
+    <td width="50%"><img src="docs/screenshots/agenda.png" alt="Agenda: people with their access, authenticator and last message"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>To-dos</sub></td>
+    <td align="center"><sub>Agenda</sub></td>
+  </tr>
+</table>
 
 ### Terminal
 
 A terminal that works by folder, not by project. Each tab is a real Windows pseudo console (ConPTY) drawn with xterm.js, so `claude`, `vim`, `htop` or a build behave as in any terminal.
 
-- **Folders.** The panel on the left follows the folder of the active tab (PowerShell and cmd report it; Mark loads a small integration that wraps your own prompt, oh-my-posh included). Browse anywhere without moving the shell, pin places, and double-click a folder or press its `cd` to go there. `+` opens a new tab in it.
-- **Composer.** A text box under the terminal where the mouse works: click to move the cursor, select, write several lines (`Shift+Enter`), and `Enter` sends it as one paste. It's how you write long prompts to Claude Code. History with `↑`/`↓`; with it empty, `Ctrl+C`, `Tab` and the arrows go to the terminal. ``Ctrl+` `` switches between the composer and the terminal.
-- **Files.** Paths printed in the terminal (`src/app.ts:42:7`, `C:\…\main.go`) open in an editor beside it on click, at that line. `Ctrl+P` finds any file under the tab's folder. The editor keeps the file's line endings, saves with `Ctrl+S` and reloads files changed on disk (by Claude, git or a formatter), or warns when you have unsaved edits.
-- **Commands.** With shell integration every prompt is a mark: `Ctrl+↑`/`Ctrl+↓` jump between commands, and failed ones show red on the scrollbar. `Ctrl+Shift+F` searches the output.
-- **Claude Code in a tab.** *New tab ▾ → Claude Code here* starts it on your current account, with Mark's guard and git hooks.
-- **Take it with you.** Press the WhatsApp button on a tab (or send `/term N`) and Mark writes to you: from then on your messages, voice notes and files go to that terminal. For Claude Code you get its replies and a line per tool from the session's transcript, and while WhatsApp follows it every tool call goes through Mark's policy, so what is risky waits for your *si* or your code as in Mark's own sessions. Claude's multiple-choice questions arrive numbered: answer with `/k 1`. In a shell you get each command's output when the prompt comes back. `/pantalla` shows what the terminal shows; `/term off` gives it back.
+- **Tabs.** Each one is a card with its folder and git branch, which you can color, pin, rename and drag. After a restart they open again in their folders, with their earlier output above.
+- **One input.** Under the terminal, where the mouse works: click to move the cursor, select, write several lines (`Shift+Enter`), and `Enter` runs it. It suggests from your history as you type (`Tab` or `→` takes it). While a program runs it steps aside and the program has the keyboard; `Ctrl+G` opens it again, which is how you write long prompts to Claude Code. `Ctrl+I` sends what you type to Mark instead.
+- **Files.** *Editor* shows the folder's files, with their git state. Paths printed in the terminal (`src/app.ts:42:7`, `C:\…\main.go`) open on click, at that line, as tabs next to the terminal; `Ctrl+P` finds any file. The editor keeps the file's line endings, saves with `Ctrl+S` and reloads files changed on disk (by Claude, git or a formatter), or warns when you have unsaved edits. Images and documents open in their own app; programs never run from a click.
+- **Blocks.** With shell integration each command is a block with a rule above and how long it took: `Ctrl+↑`/`Ctrl+↓` jump between them, and failed ones show red on the scrollbar. `Ctrl+Shift+F` searches the output.
+- **Claude Code in a tab.** *Claude Code here*, in the new-tab menu, starts it on your current account, with Mark's guard and git hooks.
+- **Take it with you.** Press the WhatsApp button in the top bar (or send `/term N`) and Mark writes to you: from then on your messages, voice notes and files go to that terminal. For Claude Code you get its replies and a line per tool from the session's transcript, and while WhatsApp follows it every tool call goes through Mark's policy, so what is risky waits for your *si* or your code as in Mark's own sessions. Claude's multiple-choice questions arrive numbered: answer with `/k 1`. In a shell you get each command's output when the prompt comes back. `/pantalla` shows what the terminal shows; `/term off` gives it back.
 - **Light.** A terminal lives while its tab is open: closing the tab, or Mark, ends it and everything it started (a Windows job, so nothing is left behind even if Mark is killed). Nothing runs in the background on its own.
 
-Keys: `Ctrl+Shift+T` new tab · `Ctrl+Shift+W` close · `Ctrl+Tab` / `Ctrl+1…9` switch · `Ctrl+B` folder panel · `Ctrl+P` open file · `Ctrl+=`/`Ctrl+-` text size · `Ctrl+C` copies with a selection, interrupts without one · `Ctrl+V` pastes.
+Keys: `Ctrl+Shift+T` new tab · `Ctrl+Shift+W` close · `Ctrl+Tab` / `Ctrl+1…9` switch · `Ctrl+B` files panel · `Ctrl+P` open file · `Ctrl+=`/`Ctrl+-` text size · `Ctrl+C` copies with a selection, interrupts without one · `Ctrl+V` pastes.
 
 The default shell is PowerShell 7 (then Windows PowerShell); set `terminal.shell` in the config to change it. The view's code is in [`web/`](web): `npm install && npm run build` there after changing it (the build is committed, so `go build` needs no Node).
 
 <p align="center">
-  <img src="docs/screenshots/sistema.png" alt="System: Claude limits, today's usage, memory and every service with its last hour of activity" width="100%">
+  <img src="docs/screenshots/terminal.png" alt="Terminals in tabs with their folder and branch, commands as blocks, and the input below" width="100%">
+  <br><sub>Terminal</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/system.png" alt="System: Claude limits as rings, the last hour of each service, today and the kill switch" width="100%">
   <br><sub>System</sub>
 </p>
 
-The account and project at the top left are selectors. The account menu shows each Claude account with its login, switches between them, adds one (it opens a terminal with `claude auth login` for its own folder, `~/.claude-NAME`), picks up `~/.claude-*` folders already signed in on the PC, and removes one from Mark without touching its folder. Accounts are written to `claude.accounts` in your config; only those lines change, comments stay.
+The project (top left) and the account (top right) are selectors. The account menu shows each Claude account with its login, switches between them, adds one (it opens a terminal with `claude auth login` for its own folder, `~/.claude-NAME`), picks up `~/.claude-*` folders already signed in on the PC, and removes one from Mark without touching its folder. Accounts are written to `claude.accounts` in your config; only those lines change, comments stay.
 
-The window keeps to its layout when resized: wide screens center the content, and it won't shrink below what fits. Screenshots use made-up data.
+Screenshots use made-up data.
 
 ### Identity
 
-Mark looks like a terminal that grew up: a pixel wordmark cut from the *ANSI Shadow* figlet font, extruded in amber over warm black. Text is set in [Geist and Geist Mono](https://vercel.com/font), headings and numbers in [Silkscreen](https://fonts.google.com/specimen/Silkscreen); all three are under the SIL Open Font License and ship inside the binary. Color carries meaning only: amber for Mark and what is running, green for ready, red for what needs you, blue for questions. Service logos are the real ones.
-
-<p align="center">
-  <img src="brand/mark-icon.png" alt="Mark's app icon: a dark keycap with a pixel M and an amber light" width="96">
-</p>
+Mark looks like a terminal that grew up: a pixel wordmark cut from the *ANSI Shadow* figlet font, with its shadow in amber. Inside, it reads like a code editor: neutral greys, dense rows, and text in [Geist and Geist Mono](https://vercel.com/font) (SIL Open Font License, shipped inside the binary). Color carries meaning only: amber for Mark and what is running, green for ready, red for what needs you, cyan for questions. The grainy pictures are drawn live from real numbers. Service logos are the real ones.
 
 The app icon is a keycap with the pixel M, for the key you hold to talk. The 16 and 24 px versions are drawn by hand so the M stays sharp in the taskbar. Files are in [brand/](brand) and [assets/mark.ico](assets/mark.ico).
 
