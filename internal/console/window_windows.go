@@ -109,8 +109,8 @@ var icon []byte
 var waitingHTML = `<!doctype html><html><body style="margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0b0a09;color:#eeebe5;font:13px 'Cascadia Mono',Consolas,monospace">
 <style>@keyframes glow{50%{opacity:.55}}</style>
 <img src="data:image/png;base64,` + base64.StdEncoding.EncodeToString(icon) + `" width="96" height="96" alt="Mark" style="image-rendering:pixelated;animation:glow 1.6s ease-in-out infinite">
-<div style="margin-top:22px;letter-spacing:.04em">Encendiendo a Mark…</div>
-<div style="margin-top:8px;font-size:11.5px;color:#8a857c">Cerrar esta ventana lo apaga</div></body></html>`
+<div style="margin-top:22px;letter-spacing:.04em">Starting Mark…</div>
+<div style="margin-top:8px;font-size:11.5px;color:#8a857c">Closing this window turns it off</div></body></html>`
 
 // RunWindow opens Mark's window and blocks until it is closed. A second call
 // brings the open window to the front instead.
@@ -252,7 +252,7 @@ func (w *window) connect() {
 	if url == "" {
 		page := waitingHTML
 		if w.cfg.Desktop.KeepRunning {
-			page = strings.Replace(page, " Al cerrarla, Mark se apaga.", "", 1)
+			page = strings.Replace(page, "Closing this window turns it off", "", 1)
 		}
 		w.web.NavigateToString(page)
 		return

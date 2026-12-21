@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <style>
@@ -45,9 +45,9 @@
   <div id="log"></div>
   <div id="bar">
     <span id="prompt">&gt;</span>
-    <input id="in" autocomplete="off" spellcheck="false" placeholder="¿Qué necesitas?">
-    <button class="btn" id="stop" title="Detener la tarea">■</button>
-    <button class="btn" id="mic" title="Hablar (o mantén Ctrl+Alt+M)">🎙</button>
+    <input id="in" autocomplete="off" spellcheck="false" placeholder="What do you need?">
+    <button class="btn" id="stop" title="Stop the task">■</button>
+    <button class="btn" id="mic" title="Talk (or hold Ctrl+Alt+M)">🎙</button>
   </div>
 </div>
 <script>
@@ -109,9 +109,9 @@
     },
     listening: (on) => {
       $("mic").classList.toggle("rec", on);
-      input.placeholder = on ? "Escuchando… suelta la tecla o pulsa 🎙 para enviar" : "¿Qué necesitas?";
+      input.placeholder = on ? "Listening… release the key or press 🎙 to send" : "What do you need?";
     },
-    transcribing: () => { input.placeholder = "Transcribiendo…"; },
+    transcribing: () => { input.placeholder = "Transcribing…"; },
   };
 
   input.addEventListener("keydown", (e) => {

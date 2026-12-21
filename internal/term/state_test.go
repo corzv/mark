@@ -22,7 +22,7 @@ func TestEarlierOutputDropsTimings(t *testing.T) {
 	if bytes.Contains(out, []byte("133;C")) || bytes.Contains(out, []byte("133;D")) || !bytes.Contains(out, []byte("133;A")) {
 		t.Fatalf("%q", out)
 	}
-	if !bytes.Contains(out, []byte("Sesión anterior")) {
+	if !bytes.Contains(out, []byte("Earlier session")) {
 		t.Fatalf("%q", out)
 	}
 }

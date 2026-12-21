@@ -154,7 +154,7 @@ func (c *Client) Start(ctx context.Context, handler func(Incoming), onFirstOnlin
 			fmt.Println("\nScan with WhatsApp on Mark's phone (Settings → Linked devices → Link a device):")
 			qrterminal.GenerateHalfBlock(item.Code, qrterminal.L, os.Stdout)
 			if c.QRPage != nil {
-				if err := c.QRPage.Show(item.Code, "En el teléfono del número de Mark: WhatsApp → Dispositivos vinculados → Vincular un dispositivo, y escanea este código. Se actualiza solo."); err != nil {
+				if err := c.QRPage.Show(item.Code, "On the phone with Mark's number: WhatsApp → Linked devices → Link a device, and scan this code. It refreshes by itself."); err != nil {
 					c.log.Error("qr page", "err", err)
 				} else if !opened && c.OpenPage != nil {
 					opened = true
@@ -164,7 +164,7 @@ func (c *Client) Start(ctx context.Context, handler func(Incoming), onFirstOnlin
 		case "success":
 			c.log.Info("whatsapp linked")
 			if c.QRPage != nil {
-				_ = c.QRPage.Done("✅ WhatsApp vinculado a Mark")
+				_ = c.QRPage.Done("✅ WhatsApp linked to Mark")
 			}
 			return nil
 		default:

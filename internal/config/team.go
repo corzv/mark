@@ -104,7 +104,7 @@ func (c *Config) SaveConnection(conn connections.Connection) error {
 	c.initTeamLocked()
 	i := slices.IndexFunc(c.Connections, func(x connections.Connection) bool { return x.Name == conn.Name })
 	if i >= 0 && !c.appConns[conn.Name] {
-		return fmt.Errorf("la conexión %q está en config.yaml: cámbiala ahí", conn.Name)
+		return fmt.Errorf("the connection %q is in config.yaml: change it there", conn.Name)
 	}
 	prev := slices.Clone(c.Connections)
 	if i >= 0 {
@@ -128,7 +128,7 @@ func (c *Config) DeleteConnection(name string) error {
 	c.teamMu.Lock()
 	defer c.teamMu.Unlock()
 	if !c.appConns[name] {
-		return fmt.Errorf("la conexión %q no se hizo en la app (o no existe)", name)
+		return fmt.Errorf("the connection %q was not made in the app (or doesn't exist)", name)
 	}
 	prev := slices.Clone(c.Connections)
 	c.Connections = slices.DeleteFunc(c.Connections, func(x connections.Connection) bool { return x.Name == name })

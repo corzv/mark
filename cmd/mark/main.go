@@ -234,7 +234,7 @@ func run(configPath string, log *slog.Logger) error {
 			log.Warn("write status", "err", err)
 		}
 	}
-	client.QRPage = qrpage.New(filepath.Join(cfg.DataDir, "run"), "whatsapp", "Vincular WhatsApp con Mark")
+	client.QRPage = qrpage.New(filepath.Join(cfg.DataDir, "run"), "whatsapp", "Link WhatsApp to Mark")
 	client.OpenPage = desktop.Open
 
 	deps := bridge.Deps{
@@ -301,9 +301,9 @@ func run(configPath string, log *slog.Logger) error {
 			Text:   br.HandleBar,
 			Stop: func() {
 				if br.StopTask() {
-					desk.Post("note", "⏹️ Cancelado. La sesión sigue.", nil)
+					desk.Post("note", "⏹️ Cancelled. The session stays.", nil)
 				} else {
-					desk.Post("note", "No hay nada en curso.", nil)
+					desk.Post("note", "There is nothing running.", nil)
 				}
 			},
 		})
@@ -387,9 +387,9 @@ func totpSetup(configPath string) error {
 	if err := totp.Save(totpPendingPath(cfg), key); err != nil {
 		return err
 	}
-	page := qrpage.New(filepath.Join(cfg.DataDir, "run"), "totp", "Mark · app autenticadora")
-	if err := page.Show(key.URL(), "Escanea con tu app autenticadora (Google Authenticator, Authy, 1Password…). "+
-		"Después mándale a Mark por WhatsApp: /totp y el código de 6 dígitos. Clave manual: "+key.Secret()); err != nil {
+	page := qrpage.New(filepath.Join(cfg.DataDir, "run"), "totp", "Mark authenticator app")
+	if err := page.Show(key.URL(), "Scan it with your authenticator app (Google Authenticator, Authy, 1Password…). "+
+		"Then send Mark on WhatsApp: /totp and the 6-digit code. Manual key: "+key.Secret()); err != nil {
 		return err
 	}
 	_ = desktop.Open(page.HTMLPath())

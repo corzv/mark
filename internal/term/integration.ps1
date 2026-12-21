@@ -80,7 +80,7 @@ __MarkWrapClaude
 function global:Use-ClaudeAccount([string]$Name, [string]$Dir) {
     if ($Dir) { $env:CLAUDE_CONFIG_DIR = $Dir } else { Remove-Item Env:CLAUDE_CONFIG_DIR -ErrorAction SilentlyContinue }
     $env:CLAUDE_ACCOUNT = $Name
-    Write-Host "Esta pestaña usa la cuenta de Claude: $Name" -ForegroundColor Cyan
+    Write-Host "This tab uses the Claude account: $Name" -ForegroundColor Cyan
 }
 if (Get-Command Set-PSReadLineOption -ErrorAction SilentlyContinue) {
     try { Set-PSReadLineOption -AddToHistoryHandler { param($line) -not ($line.StartsWith('__MarkRedraw') -or $line.StartsWith('Use-ClaudeAccount ')) } } catch {}

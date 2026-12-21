@@ -927,7 +927,7 @@ func (s *Server) fsCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := os.Stat(p); err == nil {
-		http.Error(w, "ya existe", http.StatusConflict)
+		http.Error(w, "it already exists", http.StatusConflict)
 		return
 	}
 	if in.Dir {
@@ -976,11 +976,11 @@ func (s *Server) fsDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if protected(p) {
-		http.Error(w, "esa carpeta no se elimina desde aquí", http.StatusForbidden)
+		http.Error(w, "that folder can't be deleted from here", http.StatusForbidden)
 		return
 	}
 	if _, err := os.Lstat(p); err != nil {
-		http.Error(w, "ya no existe", http.StatusNotFound)
+		http.Error(w, "it no longer exists", http.StatusNotFound)
 		return
 	}
 	writeJSON(w, map[string]bool{"ok": true}, toTrash(p))
@@ -1003,17 +1003,17 @@ func (s *Server) fsRename(w http.ResponseWriter, r *http.Request) {
 	}
 	name := strings.TrimSpace(in.Name)
 	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, `\/:*?"<>|`) {
-		http.Error(w, "nombre no válido", http.StatusBadRequest)
+		http.Error(w, "invalid name", http.StatusBadRequest)
 		return
 	}
 	if protected(p) {
-		http.Error(w, "esa carpeta no se renombra desde aquí", http.StatusForbidden)
+		http.Error(w, "that folder can't be renamed from here", http.StatusForbidden)
 		return
 	}
 	to := filepath.Join(filepath.Dir(p), name)
 	// A change of case only (readme.md → README.md) is the same file on Windows.
 	if _, err := os.Lstat(to); err == nil && !strings.EqualFold(to, p) {
-		http.Error(w, "ya existe", http.StatusConflict)
+		http.Error(w, "it already exists", http.StatusConflict)
 		return
 	}
 	writeJSON(w, map[string]any{"ok": true, "path": to}, os.Rename(p, to))
@@ -1090,7 +1090,7 @@ func OpenableFile(target string) (string, error) {
 		return "", errors.New("no such file")
 	}
 	if runnable[strings.ToLower(filepath.Ext(p))] {
-		return "", errors.New("es un programa o script: no se abre con un clic")
+		return "", errors.New("it is a program or script: a click doesn't open it")
 	}
 	return p, nil
 }

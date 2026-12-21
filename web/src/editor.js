@@ -43,7 +43,7 @@ const vscode = HighlightStyle.define([
 ]);
 
 const theme = EditorView.theme({
-  "&": { height: "100%", backgroundColor: "#1f1f1f", color: "#cccccc", fontSize: "14px" },
+  "&": { height: "100%", backgroundColor: "#1f1f1f", color: "#cccccc", fontSize: "var(--term-size, 17px)" },
   ".cm-scroller": { fontFamily: "var(--term-font)", lineHeight: "1.5" },
   ".cm-content": { caretColor: "#aeafad", padding: "6px 0" },
   ".cm-cursor, .cm-dropCursor": { borderLeftColor: "#aeafad", borderLeftWidth: "2px" },
@@ -73,7 +73,7 @@ const LANGS = {
   css: ["CSS", css], scss: ["SCSS", css], less: ["Less", css], yaml: ["YAML", yaml], yml: ["YAML", yaml], sql: ["SQL", sql],
 };
 const extOf = (p) => (p.split(/[\\/]/).pop().split(".").pop() || "").toLowerCase();
-const langOf = (p) => LANGS[extOf(p)] || ["Texto sin formato", () => []];
+const langOf = (p) => LANGS[extOf(p)] || ["Plain text", () => []];
 const base = (p) => p.split(/[\\/]/).pop();
 
 export class Editor {
@@ -149,7 +149,7 @@ export class Editor {
   // close forgets a file; false when the owner kept it to save first.
   close(f, force = false) { // force: the file is gone (deleted), its changes with it
     if (!f) return false;
-    if (!force && this.dirty(f) && !confirm(`${base(f.path)} tiene cambios sin guardar. ¿Cerrarlo y perderlos?`)) return false;
+    if (!force && this.dirty(f) && !confirm(`${base(f.path)} has unsaved changes. Close it and lose them?`)) return false;
     if (f === this.cur) { this.cur = null; this.view.setState(EditorState.create({ doc: "", extensions: this.extensions })); }
     this.files.splice(this.files.indexOf(f), 1);
     this.onChange(f);
@@ -166,8 +166,8 @@ export class Editor {
       this.onChange(); this.renderBanner();
     } catch (e) {
       f.banner = /changed on disk/.test(e.message)
-        ? { kind: "conflict", text: "Este archivo cambió en disco desde que lo abriste." }
-        : { kind: "error", text: "No se pudo guardar: " + e.message };
+        ? { kind: "conflict", text: "This file changed on disk since you opened it." }
+        : { kind: "error", text: "Could not save: " + e.message };
       this.renderBanner();
     }
   }
@@ -190,10 +190,10 @@ export class Editor {
     for (const f of [...this.files]) {
       let r;
       try { r = await this.api("/api/fs/stat?path=" + encodeURIComponent(f.path)); } catch (e) { continue; }
-      if (!r.exists) { if (!f.banner) { f.banner = { kind: "gone", text: "Este archivo ya no existe en disco." }; this.renderBanner(); } continue; }
+      if (!r.exists) { if (!f.banner) { f.banner = { kind: "gone", text: "This file no longer exists on disk." }; this.renderBanner(); } continue; }
       if (r.mtime === f.mtime) continue;
       if (this.dirty(f)) {
-        if (!f.banner || f.banner.kind !== "conflict") { f.banner = { kind: "conflict", text: "Este archivo cambió en disco y tienes cambios sin guardar." }; this.renderBanner(); }
+        if (!f.banner || f.banner.kind !== "conflict") { f.banner = { kind: "conflict", text: "This file changed on disk and you have unsaved changes." }; this.renderBanner(); }
       } else {
         try { await this.reload(f); } catch (e) {}
       }
@@ -216,8 +216,8 @@ export class Editor {
     this.bannerEl.hidden = !b;
     if (!b) return;
     const btns = b.kind === "conflict"
-      ? `<button data-b="reload">Recargar del disco</button><button data-b="overwrite">Guardar el mío</button>`
-      : `<button data-b="dismiss">Entendido</button>`;
+      ? `<button data-b="reload">Reload from disk</button><button data-b="overwrite">Keep mine</button>`
+      : `<button data-b="dismiss">Got it</button>`;
     this.bannerEl.innerHTML = `<span>${esc(b.text)}</span>${btns}`;
   }
 
@@ -226,8 +226,8 @@ export class Editor {
     if (!f) { this.statusEl.innerHTML = ""; return; }
     const st = this.view.state, head = st.selection.main.head, line = st.doc.lineAt(head);
     const sel = st.selection.main.to - st.selection.main.from;
-    this.statusEl.innerHTML = `<span>${this.dirty(f) ? "● sin guardar · Ctrl+S" : "guardado"}</span><span class="sp"></span>
-      <span>Ln ${line.number}, Col ${head - line.from + 1}${sel ? ` (${sel} seleccionados)` : ""}</span><span>Espacios: 2</span><span>UTF-8</span><span>${f.eol}</span><span>${langOf(f.path)[0]}</span>`;
+    this.statusEl.innerHTML = `<span>${this.dirty(f) ? "● unsaved, Ctrl+S to save" : "saved"}</span><span class="sp"></span>
+      <span>Ln ${line.number}, Col ${head - line.from + 1}${sel ? ` (${sel} selected)` : ""}</span><span>Spaces: 2</span><span>UTF-8</span><span>${f.eol}</span><span>${langOf(f.path)[0]}</span>`;
   }
 
   focus() { this.view.focus(); }

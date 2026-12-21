@@ -43,10 +43,10 @@ func toTrash(path string) error {
 	op := shFileOp{op: foDelete, from: &u[0], flags: fofAllowUndo | fofNoConfirm | fofSilent | fofNoErrorUI}
 	r, _, _ := procSHFileOperation.Call(uintptr(unsafe.Pointer(&op)))
 	if r != 0 {
-		return errors.New("no se pudo mover a la papelera (¿está abierto en otro programa?)")
+		return errors.New("could not move it to the Recycle Bin (is it open in another program?)")
 	}
 	if op.aborted != 0 {
-		return errors.New("se canceló")
+		return errors.New("cancelled")
 	}
 	return nil
 }

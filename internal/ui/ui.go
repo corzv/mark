@@ -158,6 +158,7 @@ func (s *Server) Start(ctx context.Context, dataDir string) error {
 	mux.HandleFunc("GET /{$}", s.index)
 	mux.HandleFunc("GET /api/state", s.state)
 	mux.HandleFunc("GET /api/thread", s.thread)
+	mux.HandleFunc("GET /api/messages", s.messages)
 	mux.HandleFunc("GET /api/notes", s.notes)
 	mux.HandleFunc("POST /api/notes", s.addNote)
 	mux.HandleFunc("POST /api/notes/{id}", s.updateNote)
@@ -278,7 +279,7 @@ func (s *Server) state(w http.ResponseWriter, _ *http.Request) {
 	if s.System != nil {
 		system = s.System()
 	}
-	writeJSON(w, map[string]any{"now": time.Now(), "bridge": s.Bridge.Snapshot(), "system": system, "today": t}, err)
+	writeJSON(w, map[string]any{"now": time.Now(), "bridge": snapshotEN(s.Bridge.Snapshot()), "system": system, "today": t}, err)
 }
 
 // icon is the app icon (brand/mark-icon.png), at the heart of the system view.
@@ -355,6 +356,15 @@ func (s *Server) thread(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, runs, err)
 }
 
+// messages are the latest ones between Mark and other people, oldest first.
+func (s *Server) messages(w http.ResponseWriter, _ *http.Request) {
+	msgs, err := s.Store.RecentContactMessages("", 400)
+	if msgs == nil {
+		msgs = []store.ContactMessage{}
+	}
+	writeJSON(w, msgs, err)
+}
+
 func (s *Server) notes(w http.ResponseWriter, _ *http.Request) {
 	notes, err := s.Store.Notes(true, 500)
 	if notes == nil {
@@ -397,9 +407,19 @@ func (s *Server) updateNote(w http.ResponseWriter, r *http.Request) {
 	}
 	var in struct {
 		Done bool `json:"done"`
+		// With an edit the note is rewritten instead.
+		Edit *store.Note `json:"edit"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 4<<10)).Decode(&in); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if in.Edit != nil {
+		if err := s.Store.EditNote(id, *in.Edit); err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, map[string]bool{"ok": true}, nil)
 		return
 	}
 	writeJSON(w, map[string]bool{"ok": true}, s.Store.SetNoteDone(id, in.Done))
@@ -453,7 +473,10 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	out := s.Bridge.Command(text)
+	out := []string{}
+	for _, r := range s.Bridge.Command(text) {
+		out = append(out, english(r))
+	}
 	if out == nil {
 		out = []string{}
 	}
@@ -462,6 +485,7 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) team(w http.ResponseWriter, _ *http.Request) {
 	v, err := s.Bridge.Team()
+	v = teamEN(v)
 	writeJSON(w, v, err)
 }
 
@@ -477,7 +501,7 @@ func (s *Server) accounts(w http.ResponseWriter, _ *http.Request) {
 func fail(w http.ResponseWriter, err error) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusUnprocessableEntity)
-	_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+	_ = json.NewEncoder(w).Encode(map[string]string{"error": english(err.Error())})
 }
 
 func (s *Server) addAccount(w http.ResponseWriter, r *http.Request) {
@@ -490,7 +514,7 @@ func (s *Server) addAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.Accts == nil {
-		fail(w, errors.New("no disponible"))
+		fail(w, errors.New("not available"))
 		return
 	}
 	if err := s.Accts.Add(strings.TrimSpace(in.Name), strings.TrimSpace(in.Dir)); err != nil {
@@ -502,7 +526,7 @@ func (s *Server) addAccount(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) removeAccount(w http.ResponseWriter, r *http.Request) {
 	if s.Accts == nil {
-		fail(w, errors.New("no disponible"))
+		fail(w, errors.New("not available"))
 		return
 	}
 	if err := s.Accts.Remove(r.PathValue("name")); err != nil {
@@ -514,7 +538,7 @@ func (s *Server) removeAccount(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) loginAccount(w http.ResponseWriter, r *http.Request) {
 	if s.Accts == nil {
-		fail(w, errors.New("no disponible"))
+		fail(w, errors.New("not available"))
 		return
 	}
 	if err := s.Accts.Login(r.PathValue("name")); err != nil {
@@ -553,7 +577,7 @@ func (s *Server) deleteConn(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) teamDo(w http.ResponseWriter, f func() error) {
 	if s.Team == nil {
-		fail(w, errors.New("no disponible"))
+		fail(w, errors.New("not available"))
 		return
 	}
 	if err := f(); err != nil {
@@ -618,5 +642,5 @@ func (s *Server) onboarding(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	writeJSON(w, map[string]string{"message": msg}, nil)
+	writeJSON(w, map[string]string{"message": english(msg)}, nil)
 }

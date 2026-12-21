@@ -57,7 +57,7 @@ func (c *claudeTerminals) open(spec term.Spec) (*term.Session, error) {
 	env := append(claude.Env(acc.ConfigDir), c.gitEnv...)
 	title := "claude"
 	if account != "" {
-		title += " · " + account
+		title += " (" + account + ")"
 	}
 	return c.terms.Create(term.Spec{Kind: "claude", Argv: args, Cwd: spec.Cwd, Title: title, Env: env,
 		Cols: spec.Cols, Rows: spec.Rows, Claude: id, Account: account})

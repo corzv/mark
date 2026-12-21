@@ -184,6 +184,9 @@ func (m *Manager) RestoreSpec(t SavedTab, cols, rows int) Spec {
 		spec.Cwd = "" // the folder is gone: the start folder
 	}
 	if t.Kind == "claude" {
+		if a, ok := strings.CutPrefix(spec.Title, "claude · "); ok { // titles saved before 2026-12-21
+			spec.Title = "claude (" + a + ")"
+		}
 		return spec
 	}
 	// The tab reopens on the Claude account it had, as your account command set it.
@@ -237,7 +240,7 @@ func earlierOutput(prev []byte, when time.Time) []byte {
 	// A visible cursor and plain colors after it. (No alternate-screen exit: it
 	// also restores a saved cursor, which would land the label mid-way.)
 	tail := "\x1b[?25h\x1b[0m"
-	label := fmt.Sprintf("Sesión anterior · %s", when.Local().Format("2 Jan 15:04"))
+	label := fmt.Sprintf("Earlier session, %s", when.Local().Format("2 Jan 15:04"))
 	out := append(prev, tail...)
 	return append(out, "\r\n\r\n\x1b[38;5;242m── "+label+" ──\x1b[0m\r\n"...)
 }

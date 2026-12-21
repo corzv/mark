@@ -29,7 +29,7 @@ type accountView struct {
 func tilde(p string) string {
 	home, err := os.UserHomeDir()
 	if p == "" {
-		return "~/.claude (predeterminada de Claude)"
+		return "~/.claude (Claude's default)"
 	}
 	if err == nil && strings.HasPrefix(strings.ToLower(p), strings.ToLower(home)) {
 		return "~" + filepath.ToSlash(p[len(home):])
@@ -57,7 +57,7 @@ func (a *accountsHost) Add(name, dir string) error {
 
 func (a *accountsHost) Remove(name string) error {
 	if a.br.Snapshot().Account == name {
-		return errors.New("es la cuenta en uso: cámbiate a otra primero")
+		return errors.New("it is the account in use: switch to another first")
 	}
 	return a.cfg.RemoveAccount(name)
 }
@@ -66,11 +66,11 @@ func (a *accountsHost) Remove(name string) error {
 func (a *accountsHost) Login(name string) error {
 	acc, ok := a.cfg.Account(name)
 	if !ok {
-		return errors.New("no existe esa cuenta")
+		return errors.New("there is no such account")
 	}
 	cmd := "Remove-Item Env:CLAUDE_CONFIG_DIR -ErrorAction SilentlyContinue; claude auth login"
 	if acc.ConfigDir != "" {
 		cmd = "$env:CLAUDE_CONFIG_DIR='" + strings.ReplaceAll(acc.ConfigDir, "'", "''") + "'; claude auth login"
 	}
-	return a.terminal("Claude · "+name, cmd)()
+	return a.terminal("Claude "+name, cmd)()
 }

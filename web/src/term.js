@@ -13,6 +13,7 @@ import "@xterm/xterm/css/xterm.css";
 import "./term.css";
 import { Editor, esc, fileIcon } from "./editor.js";
 import { startPrism } from "./prism.js";
+import { grain } from "./grain.js";
 
 // ---------- helpers ----------
 async function api(path, opts = {}) {
@@ -99,24 +100,24 @@ function layout() {
     <canvas class="tv-bg" aria-hidden="true"></canvas><div class="tv-shade"></div>
     <aside class="tv-side">
       <div class="tv-sidetop">
-        <button class="tv-ib" data-t="side" title="Mostrar u ocultar el panel">${li("panel")}</button>
-        <div class="tv-sw" role="tablist" aria-label="Terminal o editor"><span class="tv-sw-bg" aria-hidden="true"></span>
-          <button class="tv-sw-b" data-t="panel-tabs" role="tab" title="Terminales (Ctrl+\`)"><span class="tv-sw-i">${li("terminal", 15, 1.8)}</span>Terminal</button>
-          <button class="tv-sw-b" data-t="panel-files" role="tab" title="Explorador y archivos abiertos (Ctrl+B)"><span class="tv-sw-i">${li("file", 14, 1.8)}</span>Editor<span class="tv-sw-n" hidden></span></button></div>
+        <button class="tv-ib" data-t="side" title="Show or hide the panel">${li("panel")}</button>
+        <div class="tv-sw" role="tablist" aria-label="Terminal or editor"><span class="tv-sw-bg" aria-hidden="true"></span>
+          <button class="tv-sw-b" data-t="panel-tabs" role="tab" title="Terminals (Ctrl+\`)"><span class="tv-sw-i">${li("terminal", 15, 1.8)}</span>Terminal</button>
+          <button class="tv-sw-b" data-t="panel-files" role="tab" title="Explorer and open files (Ctrl+B)"><span class="tv-sw-i">${li("file", 14, 1.8)}</span>Editor<span class="tv-sw-n" hidden></span></button></div>
       </div>
       <div class="tv-pnl tv-pnl-tabs">
-        <div class="tv-search">${li("search", 14)}<input placeholder="Buscar pestañas…" spellcheck="false" aria-label="Buscar pestañas">
-          <button class="tv-ib" data-t="newmenu" title="Elegir shell o Claude Code">${li("sliders")}</button>
-          <button class="tv-ib" data-t="new" title="Nueva pestaña (Ctrl+Shift+T)">${li("plus", 16)}</button></div>
+        <div class="tv-search">${li("search", 14)}<input placeholder="Search tabs…" spellcheck="false" aria-label="Search tabs">
+          <button class="tv-ib" data-t="newmenu" title="Choose a shell or Claude Code">${li("sliders")}</button>
+          <button class="tv-ib" data-t="new" title="New tab (Ctrl+Shift+T)">${li("plus", 16)}</button></div>
         <div class="tv-vtabs" role="tablist"></div>
       </div>
       <div class="tv-pnl tv-pnl-files">
-        <div class="tv-search tv-fsearch">${li("search", 14)}<input placeholder="Buscar archivos…" spellcheck="false" aria-label="Buscar archivos o ir a una ruta" title="Un nombre busca en la carpeta; una ruta (~\\, C:\\, ..\\) va a ella. Ctrl+Enter hace cd.">
-          <button class="tv-ib" data-t="newfile" title="Archivo nuevo">${li("fileplus", 16)}</button>
-          <button class="tv-ib" data-t="newdir" title="Carpeta nueva">${li("folderplus", 16)}</button></div>
+        <div class="tv-search tv-fsearch">${li("search", 14)}<input placeholder="Search files…" spellcheck="false" aria-label="Search files or go to a path" title="A name searches the folder; a path (~\\, C:\\, ..\\) goes to it. Ctrl+Enter runs cd.">
+          <button class="tv-ib" data-t="newfile" title="New file">${li("fileplus", 16)}</button>
+          <button class="tv-ib" data-t="newdir" title="New folder">${li("folderplus", 16)}</button></div>
         <div class="tv-root"><span class="tv-rootname" title=""></span><span class="tv-sp"></span>
-          <button class="tv-ib" data-t="refresh" title="Refrescar">${li("refresh", 14)}</button>
-          <button class="tv-ib" data-t="collapse" title="Colapsar todo">${li("collapse", 14)}</button></div>
+          <button class="tv-ib" data-t="refresh" title="Refresh">${li("refresh", 14)}</button>
+          <button class="tv-ib" data-t="collapse" title="Collapse all">${li("collapse", 14)}</button></div>
         <div class="tv-tree" role="tree" tabindex="0"></div>
         <div class="tv-hits" hidden role="listbox"></div>
       </div>
@@ -125,11 +126,11 @@ function layout() {
       <div class="tv-ftabs" hidden role="tablist"></div>
       <div class="tv-left">
         <div class="tv-stack"></div>
-        <div class="tv-find" hidden><input placeholder="Buscar en la terminal" spellcheck="false"><button class="tv-ib" data-t="findx">×</button></div>
+        <div class="tv-find" hidden><input placeholder="Find in the terminal" spellcheck="false"><button class="tv-ib" data-t="findx">×</button></div>
         <div class="tv-mark" hidden></div>
         <form class="tv-in" autocomplete="off">
           <div class="tv-chips"></div>
-          <div class="tv-edit"><pre class="tv-hl" aria-hidden="true"></pre><textarea rows="1" spellcheck="false" aria-label="Escribir"></textarea></div>
+          <div class="tv-edit"><pre class="tv-hl" aria-hidden="true"></pre><textarea rows="1" spellcheck="false" aria-label="Type"></textarea></div>
           <div class="tv-hint"></div>
         </form>
       </div>
@@ -137,7 +138,7 @@ function layout() {
     </section>
   </div>
   <div class="tv-menu" hidden></div>
-  <div class="tv-qo" hidden><div class="tv-qo-box"><input spellcheck="false" placeholder="Abrir archivo por nombre…"><div class="tv-qo-list"></div><div class="tv-qo-root"></div></div></div>`;
+  <div class="tv-qo" hidden><div class="tv-qo-box"><input spellcheck="false" placeholder="Open a file by name…"><div class="tv-qo-list"></div><div class="tv-qo-root"></div></div></div>`;
   T.editor = new Editor(T.root.querySelector(".tv-ed"), api, {
     onChange: (closed) => { if (closed) dropItem(closed); renderTabs(); },
     onFocusTerminal: () => { if (T.active) activate(T.active); },
@@ -312,7 +313,7 @@ async function newTab(opts = {}) {
   } catch (e) {
     tab.term.dispose(); tab.el.remove();
     if (T.cur) activate(T.cur);
-    toast("No se pudo abrir la terminal: " + e.message);
+    toast("Could not open the terminal: " + e.message);
   }
 }
 
@@ -364,7 +365,7 @@ function updateInfo(tab, info, type) {
     setTimeout(() => { if (T.mode !== "mark") q(".tv-in textarea").focus(); }, 0);
   }
   if (type === "exit" && before.state !== "exited") {
-    tab.term.write(`\r\n\x1b[2m[proceso terminado · código ${info.exitCode} · Ctrl+Shift+W cierra la pestaña]\x1b[0m\r\n`);
+    tab.term.write(`\r\n\x1b[2m[process ended with code ${info.exitCode}, Ctrl+Shift+W closes the tab]\x1b[0m\r\n`);
   }
   if (info.cwd && info.cwd !== before.cwd) {
     remember(info.cwd);
@@ -376,7 +377,7 @@ function updateInfo(tab, info, type) {
 
 function follow(tab, on) {
   if (!tab) return;
-  post(`/api/term/${tab.id}/follow`, { on }).then(() => toast(on ? "Te escribí por WhatsApp: ahí sigues esta terminal." : "WhatsApp soltó la terminal.", true)).catch((e) => toast(e.message));
+  post(`/api/term/${tab.id}/follow`, { on }).then(() => toast(on ? "I wrote to you on WhatsApp: follow this terminal there." : "WhatsApp let go of the terminal.", true)).catch((e) => toast(e.message));
 }
 
 function showPane(tab) { for (const t of T.tabs) t.el.classList.toggle("on", t === tab); }
@@ -421,7 +422,7 @@ async function closeItem(item) {
   if (!item) return;
   if (item.kind === "file") { T.editor.close(item); return; } // the editor tells us (onChange) when it is gone
   const tab = item;
-  if (tab.info.state === "running" && !confirm(`"${tab.info.title}" tiene algo corriendo. ¿Cerrar la pestaña y detenerlo?`)) return;
+  if (tab.info.state === "running" && !confirm(`"${tab.info.title}" has something running. Close the tab and stop it?`)) return;
   tab.closed = true;
   try { tab.ws && tab.ws.close(); } catch (e) {}
   if (tab.id) api("/api/term/" + tab.id, { method: "DELETE" }).catch(() => {});
@@ -437,11 +438,11 @@ async function closeItem(item) {
 const NOT_TEXT = /\.(png|jpe?g|gif|webp|bmp|ico|tiff?|svgz|heic|avif|pdf|mp4|mov|avi|mkv|webm|mp3|wav|ogg|flac|m4a|zip|7z|rar|gz|tar|docx?|xlsx?|pptx?|odt|ods|psd|ai|fig|sketch|ttf|otf|woff2?|exe|msi|dll)$/i;
 function openOutside(path) {
   const host = window.chrome && window.chrome.webview;
-  if (!host) return post("/api/open", { target: path }).catch((e) => toast("No se pudo abrir: " + e.message));
+  if (!host) return post("/api/open", { target: path }).catch((e) => toast("Could not open: " + e.message));
   // In Mark's window the window opens it, so the app comes up in front.
   post("/api/open", { target: path, check: true })
     .then((r) => host.postMessage(JSON.stringify({ open: r.path })))
-    .catch((e) => toast("No se pudo abrir: " + e.message));
+    .catch((e) => toast("Could not open: " + e.message));
 }
 
 async function openFile(path, line, col) {
@@ -455,7 +456,7 @@ async function openFile(path, line, col) {
     activate(f, line, col);
   } catch (e) {
     if (/binary file|too big/.test(e.message)) return openOutside(path); // not text after all
-    toast("No se pudo abrir: " + e.message);
+    toast("Could not open: " + e.message);
   }
 }
 
@@ -474,16 +475,16 @@ function renderTabs() {
       return `<div class="tv-vtab file${on ? " on" : ""}" data-item="${esc(it.id)}" role="tab" aria-selected="${on}" title="${esc(it.path)}">
         <span class="tv-ico f">${fileIcon(base(it.path))}</span>
         <span class="tv-vt"><span class="tv-vn">${esc(base(it.path))}</span><span class="tv-vp">${esc(tilde(dirOf(it.path)))}</span></span>
-        <span class="tv-x${dirty ? " dirty" : ""}" data-close="${esc(it.id)}" aria-label="Cerrar">${dirty ? "●" : "×"}</span></div>`;
+        <span class="tv-x${dirty ? " dirty" : ""}" data-close="${esc(it.id)}" aria-label="Close">${dirty ? "●" : "×"}</span></div>`;
     }
     const inf = it.info, claude = inf.kind === "claude";
-    const state = inf.state === "exited" ? `<span class="tv-st off" title="terminó"></span>` : inf.state === "running" ? `<span class="tv-st run" title="corriendo"></span>` : "";
-    const wa = inf.remote === "whatsapp" ? `<span class="tv-wa" title="WhatsApp sigue esta sesión">wa</span>` : "";
+    const state = inf.state === "exited" ? `<span class="tv-st off" title="ended"></span>` : inf.state === "running" ? `<span class="tv-st run" title="running"></span>` : "";
+    const wa = inf.remote === "whatsapp" ? `<span class="tv-wa" title="WhatsApp follows this session">wa</span>` : "";
     const color = TAB_COLORS[inf.color] || "";
     return `<div class="tv-vtab${on ? " on" : ""}${color ? " colored" : ""}" data-item="t:${it.id}" role="tab" aria-selected="${on}"${color ? ` style="--tc:${color}"` : ""}>
       <span class="tv-ico${claude ? " cl" : ""}">${claude ? "✻" : li("terminal", 15, 2)}</span>
-      <span class="tv-vt"><span class="tv-vn">${inf.pinned ? `<span class="tv-pin" title="Fijada">📌</span>` : ""}${esc(inf.title)}${wa}</span><span class="tv-vp">${esc(tilde(inf.cwd))}</span>${inf.branch ? `<span class="tv-vb">${li("branch", 11, 2)}${esc(inf.branch)}</span>` : ""}</span>
-      ${state}<span class="tv-acts"><span class="tv-more" data-tmenu="t:${it.id}" aria-label="Más opciones">${li("more", 15, 2.2)}</span><span class="tv-x" data-close="t:${it.id}" aria-label="Cerrar">${li("x", 13, 2)}</span></span></div>`;
+      <span class="tv-vt"><span class="tv-vn">${inf.pinned ? `<span class="tv-pin" title="Pinned">📌</span>` : ""}${esc(inf.title)}${wa}</span><span class="tv-vp">${esc(tilde(inf.cwd))}</span>${inf.branch ? `<span class="tv-vb">${li("branch", 11, 2)}${esc(inf.branch)}</span>` : ""}</span>
+      ${state}<span class="tv-acts"><span class="tv-more" data-tmenu="t:${it.id}" aria-label="More options">${li("more", 15, 2.2)}</span><span class="tv-x" data-close="t:${it.id}" aria-label="Close">${li("x", 13, 2)}</span></span></div>`;
   }).join("");
 }
 
@@ -500,13 +501,13 @@ function renderFileTabs() {
   // so a click goes from one to the other.
   bar.hidden = !files.length;
   if (bar.hidden) { refit(); return; }
-  const term = t ? `<div class="ft term${onTerm ? " on" : ""}" data-item="t:${t.id}" title="Volver a la terminal (Ctrl+\`)">
+  const term = t ? `<div class="ft term${onTerm ? " on" : ""}" data-item="t:${t.id}" title="Back to the terminal (Ctrl+\`)">
       <span class="ft-i">${t.info.kind === "claude" ? "✻" : li("terminal", 14, 2)}</span><span class="ft-n">${esc(t.info.title)}</span></div>${files.length ? `<span class="ft-sep"></span>` : ""}` : "";
   bar.innerHTML = term + files.map((f) => {
     const on = f === T.cur, dirty = T.editor.dirty(f);
     return `<div class="ft${on ? " on" : ""}" data-item="${esc(f.id)}" title="${esc(f.path)}" role="tab" aria-selected="${on}">
       <span class="ft-i">${fileIcon(base(f.path))}</span><span class="ft-n">${esc(base(f.path))}</span>
-      <span class="ft-x${dirty ? " dirty" : ""}" data-close="${esc(f.id)}" aria-label="Cerrar">${dirty ? "●" : li("x", 12, 2)}</span></div>`;
+      <span class="ft-x${dirty ? " dirty" : ""}" data-close="${esc(f.id)}" aria-label="Close">${dirty ? "●" : li("x", 12, 2)}</span></div>`;
   }).join("");
   const on = bar.querySelector(".ft.on");
   if (on) on.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -669,11 +670,11 @@ function globalKey(e) {
   if (ctrl && !shift && (k === "b" || k === "B") && !e.target.closest(".cm-editor")) { e.preventDefault(); if (T.side && T.panel === "files") { T.side = false; save("mark.side", false); applySide(); } else setPanel("files"); return true; }
   if (ctrl && (k === "`" || e.code === "Backquote")) { e.preventDefault(); if (T.cur && T.cur.kind === "file" && T.active) return activate(T.active), true; toggleInputFocus(); return true; }
   if (ctrl && !shift && /^[1-9]$/.test(k) && !e.altKey) { const t = T.order[+k - 1]; if (t) { e.preventDefault(); activate(t); return true; } }
-  if (ctrl && (k === "=" || k === "+" || k === "-" || k === "0") && !e.target.closest(".cm-editor")) { e.preventDefault(); zoom(k); return true; }
+  if (ctrl && (k === "=" || k === "+" || k === "-" || k === "0")) { e.preventDefault(); zoom(k); return true; }
   return false;
 }
 
-// zoom changes the terminals' type size (Ctrl+= / Ctrl+- / Ctrl+0, Ctrl+wheel),
+// zoom changes the type size of the terminals and the file editor (Ctrl+= / Ctrl+- / Ctrl+0, Ctrl+wheel),
 // between 9 and 26 px; the window itself never zooms.
 const FONT_SIZE = 17;
 function zoom(k) {
@@ -681,9 +682,16 @@ function zoom(k) {
   const s = k === "0" ? FONT_SIZE : Math.min(26, Math.max(9, was + (k === "-" ? -1 : 1)));
   if (s === was && k !== "0") return;
   save("mark.fontSize", s);
+  sizeEditor();
   for (const t of T.tabs) t.term.options.fontSize = s;
   refit();
   requestAnimationFrame(() => { for (const t of T.tabs) { anchor(t); redecorate(t); } });
+}
+
+// The file editor reads at the terminals' size.
+function sizeEditor() {
+  document.documentElement.style.setProperty("--term-size", load("mark.fontSize", FONT_SIZE) + "px");
+  if (T.editor) T.editor.view.requestMeasure();
 }
 
 // ---------- the input ----------
@@ -711,10 +719,10 @@ function accountChip(t) {
   if (!t || !t.info) return "";
   const a = t.info.account, claude = t.info.kind === "claude";
   if (!a && !claude) return ""; // a shell that has not said (cmd, bash)
-  const name = !a || a === "default" ? "predeterminada" : a;
-  const tip = `Cuenta de Claude de esta pestaña${t.info.claudeDir ? ": " + esc(t.info.claudeDir) : ""}`;
+  const name = !a || a === "default" ? "default" : a;
+  const tip = `This tab's Claude account${t.info.claudeDir ? ": " + esc(t.info.claudeDir) : ""}`;
   if (claude) return `<span class="tv-chip acct" title="${tip}">${li("user", 13, 1.9)}${esc(name)}</span>`;
-  return `<button type="button" class="tv-chip acct${name === "predeterminada" ? " def" : ""}" data-t="acct" title="${tip}. Cambiar">${li("user", 13, 1.9)}${esc(name)}${li("chevd", 12, 2)}</button>`;
+  return `<button type="button" class="tv-chip acct${name === "default" ? " def" : ""}" data-t="acct" title="${tip}. Switch">${li("user", 13, 1.9)}${esc(name)}${li("chevd", 12, 2)}</button>`;
 }
 
 // accountMenu lists the Claude accounts (Mark's own) to give the active shell
@@ -723,21 +731,21 @@ async function accountMenu(btn) {
   const t = T.active;
   if (!t) return;
   let list;
-  try { list = (await api("/api/accounts")).accounts || []; } catch (e) { return toast("No pude leer las cuentas: " + e.message); }
+  try { list = (await api("/api/accounts")).accounts || []; } catch (e) { return toast("Could not read the accounts: " + e.message); }
   // The list says folders as ~/…; "" is Claude's own ~/.claude.
   const acctDir = (a) => (/^~\/\.claude \(/.test(a.dir) || a.dir === "~/.claude" ? "" : a.dir.replace(/^~/, HOME).replace(/\//g, "\\"));
   const cur = (t.info.claudeDir || "").toLowerCase();
   const r = btn.getBoundingClientRect();
   menu(r.left, r.top, list.map((a) => {
     const d = acctDir(a), on = d.toLowerCase() === cur;
-    return { label: `<span class="tv-acm">${on ? li("check", 13, 2.2) : ""}</span>${esc(a.name)}`, hint: esc(a.email || (a.signedIn ? "" : "sin sesión")), run: () => useAccount(t, a.name, d) };
+    return { label: `<span class="tv-acm">${on ? li("check", 13, 2.2) : ""}</span>${esc(a.name)}`, hint: esc(a.email || (a.signedIn ? "" : "signed out")), run: () => useAccount(t, a.name, d) };
   }));
   // Above the chip, not over the input.
   const m = q(".tv-menu"), h = m.getBoundingClientRect().height;
   m.style.top = Math.max(8, r.top - h - 6) + "px";
 }
 function useAccount(t, name, dir) {
-  if (t.info.state === "running") return toast("Espera a que termine lo que corre en esta pestaña.");
+  if (t.info.state === "running") return toast("Wait for what is running in this tab to finish.");
   const home = HOME.replace(/[\\/]+$/, "");
   const arg = !dir ? "''" : dir.toLowerCase().startsWith(home.toLowerCase() + "\\") ? `"$HOME${dir.slice(home.length)}"` : `'${dir.replace(/'/g, "''")}'`;
   activate(t);
@@ -755,24 +763,24 @@ function renderInput() {
   const kbd = (k, label, act) => `<button type="button" class="tv-key" data-t="${act}"><span>${label}</span><span class="k">Ctrl</span><span class="k">${k}</span></button>`;
   q(".tv-chips").innerHTML =
     `<span class="tv-chip" title="${esc(t ? t.info.cwd : "")}">${icon("folder", 13)}${esc(cwd || "…")}</span>` +
-    (t && t.info.branch ? `<span class="tv-chip br" title="Rama de git">${li("branch", 13, 2)}${esc(t.info.branch)}</span>` : "") +
+    (t && t.info.branch ? `<span class="tv-chip br" title="Git branch">${li("branch", 13, 2)}${esc(t.info.branch)}</span>` : "") +
     accountChip(t) +
-    (!claude && tui ? `<span class="tv-chip run">● corriendo</span>` : "") +
-    (t && t.info.remote === "whatsapp" ? `<span class="tv-chip wa">${icon("wa", 12)} WhatsApp la sigue</span>` : "") +
+    (!claude && tui ? `<span class="tv-chip run">● running</span>` : "") +
+    (t && t.info.remote === "whatsapp" ? `<span class="tv-chip wa">${icon("wa", 12)} On WhatsApp</span>` : "") +
     `<span class="tv-sp"></span>` +
-    (tui && !mark ? kbd("G", T.rich ? "Cerrar input" : "Input enriquecido", "rich") : "") +
-    (true ? `<button type="button" class="tv-chip tv-mode${mark ? " on" : ""}" data-t="mode" title="Ctrl+I">${mark ? "M · Mark" : "M · Ctrl+I"}</button>` : "");
+    (tui && !mark ? kbd("G", T.rich ? "Close input" : "Rich input", "rich") : "") +
+    (true ? `<button type="button" class="tv-chip tv-mode${mark ? " on" : ""}" data-t="mode" title="Ctrl+I"><b>M</b>&nbsp; ${mark ? "Mark" : "Ctrl+I"}</button>` : "");
   const ta = q(".tv-in textarea");
-  ta.placeholder = mark ? "Pídele algo a Mark, o empieza con anota para guardar un pendiente"
-    : claude ? "Escríbele a Claude con el mouse, en varias líneas… (⏎ envía)"
-    : tui ? "Escríbele al programa… (⏎ envía)"
-    : "Escribe un comando, o Ctrl+I para pedírselo a Mark";
+  ta.placeholder = mark ? "Ask Mark something, or start with anota to save a to-do"
+    : claude ? "Write to Claude with the mouse, on several lines… (⏎ sends)"
+    : tui ? "Write to the program… (⏎ sends)"
+    : "Type a command, or Ctrl+I to ask Mark";
   ta.disabled = !mark && !!t && t.info.state === "exited";
   highlight();
   q(".tv-hint").innerHTML = mark
-    ? `<span class="k">⏎</span> enviar a Mark <span class="k">⇧⏎</span> línea <span class="k">Esc</span> volver`
-    : tui ? `<span class="k">⏎</span> enviar <span class="k">⇧⏎</span> línea <span class="k">Esc</span> cerrar`
-    : `<span class="k">⏎</span> ejecutar <span class="k">⇧⏎</span> línea <span class="k">Ctrl</span><span class="k">I</span> Mark <span class="k">Esc</span> terminal`;
+    ? `<span class="k">⏎</span> send to Mark <span class="k">⇧⏎</span> new line <span class="k">Esc</span> back`
+    : tui ? `<span class="k">⏎</span> send <span class="k">⇧⏎</span> new line <span class="k">Esc</span> close`
+    : `<span class="k">⏎</span> run <span class="k">⇧⏎</span> new line <span class="k">Ctrl</span><span class="k">I</span> Mark <span class="k">Esc</span> terminal`;
   refit();
 }
 
@@ -940,7 +948,7 @@ async function askMark(text) {
   clearInterval(markPoll);
   if (text.startsWith("/")) { // commands answer right here
     const r = await post("/api/command", { text }).catch((e) => ({ replies: ["⚠️ " + e.message] }));
-    return showMark(text, (r.replies || []).join("\n\n") || "Listo.", "done");
+    return showMark(text, (r.replies || []).join("\n\n") || "Done.", "done");
   }
   showMark(text, "", "busy");
   const sent = Date.now();
@@ -960,9 +968,9 @@ async function askMark(text) {
 }
 
 function showMark(prompt, reply, state, tools = 0) {
-  const st = state === "busy" ? `<span class="tv-mk-st busy">trabajando${tools ? ` · ${tools} herramientas` : ""}…</span>`
-    : state === "error" ? `<span class="tv-mk-st bad">error</span>` : `<span class="tv-mk-st ok">listo</span>`;
-  q(".tv-mark").innerHTML = `<div class="tv-mk-h"><span class="tv-mk-m">M</span><span class="tv-mk-p">${esc(prompt)}</span>${st}<button class="tv-ib" data-t="markx" title="Cerrar">×</button></div>
+  const st = state === "busy" ? `<span class="tv-mk-st busy">working${tools ? `, ${tools} ${tools === 1 ? "tool" : "tools"}` : ""}…</span>`
+    : state === "error" ? `<span class="tv-mk-st bad">error</span>` : `<span class="tv-mk-st ok">done</span>`;
+  q(".tv-mark").innerHTML = `<div class="tv-mk-h"><span class="tv-mk-m">M</span><span class="tv-mk-p">${esc(prompt)}</span>${st}<button class="tv-ib" data-t="markx" title="Close">×</button></div>
     ${reply ? `<div class="tv-mk-r">${esc(reply)}</div>` : ""}`;
 }
 
@@ -1026,12 +1034,12 @@ async function treeHTML(dir, depth) {
     const cls = `tv-row${T.sel && T.sel.toLowerCase() === key ? " tv-sel" : ""}${en.dir ? " dir" : ""}${ignored ? " hid" : ""}${st ? " g" + st : ""}${changed ? " gdir" : ""}`;
     parts.push(`<div class="${cls}" style="--d:${depth}" data-path="${esc(p)}" data-dir="${en.dir ? 1 : ""}" role="treeitem" title="${esc(p)}">
       <span class="tv-tw">${en.dir ? `<span class="chev${open ? " open" : ""}">${li("chevr", 14)}</span>` : ""}</span>${en.dir ? `<span class="fi">${li("folder", 15)}</span>` : fileIcon(en.name)}<span class="tv-fn">${esc(en.name)}</span>
-      ${en.dir ? `<span class="tv-ra"><span data-cd="${esc(p)}" title="cd aquí en la terminal">cd</span><span data-here="${esc(p)}" title="Nueva terminal aquí">+</span></span>` : ""}
+      ${en.dir ? `<span class="tv-ra"><span data-cd="${esc(p)}" title="cd here in the terminal">cd</span><span data-here="${esc(p)}" title="New terminal here">+</span></span>` : ""}
       ${st ? `<span class="tv-gs">${GIT_LABEL[st] || st}</span>` : changed ? `<span class="tv-gd"></span>` : ""}</div>`);
     if (open) parts.push(`<div class="tv-kids" style="--d:${depth}">${await treeHTML(p, depth + 1)}</div>`);
   }
-  if (r.entries.length > 800) parts.push(`<div class="tv-row dim" style="--d:${depth}">… ${r.entries.length - 800} más</div>`);
-  if (!r.entries.length) parts.push(`<div class="tv-row dim" style="--d:${depth}">vacía</div>`);
+  if (r.entries.length > 800) parts.push(`<div class="tv-row dim" style="--d:${depth}">… ${r.entries.length - 800} more</div>`);
+  if (!r.entries.length) parts.push(`<div class="tv-row dim" style="--d:${depth}">empty</div>`);
   return parts.join("");
 }
 
@@ -1087,7 +1095,7 @@ async function create(dir) {
   const el = document.createElement("div");
   el.className = "tv-row tv-newrow";
   el.style.setProperty("--d", depth);
-  el.innerHTML = `<span class="tv-tw"></span><span class="fi">${li(dir ? "folder" : "file", 15)}</span><input spellcheck="false" aria-label="${dir ? "Nombre de la carpeta" : "Nombre del archivo"}">`;
+  el.innerHTML = `<span class="tv-tw"></span><span class="fi">${li(dir ? "folder" : "file", 15)}</span><input spellcheck="false" aria-label="${dir ? "Folder name" : "File name"}">`;
   // VS Code puts it after the folders when it is a file, first when a folder.
   const firstFile = dir ? null : [...host.children].find((c) => c.classList.contains("tv-row") && !c.dataset.dir);
   host.insertBefore(el, dir ? host.firstChild : firstFile || null);
@@ -1148,7 +1156,7 @@ function renderHits() {
   h.innerHTML = hitList.length ? hitList.map((x, i) => {
     const slash = x.rel.lastIndexOf("/");
     return `<div class="tv-row tv-hit${i === hitSel ? " on" : ""}" style="--d:0" data-hit="${i}" title="${esc(x.path)}" role="option"><span class="tv-tw"></span>${fileIcon()}<span class="tv-fn">${esc(x.rel.slice(slash + 1))}</span><span class="tv-hd">${esc(slash > 0 ? x.rel.slice(0, slash) : "")}</span></div>`;
-  }).join("") : `<div class="tv-row dim" style="--d:0">Nada coincide</div>`;
+  }).join("") : `<div class="tv-row dim" style="--d:0">No matches</div>`;
   h.querySelector(".tv-hit.on")?.scrollIntoView({ block: "nearest" });
 }
 function pickHit(i) {
@@ -1171,7 +1179,7 @@ async function searchKey(e) {
   if (!looksLikePath(text)) return pickHit(hitSel);
   const p = text.startsWith("~") ? HOME + text.slice(1) : text;
   const r = await api(`/api/fs/resolve?cwd=${encodeURIComponent(T.browse || HOME)}&path=${encodeURIComponent(p)}`).catch(() => ({ exists: false }));
-  if (!r.exists) return toast("No existe: " + text);
+  if (!r.exists) return toast("Does not exist: " + text);
   inp.value = "";
   if (!r.dir) { closeHits(); return openFile(r.path); }
   if (e.ctrlKey) cd(r.path); else { T.follow = false; browse(r.path); }
@@ -1219,7 +1227,7 @@ function renameRow(p) {
     const name = inp.value.trim();
     if (!name || name === old) { end(); return; }
     const open = openUnder(p);
-    if (open.some((f) => T.editor.dirty(f))) { inp.classList.add("bad"); return toast("Guarda o cierra primero lo que tienes sin guardar ahí dentro."); }
+    if (open.some((f) => T.editor.dirty(f))) { inp.classList.add("bad"); return toast("Save or close what you have unsaved in there first."); }
     try {
       const r = await post("/api/fs/rename", { path: p, name });
       done = true;
@@ -1240,10 +1248,10 @@ function removeAsk(p, x, y) {
   const isDir = !!(rowOf(p) && rowOf(p).dataset.dir);
   const open = openUnder(p), dirty = open.some((f) => T.editor.dirty(f));
   menu(x, y, [
-    { html: `<div class="tv-mq"><b>¿Eliminar ${esc(base(p))}${isDir ? " y todo lo que tiene" : ""}?</b><span>Va a la papelera de reciclaje: ahí lo recuperas.${dirty ? " Tiene cambios sin guardar en el editor." : ""}</span></div>`, run: () => {} },
+    { html: `<div class="tv-mq"><b>Delete ${esc(base(p))}${isDir ? " and everything in it" : ""}?</b><span>It goes to the Recycle Bin, where you can get it back.${dirty ? " It has unsaved changes in the editor." : ""}</span></div>`, run: () => {} },
     "-",
-    { label: `<span class="tv-danger">Mover a la papelera</span>`, hint: "Enter", run: () => remove(p) },
-    { label: "Cancelar", hint: "Esc", run: () => q(".tv-tree").focus() },
+    { label: `<span class="tv-danger">Move to the Recycle Bin</span>`, hint: "Enter", run: () => remove(p) },
+    { label: "Cancel", hint: "Esc", run: () => q(".tv-tree").focus() },
   ]);
   const m = T.root.querySelector(".tv-menu");
   m.tabIndex = -1;
@@ -1277,24 +1285,24 @@ function rowMenu(row, x, y) {
   const copy = (t) => navigator.clipboard.writeText(t);
   menu(x, y, [
     ...(isDir ? [
-      { label: "Nuevo archivo…", run: () => { select(p); create(false); } },
-      { label: "Nueva carpeta…", run: () => { select(p); create(true); } },
+      { label: "New file…", run: () => { select(p); create(false); } },
+      { label: "New folder…", run: () => { select(p); create(true); } },
       "-",
-      { label: "cd aquí", hint: "doble clic", run: () => cd(p) },
-      { label: "Nueva terminal aquí", run: () => newTab({ cwd: p }) },
-      { label: "Claude Code aquí", run: () => newTab({ kind: "claude", cwd: p }) },
-      { label: "Abrir como raíz", run: () => { T.follow = false; browse(p); } },
+      { label: "cd here", hint: "double click", run: () => cd(p) },
+      { label: "New terminal here", run: () => newTab({ cwd: p }) },
+      { label: "Claude Code here", run: () => newTab({ kind: "claude", cwd: p }) },
+      { label: "Open as root", run: () => { T.follow = false; browse(p); } },
     ] : [
-      { label: "Abrir", run: () => openFile(p) },
-      { label: "Abrir con la app predeterminada", run: () => openOutside(p) },
+      { label: "Open", run: () => openFile(p) },
+      { label: "Open with the default app", run: () => openOutside(p) },
     ]),
-    { label: "Mostrar en el Explorador de archivos", hint: "Shift+Alt+R", run: () => revealPath(p) },
+    { label: "Show in File Explorer", hint: "Shift+Alt+R", run: () => revealPath(p) },
     "-",
-    { label: "Copiar ruta", hint: "Shift+Alt+C", run: () => copy(p) },
-    { label: "Copiar ruta relativa", run: () => copy(relPath(p)) },
+    { label: "Copy path", hint: "Shift+Alt+C", run: () => copy(p) },
+    { label: "Copy relative path", run: () => copy(relPath(p)) },
     "-",
-    { label: "Cambiar nombre…", hint: "F2", run: () => renameRow(p) },
-    { label: `<span class="tv-danger">Eliminar</span>`, hint: "Supr", run: () => removeAsk(p, x, y) },
+    { label: "Rename…", hint: "F2", run: () => renameRow(p) },
+    { label: `<span class="tv-danger">Delete</span>`, hint: "Del", run: () => removeAsk(p, x, y) },
   ]);
 }
 
@@ -1364,7 +1372,7 @@ function quickOpen() {
   const box = q(".tv-qo"), inp = box.querySelector("input");
   box.hidden = false;
   inp.value = "";
-  q(".tv-qo-root").textContent = "en " + tilde(qoRoot());
+  q(".tv-qo-root").textContent = "in " + tilde(qoRoot());
   inp.focus();
   qoSearch("");
 }
@@ -1383,7 +1391,7 @@ function qoRender() {
   q(".tv-qo-list").innerHTML = qoHits.length ? qoHits.map((h, i) => {
     const slash = h.rel.lastIndexOf("/");
     return `<div class="tv-qo-it${i === qoSel ? " on" : ""}" data-qo="${i}">${fileIcon(h.rel.slice(slash + 1))}<span>${esc(h.rel.slice(slash + 1))}</span><span class="dim">${esc(slash > 0 ? h.rel.slice(0, slash) : "")}</span></div>`;
-  }).join("") : `<div class="tv-qo-it dim">Nada coincide</div>`;
+  }).join("") : `<div class="tv-qo-it dim">No matches</div>`;
   const on = q(".tv-qo-it.on");
   if (on) on.scrollIntoView({ block: "nearest" });
 }
@@ -1411,64 +1419,64 @@ function menu(x, y, items) {
 }
 
 function newMenu(x, y) {
-  const names = { pwsh: "PowerShell 7", powershell: "Windows PowerShell", cmd: "Símbolo del sistema", bash: "Git Bash", wsl: "WSL" };
+  const names = { pwsh: "PowerShell 7", powershell: "Windows PowerShell", cmd: "Command Prompt", bash: "Git Bash", wsl: "WSL" };
   menu(x, y, [
-    { label: `<span class="tv-claude">✻</span> Claude Code aquí`, hint: "WhatsApp puede seguirla", run: () => newTab({ kind: "claude" }) },
+    { label: `<span class="tv-claude">✻</span> Claude Code here`, hint: "WhatsApp can follow it", run: () => newTab({ kind: "claude" }) },
     "-",
     ...T.shells.map((s) => ({ label: names[s] || s, run: () => newTab({ shell: s }) })),
     "-",
-    { label: load("mark.bg", true) ? "Quitar el fondo animado" : "Poner el fondo animado", run: () => { save("mark.bg", !load("mark.bg", true)); applyBg(); } },
+    { label: load("mark.bg", true) ? "Turn off the animated background" : "Turn on the animated background", run: () => { save("mark.bg", !load("mark.bg", true)); applyBg(); } },
   ]);
 }
 
 function paneMenu(tab, e) {
   const sel = tab.term.getSelection();
   menu(e.clientX, e.clientY, [
-    ...(sel ? [{ label: "Copiar", hint: "Ctrl+C", run: () => navigator.clipboard.writeText(sel) }] : []),
-    { label: "Pegar", hint: "Ctrl+V", run: () => pasteInto(tab) },
-    { label: "Buscar", hint: "Ctrl+Shift+F", run: openFind },
-    { label: "Limpiar", run: () => tab.term.clear() },
+    ...(sel ? [{ label: "Copy", hint: "Ctrl+C", run: () => navigator.clipboard.writeText(sel) }] : []),
+    { label: "Paste", hint: "Ctrl+V", run: () => pasteInto(tab) },
+    { label: "Find", hint: "Ctrl+Shift+F", run: openFind },
+    { label: "Clear", run: () => tab.term.clear() },
     "-",
     tab.info.remote === "whatsapp"
-      ? { label: "Dejar de seguirla por WhatsApp", run: () => follow(tab, false) }
-      : { label: "Seguirla por WhatsApp", hint: "me voy", run: () => follow(tab, true) },
-    { label: "Renombrar pestaña", run: () => rename(tab) },
-    { label: "Nueva terminal aquí", hint: "Ctrl+Shift+T", run: () => newTab({ cwd: tab.info.cwd }) },
-    { label: "Claude Code aquí", run: () => newTab({ kind: "claude", cwd: tab.info.cwd }) },
+      ? { label: "Stop following on WhatsApp", run: () => follow(tab, false) }
+      : { label: "Follow on WhatsApp", hint: "I'm leaving", run: () => follow(tab, true) },
+    { label: "Rename tab", run: () => rename(tab) },
+    { label: "New terminal here", hint: "Ctrl+Shift+T", run: () => newTab({ cwd: tab.info.cwd }) },
+    { label: "Claude Code here", run: () => newTab({ kind: "claude", cwd: tab.info.cwd }) },
     "-",
-    { label: "Cerrar pestaña", hint: "Ctrl+Shift+W", run: () => closeItem(tab) },
+    { label: "Close tab", hint: "Ctrl+Shift+W", run: () => closeItem(tab) },
   ]);
 }
 
 // rename edits a tab's name in place, as Warp does: Enter keeps it, Esc
 // cancels, clicking elsewhere keeps it.
 // ---------- the tab menu (Warp's) ----------
-const COLOR_NAME = { red: "Rojo", orange: "Naranja", yellow: "Amarillo", green: "Verde", blue: "Azul", magenta: "Morado", gray: "Gris" };
+const COLOR_NAME = { red: "Red", orange: "Orange", yellow: "Yellow", green: "Green", blue: "Blue", magenta: "Purple", gray: "Gray" };
 const TAB_COLORS = { red: "#c4605c", orange: "#c98a4e", yellow: "#c4ad5a", green: "#6aa874", blue: "#6588c4", magenta: "#9a7cc6", gray: "#7d8a87" };
 
 function tabMenu(tab, x, y) {
   const terms = T.order.filter((it) => it.kind === "term");
   const i = T.order.indexOf(tab);
-  const dots = `<span class="tv-dots"><button data-color="" title="Sin color">⃠</button>${Object.entries(TAB_COLORS).map(([k, c]) => `<button data-color="${k}" style="background:${c}"${tab.info.color === k ? ' class="on"' : ""} title="${COLOR_NAME[k] || k}"></button>`).join("")}</span>`;
+  const dots = `<span class="tv-dots"><button data-color="" title="No color">⃠</button>${Object.entries(TAB_COLORS).map(([k, c]) => `<button data-color="${k}" style="background:${c}"${tab.info.color === k ? ' class="on"' : ""} title="${COLOR_NAME[k] || k}"></button>`).join("")}</span>`;
   menu(x, y, [
-    { label: tab.info.pinned ? "Desfijar pestaña" : "Fijar pestaña", run: () => look(tab, { pinned: !tab.info.pinned }) },
+    { label: tab.info.pinned ? "Unpin tab" : "Pin tab", run: () => look(tab, { pinned: !tab.info.pinned }) },
     "-",
-    { label: "Copiar nombre", run: () => navigator.clipboard.writeText(tab.info.title) },
-    { label: "Copiar carpeta", run: () => navigator.clipboard.writeText(tab.info.cwd) },
+    { label: "Copy name", run: () => navigator.clipboard.writeText(tab.info.title) },
+    { label: "Copy folder", run: () => navigator.clipboard.writeText(tab.info.cwd) },
     "-",
-    { label: "Renombrar pestaña", hint: "doble clic", run: () => rename(tab) },
-    { label: "Mover arriba", run: () => moveTab(tab, -1) },
-    { label: "Mover abajo", run: () => moveTab(tab, 1) },
+    { label: "Rename tab", hint: "double click", run: () => rename(tab) },
+    { label: "Move up", run: () => moveTab(tab, -1) },
+    { label: "Move down", run: () => moveTab(tab, 1) },
     "-",
     tab.info.remote === "whatsapp"
-      ? { label: "Dejar de seguirla por WhatsApp", run: () => follow(tab, false) }
-      : { label: "Seguirla por WhatsApp", hint: "me voy", run: () => follow(tab, true) },
-    { label: "Nueva terminal aquí", run: () => newTab({ cwd: tab.info.cwd }) },
-    { label: "Claude Code aquí", run: () => newTab({ kind: "claude", cwd: tab.info.cwd }) },
+      ? { label: "Stop following on WhatsApp", run: () => follow(tab, false) }
+      : { label: "Follow on WhatsApp", hint: "I'm leaving", run: () => follow(tab, true) },
+    { label: "New terminal here", run: () => newTab({ cwd: tab.info.cwd }) },
+    { label: "Claude Code here", run: () => newTab({ kind: "claude", cwd: tab.info.cwd }) },
     "-",
-    { label: "Cerrar pestaña", hint: "Ctrl+Shift+W", run: () => closeItem(tab) },
-    { label: "Cerrar las demás", run: () => terms.filter((t) => t !== tab && !t.info.pinned).forEach(closeItem) },
-    { label: "Cerrar las de abajo", run: () => T.order.slice(i + 1).filter((t) => t.kind === "term" && !t.info.pinned).forEach(closeItem) },
+    { label: "Close tab", hint: "Ctrl+Shift+W", run: () => closeItem(tab) },
+    { label: "Close the others", run: () => terms.filter((t) => t !== tab && !t.info.pinned).forEach(closeItem) },
+    { label: "Close the ones below", run: () => T.order.slice(i + 1).filter((t) => t.kind === "term" && !t.info.pinned).forEach(closeItem) },
     "-",
     { html: dots, run: (e) => { const b = e.target.closest("[data-color]"); if (b) look(tab, { color: b.dataset.color }); } },
   ]);
@@ -1604,11 +1612,11 @@ function hoverCard(tabEl) {
     if (!t || !t.info || !tabEl.isConnected || T.renaming) return;
     const inf = t.info, claude = inf.kind === "claude";
     if (!card) { card = document.createElement("div"); card.id = "tv-hc"; card.setAttribute("role", "tooltip"); document.body.appendChild(card); }
-    const state = inf.state === "running" ? `<span class="hc-st run"></span>corriendo${t.runningSince ? " · " + Math.max(1, Math.round((Date.now() - t.runningSince) / 1000)) + " s" : ""}`
-      : inf.state === "exited" ? `<span class="hc-st off"></span>terminó${inf.exitCode != null ? " · código " + inf.exitCode : ""}` : "";
+    const state = inf.state === "running" ? `<span class="hc-st run"></span>running${t.runningSince ? " for " + Math.max(1, Math.round((Date.now() - t.runningSince) / 1000)) + " s" : ""}`
+      : inf.state === "exited" ? `<span class="hc-st off"></span>ended${inf.exitCode != null ? " with code " + inf.exitCode : ""}` : "";
     card.innerHTML = `<div class="hc-p">${esc(tilde(inf.cwd))}</div>
       <div class="hc-n">${esc(inf.title)}</div>
-      <div class="hc-k">${claude ? `<span class="hc-cl">✻</span> Claude Code` : `${li("terminal", 12, 2)} ${esc(inf.shell || "terminal")}`}${inf.remote === "whatsapp" ? ` · <span class="hc-wa">WhatsApp la sigue</span>` : ""}</div>
+      <div class="hc-k">${claude ? `<span class="hc-cl">✻</span> Claude Code` : `${li("terminal", 12, 2)} ${esc(inf.shell || "terminal")}`}${inf.remote === "whatsapp" ? `<i class="sep"></i><span class="hc-wa">On WhatsApp</span>` : ""}</div>
       ${state ? `<div class="hc-s">${state}</div>` : ""}`;
     const r = tabEl.getBoundingClientRect();
     card.style.left = r.right + 10 + "px";
@@ -1619,6 +1627,7 @@ function hoverCard(tabEl) {
 
 let toastTimer;
 function toast(msg, ok) {
+  if (window.notify) return window.notify(msg, !ok); // Mark's own notifications
   let el = document.getElementById("tv-toast");
   if (!el) { el = document.createElement("div"); el.id = "tv-toast"; document.body.appendChild(el); }
   el.textContent = msg;
@@ -1767,10 +1776,11 @@ async function mount(el) {
   T.mounted = true;
   T.root = el;
   document.documentElement.style.setProperty("--term-font", FONT);
+  sizeEditor();
   layout();
   try { await Promise.all([document.fonts.load(`14px "Cascadia Mono"`), document.fonts.load(`14px "Mark Symbols"`, "\uf07b")]); } catch (e) {}
   let r;
-  try { r = await api("/api/term"); } catch (e) { q(".tv-stack").innerHTML = `<div class="tv-off">Las terminales no están disponibles: ${esc(e.message)}</div>`; return; }
+  try { r = await api("/api/term"); } catch (e) { q(".tv-stack").innerHTML = `<div class="tv-off">Terminals are not available: ${esc(e.message)}</div>`; return; }
   HOME = r.home; T.shells = r.shells || [];
   T.editor.home = HOME;
   renderInput();
@@ -1838,4 +1848,5 @@ function whatsApp() {
   return { title: t.info.title, on: t.info.remote === "whatsapp", claude: t.info.kind === "claude" || !!t.info.claude };
 }
 function toggleWhatsApp() { const t = T.active; if (t) follow(t, t.info.remote !== "whatsapp"); }
-window.MarkTerm = { mount, show, openFile, focusMark, text, whatsApp, toggleWhatsApp, activeId: () => (T.active && T.active.id) || null, newTab: (o) => newTab(o), get tabs() { return T.tabs.map((t) => t.info); } };
+// The other views draw with grain; bgOn, the switch of the animated background, also says if it moves.
+window.MarkTerm = { grain, bgOn: () => load("mark.bg", true), mount, show, openFile, focusMark, text, whatsApp, toggleWhatsApp, activeId: () => (T.active && T.active.id) || null, newTab: (o) => newTab(o), get tabs() { return T.tabs.map((t) => t.info); } };
