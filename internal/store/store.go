@@ -178,11 +178,11 @@ func (s *Store) LogTool(runID int64, tool, input string) error {
 
 // ContactMessage is a message exchanged with someone other than the owner.
 type ContactMessage struct {
-	Time      time.Time
-	Direction string
-	Phone     string
-	Name      string
-	Body      string
+	Time      time.Time `json:"time"`
+	Direction string    `json:"direction"` // in | out
+	Phone     string    `json:"phone"`
+	Name      string    `json:"name"`
+	Body      string    `json:"body"`
 }
 
 // LogContactMessage records a message to or from a third party.

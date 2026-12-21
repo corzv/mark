@@ -94,6 +94,7 @@ type Snapshot struct {
 	Origin      string            `json:"origin,omitempty"`
 	TurnStarted time.Time         `json:"turnStarted,omitzero"`
 	Account     string            `json:"account"`
+	OwnerAvatar string            `json:"ownerAvatar,omitempty"` // changes with the owner's picture; "" when there is none
 	Accounts    []string          `json:"accounts"`
 	Project     string            `json:"project"`
 	ProjectDir  string            `json:"projectDir"`
@@ -124,6 +125,7 @@ func (b *Bridge) Snapshot() Snapshot {
 	}
 	b.mu.Unlock()
 	s.ProjectDir, _ = b.cfg.ProjectDir(s.Project)
+	s.OwnerAvatar = b.avatarVersion(b.ownerPerson())
 	s.Projects = b.cfg.WorkFolders()
 	s.FolderRepos = b.folderRepos(s.Projects)
 	s.Accounts = b.cfg.AccountNames()
