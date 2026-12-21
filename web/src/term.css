@@ -333,3 +333,18 @@ button.tv-chip.acct:hover{background:#1f1f1f;border-color:#4a4a4a}
 .tv-vtabs.sorting .tv-vtab:not(.dragging){transition:transform .16s cubic-bezier(.3,.7,.3,1)}
 .tv-vtabs.sorting .tv-vtab::before{display:none}
 @media (prefers-reduced-motion:reduce){.tv-vtabs.sorting .tv-vtab{transition:none}}
+
+/* Mark's own confirmation (in place of the browser's confirm) */
+.mk-ask{position:fixed;inset:0;z-index:200;display:flex;align-items:flex-start;justify-content:center;padding-top:18vh;background:rgba(0,0,0,.42);animation:mk-ask-in .12s ease-out}
+.mk-ask-box{width:min(420px,calc(100vw - 32px));padding:18px 18px 14px;border:1px solid #333;border-radius:12px;background:#1c1c1c;box-shadow:0 20px 50px rgba(0,0,0,.6);font:13px var(--sans,system-ui);color:#ddd}
+.mk-ask-t{font-weight:600;font-size:14.5px;color:#f2f2f2;margin-bottom:6px}
+.mk-ask-x{color:#a8a8a8;line-height:1.45}
+.mk-ask-b{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.mk-ask-b button{height:30px;padding:0 13px;border-radius:7px;border:1px solid #3a3a3a;background:#242424;color:#ddd;font:500 12.5px var(--sans,system-ui);cursor:pointer}
+.mk-ask-b button:hover{background:#2c2c2c;border-color:#4a4a4a}
+.mk-ask-b button:focus-visible{outline:2px solid #e8b86a;outline-offset:1px}
+.mk-ask-b button.main{background:#e8b86a;border-color:#e8b86a;color:#1a1a1a}
+.mk-ask-b button.danger{background:#5a2326;border-color:#7a3236;color:#ffd9db}
+.mk-ask-b button.danger:hover{background:#6b2a2e}
+@keyframes mk-ask-in{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.mk-ask{animation:none}}

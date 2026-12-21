@@ -615,12 +615,17 @@ func (s *Session) applyOSC(seq string) string {
 			}
 		}
 	case "133":
-		mark, _, _ := strings.Cut(arg, ";")
+		mark, rest, _ := strings.Cut(arg, ";")
+		if rest == "late" {
+			// A block's header, written above a command as it starts to run
+			// (Mark's PowerShell blocks): the prompt is long gone.
+			break
+		}
 		switch mark {
-		case "A", "B":
+		case "A", "B", "P": // P: waiting at a prompt that shows nothing (Mark's input is the prompt)
 			// Back at the prompt: a checkout may have changed the branch.
 			b := s.in.Branch
-			if mark == "A" {
+			if mark != "B" {
 				s.in.Branch = gitBranch(s.in.Cwd)
 			}
 			if s.in.State != StatePrompt {

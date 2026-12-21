@@ -33,9 +33,11 @@ function global:prompt {
         $path = $loc.ProviderPath
         if ($path -and $HOME -and $path.StartsWith($HOME, [StringComparison]::OrdinalIgnoreCase)) { $path = '~' + $path.Substring($HOME.Length) }
         if (-not $path) { $path = "$loc" }
-        # Two blank lines between blocks: the window draws the rule between them.
-        $lead = if ($global:__MarkPrompts++) { "`n`n" } else { '' }
-        return "$out$lead$e]133;A$a$e[38;5;245m$path$e[0m`n$e]133;B$a"
+        # Nothing shows while it waits: Mark's input is the prompt, as in Warp.
+        # The header (the folder) goes above the command once one runs
+        # (PSConsoleHostReadLine below); 133;P tells Mark the shell is waiting.
+        $global:__MarkHeader = $path
+        return "$out$e]133;P$a"
     }
     $out += "$e]133;A$a"
     $p = & $global:__MarkPrompt
@@ -56,6 +58,7 @@ function global:__MarkRedraw {
         Set-Item function:global:prompt $global:__MarkOwnPrompt
     }
     __MarkWrapClaude # the profile may have defined claude again
+    __MarkReadLineLook # and set PSReadLine its own way
 }
 $global:__MarkOwnPrompt = $function:prompt
 
@@ -85,17 +88,46 @@ function global:Use-ClaudeAccount([string]$Name, [string]$Dir) {
 if (Get-Command Set-PSReadLineOption -ErrorAction SilentlyContinue) {
     try { Set-PSReadLineOption -AddToHistoryHandler { param($line) -not ($line.StartsWith('__MarkRedraw') -or $line.StartsWith('Use-ClaudeAccount ')) } } catch {}
 }
-if ($env:MARK_BLOCKS -eq '1' -and (Get-Command Set-PSReadLineOption -ErrorAction SilentlyContinue)) {
-    # The command line of each block in bold, as Warp shows it.
+# __MarkReadLineLook sets PSReadLine for Mark's blocks: the command line in
+# bold, as Warp shows it, and no predictions of its own. Mark's input suggests
+# from the history itself, and PSReadLine's list view draws rows under the line
+# as the command is typed: the screen scrolls for them and they stay blank.
+function global:__MarkReadLineLook {
+    if ($env:MARK_BLOCKS -ne '1' -or -not (Get-Command Set-PSReadLineOption -ErrorAction SilentlyContinue)) { return }
     $e = [char]27
     try { Set-PSReadLineOption -Colors @{ Command = "$e[1;38;2;229;192;123m"; Default = "$e[1;97m"; Parameter = "$e[38;2;160;160;160m"; String = "$e[38;2;152;195;121m" } } catch {}
+    try { Set-PSReadLineOption -PredictionSource None } catch {}
 }
+__MarkReadLineLook
 
 if (Get-Command PSConsoleHostReadLine -ErrorAction SilentlyContinue) {
     $global:__MarkReadLine = $function:PSConsoleHostReadLine
     function global:PSConsoleHostReadLine {
         $line = & $global:__MarkReadLine
-        [Console]::Write("$([char]27)]133;C$([char]7)")
+        $e = [char]27; $a = [char]7
+        if ($env:MARK_BLOCKS -eq '1') {
+            if ($line.Length -eq 0) {
+                # Nothing run: back up to the empty line it waited on, no block.
+                [Console]::Write("$e[A")
+            } else {
+                # The command was typed on an empty line. Put the block's header
+                # above it: make room below first (so nothing is pushed off the
+                # screen), go up over the command, insert the header's lines
+                # (two blank ones between blocks, where the window draws the
+                # rule), write it, and come back under the command.
+                $w = [Math]::Max(1, $Host.UI.RawUI.BufferSize.Width)
+                $cp = 0; try { $cp = "$((Get-PSReadLineOption).ContinuationPrompt)".Length } catch {}
+                $n = 0; $i = 0
+                foreach ($l in ($line -split "\r?\n")) {
+                    $len = $l.Length + $(if ($i++) { $cp } else { 0 })
+                    $n += [Math]::Max(1, [int][Math]::Ceiling($len / $w))
+                }
+                $k = if ($global:__MarkPrompts++) { 3 } else { 1 }
+                [Console]::Write("`r" + ("`n" * $k) + "$e[$($n + $k)A$e[$($k)L" + ("`n" * ($k - 1)) +
+                    "$e]133;A;late$a$e[38;5;245m$global:__MarkHeader$e[0m$e]133;B;late$a`r$e[$($n + 1)B")
+            }
+        }
+        [Console]::Write("$e]133;C$a")
         $line
     }
 }

@@ -11,7 +11,7 @@ import { SearchAddon } from "@xterm/addon-search";
 import { SerializeAddon } from "@xterm/addon-serialize";
 import "@xterm/xterm/css/xterm.css";
 import "./term.css";
-import { Editor, esc, fileIcon } from "./editor.js";
+import { Editor, esc, fileIcon, ask } from "./editor.js";
 import { startPrism } from "./prism.js";
 import { grain } from "./grain.js";
 
@@ -223,17 +223,14 @@ function makeTab() {
     tab.el.classList.add("reflow");
     tab.sizeTimer = setTimeout(() => {
       sendCtl(tab, { type: "resize", cols, rows });
-      const sent = performance.now();
-      tab.settleTimer = setInterval(() => {
-        const now = performance.now();
-        if (now - sent < 250 || (now - (tab.outAt || 0) < 250 && now - sent < 2500)) return;
-        clearInterval(tab.settleTimer);
-        redecorate(tab);
-        tab.el.classList.remove("reflow");
-      }, 100);
+      settle(tab, performance.now());
     }, 120);
     anchor(tab); redrawLater(tab);
   });
+  // A full-screen program (vim, less…) draws on the alternate screen: the block
+  // marks would sit over its text, so they hide while it is there. Programs
+  // that print in place (Claude Code) keep the earlier blocks' rules above.
+  term.buffer.onBufferChange((b) => { el.classList.toggle("busy", b.type === "alternate"); anchor(tab); });
   term.onWriteParsed(() => { anchor(tab); tab.changed = true; });
   term.onScroll(() => anchor(tab));
   term.onRender(() => anchor(tab)); // the cursor also moves on resizes, with no write
@@ -248,6 +245,20 @@ function makeTab() {
   blocks(tab);
   term.registerLinkProvider(pathLinks(tab));
   return tab;
+}
+
+// settle hides the block marks until the output has been quiet for a moment
+// (at least 250 ms after since, at most 2.5 s), then puts them back on their lines.
+function settle(tab, since) {
+  clearInterval(tab.settleTimer);
+  tab.el.classList.add("reflow");
+  tab.settleTimer = setInterval(() => {
+    const now = performance.now();
+    if (now - since < 250 || (now - (tab.outAt || 0) < 250 && now - since < 2500)) return;
+    clearInterval(tab.settleTimer);
+    redecorate(tab);
+    tab.el.classList.remove("reflow");
+  }, 100);
 }
 
 // redrawLater redraws a terminal that is still as it opened (its profile's
@@ -352,9 +363,6 @@ function updateInfo(tab, info, type) {
   const before = tab.info;
   tab.info = info;
   if (tab === T.active && (before.remote !== info.remote || before.claude !== info.claude)) dispatchEvent(new Event("markterm"));
-  // A full-screen program (Claude Code…) repaints the screen as it likes: the
-  // block marks would sit over its text, so they hide while something runs.
-  tab.el.classList.toggle("busy", info.state === "running" || info.kind === "claude");
   if (info.state === "running" && before.state !== "running") {
     tab.runningSince = performance.now();
     // A program that keeps running gets the keyboard, as in Warp.
@@ -422,7 +430,8 @@ async function closeItem(item) {
   if (!item) return;
   if (item.kind === "file") { T.editor.close(item); return; } // the editor tells us (onChange) when it is gone
   const tab = item;
-  if (tab.info.state === "running" && !confirm(`"${tab.info.title}" has something running. Close the tab and stop it?`)) return;
+  if (tab.info.state === "running" && !(await ask({ title: `Close "${tab.info.title}"?`, text: "Something is still running in it. Closing the tab stops it.", ok: "Close and stop", danger: true }))) return;
+  if (tab.closed) return; // closed meanwhile
   tab.closed = true;
   try { tab.ws && tab.ws.close(); } catch (e) {}
   if (tab.id) api("/api/term/" + tab.id, { method: "DELETE" }).catch(() => {});
@@ -545,6 +554,13 @@ function focusInput() {
 // took next to its folder, and failed ones red on the scrollbar.
 function blocks(tab) {
   const term = tab.term;
+  // A screen cleared in place (CSI 2J: Claude Code on some redraws, ConPTY on a
+  // repaint) leaves marks on lines that now hold something else: they hide
+  // and go back on their headers, found by text, once the output settles.
+  term.parser.registerCsiHandler({ final: "J" }, (params) => {
+    if ((params[0] === 2 || params[0] === 3) && tab.blocks.length) settle(tab, performance.now() - 250);
+    return false; // the terminal still clears
+  });
   term.parser.registerOscHandler(133, (data) => {
     const [kind, code] = data.split(";");
     const last = tab.blocks[tab.blocks.length - 1];
@@ -645,9 +661,19 @@ function keyInTerminal(tab, e) {
   return true;
 }
 
+// pasteInto pastes the clipboard's text. With a picture and no text, and
+// Claude Code running there, it sends Alt+V instead: Claude reads the image
+// from the clipboard itself (that is its image paste key on Windows).
 async function pasteInto(tab) {
-  try { const text = await navigator.clipboard.readText(); if (text) tab.term.paste(text); } catch (e) {}
+  let text = "";
+  try { text = await navigator.clipboard.readText(); } catch (e) {}
+  if (text) { tab.term.paste(text); return; }
+  if (claudeIn(tab)) send(tab, enc.encode("\x1bv"));
 }
+// Claude Code in the tab: its own tab, or started in a shell (the hook told
+// Mark its session) and still running. Any running program counts as well:
+// the hook may not have spoken yet, and Alt+V means nothing to most others.
+const claudeIn = (tab) => !!tab && (tab.info.kind === "claude" || tab.info.state === "running");
 
 function jumpBlock(tab, dir) {
   const top = tab.term.buffer.active.viewportY;
@@ -1730,6 +1756,16 @@ function wire() {
   const ta = q(".tv-in textarea");
   ta.addEventListener("keydown", inputKey);
   ta.addEventListener("input", grow);
+  // A picture pasted into the input goes to Claude Code, which takes it from
+  // the clipboard (Alt+V) and shows it as [Image #n] in its own prompt.
+  ta.addEventListener("paste", (e) => {
+    const t = T.active, d = e.clipboardData;
+    if (!t || T.mode === "mark" || !d || d.getData("text")) return;
+    if (![...d.items].some((it) => it.type.startsWith("image/"))) return;
+    e.preventDefault();
+    if (!claudeIn(t)) return toast("Pictures paste into Claude Code: start claude in this tab first.");
+    send(t, enc.encode("\x1bv"));
+  });
   ta.addEventListener("click", highlight);
   ta.addEventListener("keyup", (e) => { if (e.key.startsWith("Arrow") || e.key === "Home" || e.key === "End") highlight(); });
   ta.addEventListener("blur", highlight);

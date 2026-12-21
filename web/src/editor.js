@@ -149,7 +149,11 @@ export class Editor {
   // close forgets a file; false when the owner kept it to save first.
   close(f, force = false) { // force: the file is gone (deleted), its changes with it
     if (!f) return false;
-    if (!force && this.dirty(f) && !confirm(`${base(f.path)} has unsaved changes. Close it and lose them?`)) return false;
+    if (!force && this.dirty(f)) {
+      ask({ title: `Close ${base(f.path)}?`, text: "It has unsaved changes. Closing it loses them.", ok: "Close without saving", danger: true })
+        .then((yes) => { if (yes && this.files.includes(f)) this.close(f, true); });
+      return false;
+    }
     if (f === this.cur) { this.cur = null; this.view.setState(EditorState.create({ doc: "", extensions: this.extensions })); }
     this.files.splice(this.files.indexOf(f), 1);
     this.onChange(f);
@@ -231,6 +235,37 @@ export class Editor {
   }
 
   focus() { this.view.focus(); }
+}
+
+// ask is Mark's own confirmation, in place of the browser's confirm(): a small
+// card over the window. Enter takes the main button, Esc or a click outside
+// cancels. It resolves to true or false.
+export function ask({ title, text = "", ok = "OK", cancel = "Cancel", danger = false }) {
+  return new Promise((resolve) => {
+    const back = document.createElement("div");
+    back.className = "mk-ask";
+    back.innerHTML = `<div class="mk-ask-box" role="alertdialog" aria-modal="true" aria-labelledby="mk-ask-t">
+      <div class="mk-ask-t" id="mk-ask-t">${esc(title)}</div>${text ? `<div class="mk-ask-x">${esc(text)}</div>` : ""}
+      <div class="mk-ask-b"><button type="button" data-a="0">${esc(cancel)}</button><button type="button" data-a="1" class="${danger ? "danger" : "main"}">${esc(ok)}</button></div></div>`;
+    const was = document.activeElement;
+    const done = (v) => {
+      document.removeEventListener("keydown", key, true);
+      back.remove();
+      if (was && was.isConnected) was.focus();
+      resolve(v);
+    };
+    const key = (e) => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(false); }
+      else if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); done(document.activeElement && document.activeElement.dataset.a === "0" ? false : true); }
+      else if (e.key === "Tab") { e.preventDefault(); const b = [...back.querySelectorAll("button")]; b[(b.indexOf(document.activeElement) + 1) % b.length].focus(); }
+      else e.stopPropagation(); // the terminal and the editor under it get nothing
+    };
+    back.addEventListener("mousedown", (e) => { if (e.target === back) done(false); });
+    back.addEventListener("click", (e) => { const b = e.target.closest("[data-a]"); if (b) done(b.dataset.a === "1"); });
+    document.addEventListener("keydown", key, true);
+    document.body.appendChild(back);
+    back.querySelector('[data-a="1"]').focus();
+  });
 }
 
 export function esc(s) {
