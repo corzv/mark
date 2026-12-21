@@ -106,7 +106,7 @@ func hookSettings(exe string, hookArgs []string, approval time.Duration, guard b
 	if guard {
 		pre = append([]any{map[string]any{"matcher": "*", "hooks": hook(command("pre-tool-use"), 10)}}, pre...)
 	}
-	raw, _ := json.Marshal(map[string]any{"hooks": map[string]any{
+	raw, _ := json.Marshal(map[string]any{"statusLine": map[string]any{"type": "command", "command": command("status"), "padding": 0}, "hooks": map[string]any{
 		"PreToolUse":        pre,
 		"SessionStart":      []any{map[string]any{"hooks": hook(terminal, 10)}},
 		"PermissionRequest": []any{map[string]any{"matcher": "*", "hooks": hook(terminal, int(approval.Seconds())+60)}},
@@ -117,6 +117,40 @@ func hookSettings(exe string, hookArgs []string, approval time.Duration, guard b
 // runTerminalHook is `mark hook terminal`, run by Claude Code inside one of Mark's
 // terminals: it hands the hook to the running Mark and prints its answer. When
 // anything is missing it prints nothing, and Claude Code goes on as without it.
+// runStatusHook is `mark hook status`, Claude Code's status line in Mark's
+// terminals: it hands Claude's status (model, context, the account's 5 h and
+// weekly use, cost…) to Mark's status bar and prints nothing, so Claude Code
+// looks as it always did.
+func runStatusHook(configPath string) {
+	id := os.Getenv("MARK_TERMINAL")
+	if id == "" {
+		return
+	}
+	cfg, err := loadConfig(configPath)
+	if err != nil {
+		return
+	}
+	info, err := ui.ReadInfo(cfg.DataDir)
+	if err != nil {
+		return
+	}
+	body, err := io.ReadAll(io.LimitReader(os.Stdin, 1<<20))
+	if err != nil || len(body) == 0 {
+		return
+	}
+	req, err := http.NewRequest(http.MethodPost, info.URL+"/api/hook/status?id="+url.QueryEscape(id), bytes.NewReader(body))
+	if err != nil {
+		return
+	}
+	req.Header.Set("Authorization", "Bearer "+info.Token)
+	req.Header.Set("X-Mark", "1")
+	req.Header.Set("Content-Type", "application/json")
+	c := &http.Client{Timeout: 2 * time.Second}
+	if resp, err := c.Do(req); err == nil {
+		resp.Body.Close()
+	}
+}
+
 func runTerminalHook(configPath string) {
 	id := os.Getenv("MARK_TERMINAL")
 	if id == "" {

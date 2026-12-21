@@ -36,6 +36,7 @@ func (s *Server) routeTerms(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/term/{id}/look", s.termLook)
 	mux.HandleFunc("POST /api/term/order", s.termOrder)
 	mux.HandleFunc("POST /api/hook/terminal", s.termHook)
+	mux.HandleFunc("POST /api/hook/status", s.termStatus)
 	mux.HandleFunc("GET /api/fs/list", s.fsList)
 	mux.HandleFunc("GET /api/fs/read", s.fsRead)
 	mux.HandleFunc("POST /api/fs/write", s.fsWrite)
@@ -278,19 +279,50 @@ func (s *Server) termShown(w http.ResponseWriter, r *http.Request) {
 }
 
 // termFollow is the window's "follow on WhatsApp" switch for a terminal.
-// termSession is the Claude Code session in a terminal, for the status bar;
-// {"ok":false} when none runs there.
+// termStatus keeps what Claude Code's status line says in a terminal (its
+// `mark hook status`): the session's model, context, cost and the account's use.
+func (s *Server) termStatus(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+	if err != nil || !json.Valid(body) {
+		http.Error(w, "bad status", http.StatusBadRequest)
+		return
+	}
+	id := r.URL.Query().Get("id")
+	s.statusMu.Lock()
+	if s.status == nil {
+		s.status = map[string]json.RawMessage{}
+	}
+	s.status[id] = body
+	s.statusMu.Unlock()
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// termSession is the Claude Code session in a terminal, for the status bar:
+// what its transcript says (model, effort, context, MCP) and its status line
+// (the account's use, cost…). {"ok":false} when no session runs there.
 func (s *Server) termSession(w http.ResponseWriter, r *http.Request) {
-	if s.Session == nil {
-		writeJSON(w, map[string]any{"ok": false}, nil)
-		return
+	id := r.PathValue("id")
+	out := map[string]any{"ok": false}
+	if t := s.Terms; t != nil && t.Get(id) != nil {
+		t := t.Get(id)
+		in := t.Info()
+		if in.Kind != "claude" && (in.State != "running" || in.Claude == "") {
+			writeJSON(w, out, nil) // no Claude running there now
+			return
+		}
 	}
-	info, ok := s.Session(r.PathValue("id"))
-	if !ok {
-		writeJSON(w, map[string]any{"ok": false}, nil)
-		return
+	if s.Session != nil {
+		if info, ok := s.Session(id); ok {
+			out["ok"], out["session"] = true, info
+		}
 	}
-	writeJSON(w, map[string]any{"ok": true, "session": info}, nil)
+	s.statusMu.Lock()
+	st := s.status[id]
+	s.statusMu.Unlock()
+	if st != nil {
+		out["ok"], out["status"] = true, st
+	}
+	writeJSON(w, out, nil)
 }
 
 func (s *Server) termFollow(w http.ResponseWriter, r *http.Request) {

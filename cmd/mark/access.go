@@ -66,6 +66,10 @@ func runHook(configPath string, args []string) {
 		runTerminalHook(configPath)
 		return
 	}
+	if len(args) == 1 && args[0] == "status" {
+		runStatusHook(configPath)
+		return
+	}
 	var personID int64
 	switch {
 	case len(args) == 1 && args[0] == "pre-tool-use":

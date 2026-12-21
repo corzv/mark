@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"mark/internal/bridge"
@@ -111,6 +112,9 @@ type Server struct {
 	// Session describes the Claude Code session in terminal id (model, effort,
 	// context, MCP servers), for the status bar.
 	Session func(id string) (any, bool)
+
+	statusMu sync.Mutex
+	status   map[string]json.RawMessage // terminal id → Claude Code's last status line JSON
 
 	token string
 	addr  string
