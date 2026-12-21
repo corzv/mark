@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Mark · fondos ASCII</title>
+<style>
+  html,body{margin:0;height:100%;background:#0c0c0c;color:#e6e6e6;font:14px "Cascadia Mono",Consolas,monospace;overflow:hidden}
+  canvas{position:fixed;inset:0;width:100%;height:100%}
+  #shade{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,rgba(12,12,12,0) 30%,rgba(12,12,12,.55) 100%)}
+  #bar{position:fixed;left:50%;top:14px;transform:translateX(-50%);display:flex;gap:6px;padding:6px;border:1px solid #333;border-radius:10px;background:rgba(16,16,16,.8);backdrop-filter:blur(6px);z-index:5}
+  #bar button{height:30px;padding:0 12px;border-radius:7px;border:1px solid #333;background:transparent;color:#bbb;font:13px "Segoe UI",system-ui,sans-serif;cursor:pointer}
+  #bar button.on{background:#e8b86a;color:#1b1407;border-color:#e8b86a}
+  #bar label{display:flex;align-items:center;gap:6px;padding:0 8px;color:#999;font:12px "Segoe UI",system-ui,sans-serif}
+  #term{position:fixed;left:6%;right:6%;bottom:40px;z-index:4;pointer-events:none}
+  #term .blk{border-top:1px solid #2b2b2b;padding:10px 0}
+  #term .h{color:#8a8a8a}#term .c{font-weight:700}#term .c b{color:#e5c07b}
+  #inp{margin-top:8px;padding:12px 0 0;border-top:1px solid #262626;background:rgba(16,16,16,.6);backdrop-filter:blur(6px)}
+  #inp .chip{display:inline-block;border:1px solid #3a3a3a;border-radius:4px;padding:2px 9px;font-weight:700}
+  #inp .ph{color:#6a6a6a;margin-top:8px}
+  #note{position:fixed;right:14px;bottom:10px;color:#666;font:11px "Segoe UI",sans-serif;z-index:5}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas><div id="shade"></div>
+<div id="bar">
+  <button data-s="appetite" class="on">GN'R · Appetite</button>
+  <button data-s="illusion">GN'R · Use Your Illusion</button>
+  <button data-s="idiot">Green Day · American Idiot</button>
+  <button data-s="breakdown">Green Day · 21st Century Breakdown</button>
+  <label><input type="checkbox" id="showterm" checked> terminal encima</label>
+  <label>opacidad <input type="range" id="op" min="20" max="100" value="45"></label>
+</div>
+<div id="term">
+  <div class="blk"><div class="h">~\dev\mark (0.046s)</div><div class="c"><b>git</b> status --short</div><div> M web/src/term.js</div></div>
+  <div class="blk"><div class="h">~\dev\mark (1.240s)</div><div class="c"><b>npm</b> run build</div><div>  ..\internal\ui\assets\term.js  1.3mb</div></div>
+  <div id="inp"><span class="chip">📁 ~\dev\mark</span><div class="ph">Escribe un comando, o Ctrl+I para pedírselo a Mark</div></div>
+</div>
+<div id="note">Vista previa · cada escena se dibuja en vivo a 20 fps como caracteres</div>
+<script>
+// ---------------------------------------------------------------------------
+// The engine: draw a scene with Canvas 2D on a small offscreen canvas, then
+// turn each cell into a character: brightness picks density, the color is the
+// scene's, and strong edges become / \ | _ like hand-made ASCII art.
+// ---------------------------------------------------------------------------
+const CW = 8, CH = 14, AR = CH / CW;           // cell size, its aspect
+const RAMP = " .,:;i!|+=*#%&@$";
+const screen = document.getElementById("c"), sx = screen.getContext("2d");
+const off = document.createElement("canvas"), ox = off.getContext("2d", { willReadFrequently: true });
+const small = document.createElement("canvas"), mx = small.getContext("2d", { willReadFrequently: true });
+let cols = 0, rows = 0, W = 0, H = 0, seed;
+
+function resize() {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  screen.width = innerWidth * dpr; screen.height = innerHeight * dpr;
+  sx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  cols = Math.ceil(innerWidth / CW); rows = Math.ceil(innerHeight / CH);
+  W = cols * 2; H = Math.round(rows * 2 * AR);   // square pixels, 2× per cell
+  off.width = W; off.height = H; small.width = cols; small.height = rows;
+  seed = Array.from({ length: cols * rows }, () => Math.random());
+}
+addEventListener("resize", resize); resize();
+
+function asciify() {
+  mx.clearRect(0, 0, cols, rows);
+  mx.imageSmoothingEnabled = true;
+  mx.drawImage(off, 0, 0, cols, rows);          // average each cell's block
+  const d = mx.getImageData(0, 0, cols, rows).data;
+  const lum = new Float32Array(cols * rows);
+  // Brightness is the color's intensity (a pure red counts as bright), eased so
+  // big filled areas stay airy behind the terminal's text.
+  for (let i = 0; i < cols * rows; i++) lum[i] = Math.pow(Math.max(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) / 255 * (d[i * 4 + 3] / 255), 1.25);
+  sx.clearRect(0, 0, innerWidth, innerHeight);
+  sx.font = `${CH - 3}px "Cascadia Mono",Consolas,monospace`; sx.textBaseline = "top";
+  let last = "";
+  for (let y = 1; y < rows - 1; y++) for (let x = 1; x < cols - 1; x++) {
+    const i = y * cols + x, L = lum[i];
+    if (L < 0.06) continue;
+    // edges: the brightness gradient's direction picks the stroke
+    const gx = lum[i + 1] - lum[i - 1], gy = lum[i + cols] - lum[i - cols];
+    const g = Math.hypot(gx, gy * 1.2);
+    let ch;
+    if (g > 0.3 && L > 0.25) {
+      const a = (Math.atan2(gy, gx) * 180 / Math.PI + 180) % 180; // gradient ⟂ edge
+      ch = a < 22 || a >= 158 ? "|" : a < 68 ? "\\" : a < 112 ? "_" : "/";
+    } else ch = RAMP[Math.min(RAMP.length - 1, Math.max(1, (L * (RAMP.length - 1) + seed[i] * 1.2) | 0))];
+    const k = 0.45 + 0.55 * Math.min(1, L * 1.4);
+    const r = Math.min(255, d[i * 4] / Math.max(.2, d[i * 4 + 3] / 255) * k) | 0, gg = Math.min(255, d[i * 4 + 1] / Math.max(.2, d[i * 4 + 3] / 255) * k) | 0, b = Math.min(255, d[i * 4 + 2] / Math.max(.2, d[i * 4 + 3] / 255) * k) | 0;
+    const st = `rgb(${r},${gg},${b})`;
+    if (st !== last) { sx.fillStyle = st; last = st; }
+    sx.fillText(ch, x * CW, y * CH);
+  }
+}
+
+// ---------- drawing helpers (in offscreen pixels; 1 unit = min(W,H)/100) ----------
+const U = () => Math.min(W, H) / 100;
+function rose(x, y, r, rot, t, hue = 350) {
+  ox.save(); ox.translate(x, y); ox.rotate(rot);
+  for (let ring = 5; ring >= 1; ring--) {          // petals, outer to inner
+    const rr = r * ring / 5, n = 3 + ring;
+    for (let k = 0; k < n; k++) {
+      const a = k / n * Math.PI * 2 + ring * 0.7 + Math.sin(t * 0.6 + ring) * 0.08;
+      ox.beginPath();
+      ox.ellipse(Math.cos(a) * rr * 0.45, Math.sin(a) * rr * 0.45, rr * 0.62, rr * 0.4, a, 0, Math.PI * 2);
+      ox.fillStyle = `hsl(${hue},${70 + ring * 4}%,${22 + ring * 6}%)`; ox.fill();
+      ox.lineWidth = Math.max(1, r * 0.05); ox.strokeStyle = `hsl(${hue},60%,${10 + ring * 3}%)`; ox.stroke();
+    }
+  }
+  ox.restore();
+}
+function leaf(x, y, s, a) {
+  ox.save(); ox.translate(x, y); ox.rotate(a);
+  ox.beginPath(); ox.moveTo(0, 0); ox.quadraticCurveTo(s * .6, -s * .5, s * 1.3, 0); ox.quadraticCurveTo(s * .6, s * .5, 0, 0);
+  ox.fillStyle = "#3f8f3a"; ox.fill(); ox.restore();
+}
+function revolver(x, y, s, a, flip) {
+  ox.save(); ox.translate(x, y); ox.rotate(a); if (flip) ox.scale(-1, 1); ox.scale(s, s);
+  ox.fillStyle = "#c9ccd2"; ox.strokeStyle = "#5a5d63"; ox.lineWidth = 0.08;
+  ox.beginPath(); ox.rect(0, -0.35, 4.2, 0.55); ox.fill(); ox.stroke();            // barrel
+  ox.beginPath(); ox.rect(-0.2, -0.75, 1.5, 1.1); ox.fill(); ox.stroke();         // frame
+  ox.beginPath(); ox.arc(0.6, -0.15, 0.62, 0, Math.PI * 2); ox.fillStyle = "#a9adb4"; ox.fill(); ox.stroke(); // cylinder
+  ox.beginPath(); ox.moveTo(-0.2, 0.3); ox.lineTo(0.5, 0.3); ox.lineTo(-0.6, 2.2); ox.lineTo(-1.5, 2.0); ox.closePath();
+  ox.fillStyle = "#7a4a2a"; ox.fill(); ox.stroke();                               // grip
+  ox.beginPath(); ox.arc(0.2, 0.55, 0.35, 0, Math.PI); ox.strokeStyle = "#c9ccd2"; ox.lineWidth = 0.12; ox.stroke(); // trigger guard
+  ox.restore();
+}
+function skull(x, y, s, t) {
+  ox.save(); ox.translate(x, y + Math.sin(t * 1.3) * s * 0.03); ox.scale(s, s);
+  ox.fillStyle = "#ece6dc";
+  ox.beginPath(); ox.ellipse(0, -0.2, 1, 0.95, 0, 0, Math.PI * 2); ox.fill();      // cranium
+  ox.beginPath(); ox.rect(-0.62, 0.45, 1.24, 0.55); ox.fill();                       // jaw
+  ox.fillStyle = "#111";
+  for (const ex of [-0.38, 0.38]) { ox.beginPath(); ox.ellipse(ex, 0.05, 0.27, 0.3, 0, 0, Math.PI * 2); ox.fill(); }
+  ox.beginPath(); ox.moveTo(0, 0.35); ox.lineTo(-0.1, 0.55); ox.lineTo(0.1, 0.55); ox.fill();
+  ox.strokeStyle = "#111"; ox.lineWidth = 0.05;
+  for (let k = -2; k <= 2; k++) { ox.beginPath(); ox.moveTo(k * 0.2, 0.62); ox.lineTo(k * 0.2, 0.98); ox.stroke(); }
+  ox.beginPath(); ox.moveTo(-0.62, 0.8); ox.lineTo(0.62, 0.8); ox.stroke();
+  // a red eye glint
+  ox.fillStyle = `rgba(255,40,40,${0.5 + 0.5 * Math.sin(t * 3)})`;
+  ox.beginPath(); ox.arc(0.38, 0.05, 0.08, 0, Math.PI * 2); ox.fill();
+  ox.restore();
+}
+function title(text, x, y, size, color, font = "Impact,'Arial Black',sans-serif", align = "center") {
+  ox.font = `${size}px ${font}`; ox.textAlign = align; ox.textBaseline = "middle";
+  ox.fillStyle = color; ox.fillText(text, x, y);
+}
+
+const smooth = (x) => x * x * (3 - 2 * x);
+function mixHsl(a, b, m) { let dh = b[0] - a[0]; if (dh > 180) dh -= 360; if (dh < -180) dh += 360; return [(a[0] + dh * m + 360) % 360, a[1] + (b[1] - a[1]) * m, a[2] + (b[2] - a[2]) * m]; }
+const newPetal = () => ({ x: Math.random() * 2.4 - 1.2, y: Math.random() * 2.4 - 1.2, z: Math.random() * 2.5, vx: 0.05 + Math.random() * 0.12, vy: 0.08 + Math.random() * 0.12, vz: (Math.random() - 0.5) * 0.1, a: Math.random() * 6, va: (Math.random() - 0.5) * 3, h: (Math.random() - 0.5) * 24 });
+const petals3 = Array.from({ length: 55 }, newPetal);
+const glints = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), s: 0.6 + Math.random() * 2, p: Math.random() * 6 }));
+
+// ---------- scenes ----------
+const petals = Array.from({ length: 40 }, () => ({ x: Math.random(), y: Math.random(), v: 0.02 + Math.random() * 0.05, r: Math.random() * 6 }));
+const scenes = {
+  // Guns N' Roses, the Appetite poster: a turning sunburst, the skull, crossed
+  // revolvers, a frame of roses and petals falling; the title in gold.
+  appetite(t) {
+    const u = U(), cx = W / 2, cy = H * 0.52;
+    const n = 18;
+    for (let k = 0; k < n; k++) {
+      const a0 = k / n * Math.PI * 2 + t * 0.05, a1 = a0 + Math.PI / n;
+      ox.beginPath(); ox.moveTo(cx, cy); ox.arc(cx, cy, Math.max(W, H), a0, a1); ox.closePath();
+      ox.fillStyle = `hsla(${(k * 47 + t * 8) % 360},70%,40%,0.16)`; ox.fill();
+    }
+    ox.fillStyle = "rgba(0,0,0,.85)"; ox.beginPath(); ox.arc(cx, cy, 30 * u, 0, Math.PI * 2); ox.fill(); // quiet behind the skull
+    revolver(cx - 14 * u, cy + 16 * u, 7 * u, -0.35 + Math.sin(t * 0.7) * 0.05, true);
+    revolver(cx + 14 * u, cy + 16 * u, 7 * u, 0.35 - Math.sin(t * 0.7) * 0.05, false);
+    skull(cx, cy - 2 * u, 18 * u, t);
+    const ring = 9;
+    for (let k = 0; k < ring; k++) {           // a wreath of roses around it
+      const a = k / ring * Math.PI * 2 + t * 0.04, x = cx + Math.cos(a) * 36 * u * 1.5, y = cy + Math.sin(a) * 33 * u;
+      leaf(x, y, 9 * u, a + 0.6); leaf(x, y, 8 * u, a - 2.4);
+      rose(x, y, (8 + (k % 3) * 1.5) * u, t * 0.15 * (k % 2 ? 1 : -1) + k, t);
+    }
+    for (const p of petals) {                  // falling petals
+      p.y += p.v / 20; if (p.y > 1.05) { p.y = -0.05; p.x = Math.random(); }
+      ox.fillStyle = "#b3162a"; ox.beginPath(); ox.ellipse(p.x * W + Math.sin(t + p.r) * 3 * u, p.y * H, 1.4 * u, 0.8 * u, t + p.r, 0, Math.PI * 2); ox.fill();
+    }
+    title("GUNS N' ROSES", cx, H * 0.14, 15 * u, `hsl(40,85%,${55 + Math.sin(t * 2) * 8}%)`);
+  },
+
+  // Guns N' Roses, Use Your Illusion: a 3D rose turning in the middle, petals
+  // drifting at every depth, thorny vines swaying in from the corners, gold
+  // glints, and a halftone sky that flows; the colors move slowly between the
+  // yellow and red of I and the blue and purple of II.
+  illusion(t) {
+    const u = U(), cx = W * 0.43, cy = H * 0.52;
+    const m = smooth((1 - Math.cos(t * 0.09)) / 2);            // 0: I (where it starts), 1: II
+    const pal = (a, b) => mixHsl(a, b, m);
+    const sky = [pal([48, 100, 58], [215, 90, 62]), pal([34, 100, 55], [258, 85, 66]), pal([12, 95, 52], [285, 80, 62]), pal([352, 90, 48], [195, 95, 55])];
+
+    // halftone sky, in layers that flow diagonally
+    for (let y = 0; y < H; y += 3) for (let x = 0; x < W * 0.86; x += 3) {
+      const flow = Math.sin(x * 0.02 + y * 0.012 - t * 0.6) + Math.sin(y * 0.03 + t * 0.35) * 0.7 + Math.sin((x - y) * 0.01 + t * 0.25) * 0.8;
+      const band = ((x / W) * 1.2 + (y / H) * 0.6 + flow * 0.12 + t * 0.03) % 1;
+      const c = sky[Math.floor(Math.abs(band) * sky.length) % sky.length];
+      const away = Math.hypot((x - cx) / W, (y - cy) / H * 0.8);           // quieter round the rose
+      const r = Math.max(0, flow + 0.9) * 0.75 * Math.min(1, away * 3.2);
+      if (r > 0.25) { ox.fillStyle = `hsla(${c[0]},${c[1]}%,${c[2]}%,.95)`; ox.beginPath(); ox.arc(x, y, r, 0, Math.PI * 2); ox.fill(); }
+    }
+
+    // vines with thorns and leaves, swaying in from the corners
+    const vine = (x0, y0, x1, y1, bend, ph) => {
+      const sway = Math.sin(t * 0.5 + ph) * 6 * u;
+      const c1 = [x0 + (x1 - x0) * 0.3 + bend * u + sway, y0 + (y1 - y0) * 0.1 - bend * 0.6 * u];
+      const c2 = [x0 + (x1 - x0) * 0.7 - bend * u, y0 + (y1 - y0) * 0.9 + sway];
+      ox.strokeStyle = "#4f9a3a"; ox.lineWidth = 1.8 * u; ox.beginPath(); ox.moveTo(x0, y0); ox.bezierCurveTo(...c1, ...c2, x1, y1); ox.stroke();
+      for (let k = 1; k < 12; k++) {
+        const q = k / 12, iq = 1 - q;
+        const px = iq ** 3 * x0 + 3 * iq * iq * q * c1[0] + 3 * iq * q * q * c2[0] + q ** 3 * x1;
+        const py = iq ** 3 * y0 + 3 * iq * iq * q * c1[1] + 3 * iq * q * q * c2[1] + q ** 3 * y1;
+        if (k % 3 === 0) leaf(px, py, (5 + (k % 2) * 2) * u, k + Math.sin(t + k) * 0.3);
+        ox.fillStyle = "#8fbf6a"; ox.beginPath(); ox.moveTo(px, py); ox.lineTo(px + 1.4 * u, py - 1.8 * u); ox.lineTo(px + 0.4 * u, py); ox.fill(); // thorn
+      }
+    };
+    vine(0, H, cx - 12 * u, cy + 10 * u, 30, 0);
+    vine(W * 0.86, 0, cx + 14 * u, cy - 12 * u, -28, 2);
+    vine(0, 0, cx - 16 * u, cy - 10 * u, 22, 4);
+
+    // petals drifting in 3D (far ones small and dim)
+    for (const p of petals3) {
+      p.x += p.vx / 60; p.y += p.vy / 60; p.z += p.vz / 60; p.a += p.va / 60;
+      if (p.y > 1.2 || p.x > 1.3 || p.x < -1.3) Object.assign(p, newPetal(), { y: -1.2 });
+      const k = 1 / (1.6 + p.z), px = cx + p.x * W * 0.55 * k, py = cy + p.y * H * 0.6 * k;
+      const hue = pal([350, 0, 0], [280, 0, 0])[0] + p.h;
+      ox.fillStyle = `hsla(${hue},90%,${45 + 25 * k}%,${0.6 + 0.4 * k})`;
+      ox.beginPath(); ox.ellipse(px, py, 2.6 * u * k * 1.6, 1.3 * u * k * Math.abs(Math.cos(p.a)) + 0.3, p.a, 0, Math.PI * 2); ox.fill();
+    }
+
+    // the rose, in 3D: petals on a golden-angle spiral, turning, back to front
+    ox.fillStyle = "rgba(0,0,0,.75)"; ox.beginPath(); ox.ellipse(cx, cy, 30 * u * 1.4, 28 * u, 0, 0, Math.PI * 2); ox.fill();
+    const spin = t * 0.35, tilt = 0.55 + Math.sin(t * 0.3) * 0.12, R = (19 + Math.sin(t * 0.8)) * u, N = 70;
+    const pts = [];
+    for (let i = N - 1; i >= 0; i--) {
+      const f = i / N, a = i * 2.39996 + spin, rad = R * Math.sqrt(f), h = (1 - f) * R * 0.45;
+      let x = Math.cos(a) * rad, z = Math.sin(a) * rad, y = -h;
+      [y, z] = [y * Math.cos(tilt) - z * Math.sin(tilt), y * Math.sin(tilt) + z * Math.cos(tilt)];
+      pts.push({ x, y, z, f, a });
+    }
+    pts.sort((p, q) => p.z - q.z);
+    for (const p of pts) {
+      const k = 1 / (1 + p.z / (R * 4)), size = (3 + p.f * 7) * u * k;
+      const hue = pal([352, 0, 0], [292, 0, 0])[0];
+      const light = 38 + (1 - p.f) * 28 + (p.z / R) * -8;
+      ox.fillStyle = `hsl(${hue},${85 + p.f * 10}%,${light}%)`;
+      ox.beginPath(); ox.ellipse(cx + p.x * k, cy + p.y * k, size, size * 0.55, p.a, 0, Math.PI * 2); ox.fill();
+      ox.strokeStyle = `hsl(${hue},70%,${light * 0.5}%)`; ox.lineWidth = 0.35 * u; ox.stroke();
+    }
+    for (let k = 0; k < 5; k++) {                 // dew glints on the petals
+      const a = k * 1.3 + t * 0.35, r = R * (0.3 + (k % 3) * 0.2);
+      const glow = Math.max(0, Math.sin(t * 2 + k * 1.7));
+      ox.fillStyle = `rgba(255,255,255,${glow})`; ox.beginPath(); ox.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.5 - R * 0.2, 0.9 * u, 0, Math.PI * 2); ox.fill();
+    }
+
+    // gold glints
+    for (const g of glints) {
+      const b = Math.max(0, Math.sin(t * g.s + g.p));
+      ox.fillStyle = `hsla(${pal([45, 0, 0], [195, 0, 0])[0]},100%,70%,${b})`;
+      ox.fillRect(g.x * W * 0.86, g.y * H, 1.6 * u * b, 1.6 * u * b);
+    }
+
+    // the titles, down the right, with a shine running along them
+    ox.fillStyle = "rgba(0,0,0,.88)"; ox.fillRect(W * 0.86, 0, W * 0.14, H);
+    ox.save(); ox.translate(W * 0.905, H * 0.5); ox.rotate(Math.PI / 2);
+    const shine = (s, y, base) => {
+      ox.font = `${6.5 * u}px Impact,'Arial Black',sans-serif`; ox.textAlign = "left"; ox.textBaseline = "middle";
+      let x = -ox.measureText(s).width / 2;
+      for (let i = 0; i < s.length; i++) {
+        const w = Math.max(0, Math.sin(t * 2.2 - i * 0.35));
+        ox.fillStyle = `hsl(${base[0]},${base[1]}%,${base[2] + w * 30}%)`;
+        ox.fillText(s[i], x, y); x += ox.measureText(s[i]).width;
+      }
+    };
+    shine("GUNS N' ROSES", -4.5 * u, pal([48, 95, 50], [205, 90, 55]));
+    shine("USE YOUR ILLUSION", 4.5 * u, pal([2, 85, 48], [275, 75, 60]));
+    ox.restore();
+  },
+
+  // Green Day, American Idiot: a white hand lifts the red heart grenade, which
+  // pulses and drips; dim doodled words drift in the dark around it.
+  idiot(t) {
+    const u = U(), cx = W * 0.5, cy = H * 0.5;
+    const words = ["dookie", "21 guns", "uno! dos! tré!", "jesus of suburbia", "basket case", "insomniac", "boulevard", "nimrod", "x x", "warning", "holiday", "!!", "21st"];
+    ox.textAlign = "center"; ox.textBaseline = "middle";
+    for (let k = 0; k < 26; k++) {
+      const x = ((k * 137.5 + t * (k % 2 ? 3 : -2)) % (W + 80)) - 40, y = (k * 71.3) % H;
+      ox.font = `${(4 + (k % 3) * 1.5) * u}px 'Comic Sans MS','Segoe Print',sans-serif`;
+      ox.fillStyle = "rgba(150,150,150,.55)"; ox.fillText(words[k % words.length], x, y);
+    }
+    // the arm and hand
+    ox.fillStyle = "#d8d8d8";
+    ox.beginPath(); ox.moveTo(cx - 9 * u, H); ox.lineTo(cx - 4 * u, cy + 14 * u); ox.lineTo(cx + 9 * u, cy + 16 * u); ox.lineTo(cx + 5 * u, H); ox.fill();
+    ox.beginPath(); ox.ellipse(cx + 2 * u, cy + 12 * u, 9 * u, 4.5 * u, -0.3, 0, Math.PI * 2); ox.fill();
+    // the heart grenade
+    const s = (21 + Math.sin(t * 2.2) * 1.2) * u;
+    ox.save(); ox.translate(cx, cy - 2 * u); ox.rotate(Math.sin(t * 0.5) * 0.05);
+    ox.beginPath();
+    ox.moveTo(0, s * 0.95);
+    ox.bezierCurveTo(-s * 1.4, s * 0.1, -s * 0.9, -s * 1.1, 0, -s * 0.45);
+    ox.bezierCurveTo(s * 0.9, -s * 1.1, s * 1.4, s * 0.1, 0, s * 0.95);
+    ox.fillStyle = "#d8141e"; ox.fill();
+    ox.save(); ox.clip();                       // the grenade's grid
+    ox.strokeStyle = "#5a0a0e"; ox.lineWidth = s * 0.035;
+    for (let k = -3; k <= 3; k++) { ox.beginPath(); ox.moveTo(-s * 1.5, k * s * 0.32); ox.lineTo(s * 1.5, k * s * 0.32 + s * 0.08); ox.stroke(); }
+    for (let k = -3; k <= 3; k++) { ox.beginPath(); ox.moveTo(k * s * 0.36, -s); ox.lineTo(k * s * 0.36 + s * 0.1, s); ox.stroke(); }
+    ox.restore();
+    ox.strokeStyle = "#eee"; ox.lineWidth = s * 0.07;  // the pin ring
+    ox.beginPath(); ox.arc(-s * 0.05, -s * 0.95, s * 0.22, 0, Math.PI * 2); ox.stroke();
+    ox.restore();
+    for (let k = 0; k < 6; k++) {               // drips
+      const ph = (t * 0.35 + k * 0.17) % 1, x = cx + (k - 2.5) * 4 * u, y = cy + 16 * u + ph * 40 * u;
+      ox.fillStyle = `rgba(220,20,30,${1 - ph})`; ox.beginPath(); ox.ellipse(x, y, 1.2 * u, 2.4 * u, 0, 0, Math.PI * 2); ox.fill();
+    }
+    title("GREEN DAY", W * 0.5, H * 0.1, 11 * u, "#f0f0f0", "'Arial Black',Impact,sans-serif");
+  },
+
+  // Green Day, 21st Century Breakdown: a wall of bricks in loud colors that
+  // shift, with the titles across the top.
+  breakdown(t) {
+    const u = U(), bh = 7 * u, bw = 18 * u;
+    for (let r = 0; r * bh < H + bh; r++) {
+      const shift = (r % 2) * bw / 2 + Math.sin(t * 0.3 + r) * 4 * u;
+      for (let c = -1; c * bw < W + bw; c++) {
+        const hue = (c * 53 + r * 97 + t * 25) % 360;
+        ox.fillStyle = `hsl(${hue},85%,${34 + Math.sin(t + c + r) * 8}%)`;
+        ox.fillRect(c * bw + shift + 0.8 * u, r * bh + 0.8 * u, bw - 1.6 * u, bh - 1.6 * u);
+      }
+    }
+    // shards over the wall, like the poster's polygons
+    for (let k = 0; k < 14; k++) {
+      const x = (k * 97 % 100) / 100 * W, y = (k * 61 % 100) / 100 * H, a = t * 0.2 + k;
+      ox.fillStyle = `hsla(${(k * 40 + t * 30) % 360},90%,60%,.6)`;
+      ox.beginPath(); ox.moveTo(x, y); ox.lineTo(x + Math.cos(a) * 14 * u, y + Math.sin(a) * 9 * u); ox.lineTo(x + Math.cos(a + 2) * 10 * u, y + Math.sin(a + 2) * 12 * u); ox.fill();
+    }
+    ox.fillStyle = "rgba(0,0,0,.85)"; ox.fillRect(0, H * 0.04, W, H * 0.36);
+    title("GREEN DAY", W / 2, H * 0.15, 18 * u, "#ffffff", "'Arial Black',Impact,sans-serif");
+    title("21st CENTURY BREAKDOWN", W / 2, H * 0.32, 8 * u, "#ffe14a", "'Arial Black',Impact,sans-serif");
+  },
+};
+
+// ---------- loop ----------
+let cur = "appetite";
+const t0 = performance.now();
+function tick() {
+  if (!document.hidden) {
+    const t = (performance.now() - t0) / 1000;
+    ox.clearRect(0, 0, W, H);
+    scenes[cur](t);
+    asciify();
+  }
+  setTimeout(() => requestAnimationFrame(tick), 50); // 20 fps
+}
+tick();
+
+document.getElementById("bar").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-s]"); if (!b) return;
+  cur = b.dataset.s;
+  document.querySelectorAll("[data-s]").forEach((x) => x.classList.toggle("on", x === b));
+});
+const op = document.getElementById("op"), term = document.getElementById("term");
+const applyOp = () => (screen.style.opacity = op.value / 100);
+op.oninput = applyOp; applyOp();
+document.getElementById("showterm").onchange = (e) => { term.style.display = e.target.checked ? "" : "none"; };
+</script>
+</body>
+</html>
