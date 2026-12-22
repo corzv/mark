@@ -24,7 +24,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/how-it-works-dark.svg">
-    <img src="docs/how-it-works-light.svg" alt="How Mark works: you write on WhatsApp or speak at the PC; mark drives a live Claude Code session on your PC; every tool call goes through the MCP mark server and the approval policy, which asks you when needed" width="100%">
+    <img src="docs/how-it-works-light.svg" alt="Mark's architecture: you and your team write on WhatsApp, or you use the window, the floating bar or your voice; the bridge drives a live Claude Code session on your PC; every tool goes through the MCP Mark server and the policy, which asks you when needed; terminals run in their own process, and each person of the team has an isolated session with their own permissions" width="100%">
   </picture>
 </p>
 
