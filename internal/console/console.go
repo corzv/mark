@@ -82,6 +82,12 @@ func StopFlag() string {
 	return filepath.Join(home, ".mark", "stop")
 }
 
+// RestartFlag is the file that tells the supervisor to start Mark again at once.
+func RestartFlag() string {
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".mark", "restart")
+}
+
 // Status is written by the running Mark to run/status.json.
 type Status struct {
 	PID       int       `json:"pid"`

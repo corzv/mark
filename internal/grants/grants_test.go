@@ -193,7 +193,8 @@ func TestDecideCommand(t *testing.T) {
 }
 
 func TestGenericAndMCP(t *testing.T) {
-	cases := map[string]Level{"railway status": Free, "railway logs": Free, "railway up": PersonCode, "railway run bash": OwnerOnly,
+	cases := map[string]Level{"railway status": Free, "railway logs": Free,
+		"railway logs 00000000-1111-2222-3333-444444444444 --build -s api -p shop -e production --lines 12": Free, "railway up": PersonCode, "railway run bash": OwnerOnly,
 		"railway variables": OwnerOnly, "railway list": Free, "railway deployment list --json": Free, "railway deployment ls -s api": Free,
 		"railway redeploy -y": PersonCode, "railway deployment redeploy -s api": PersonCode, "railway up --new": OwnerOnly,
 		`railway api 'mutation { deploymentApprove(id: "3f2a-91") }'`:           PersonCode,

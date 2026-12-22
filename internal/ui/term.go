@@ -53,6 +53,12 @@ func (s *Server) routeTerms(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/fs/rename", s.fsRename)
 	mux.HandleFunc("POST /api/fs/reveal", s.fsReveal)
 	mux.HandleFunc("POST /api/open", s.open)
+	mux.HandleFunc("GET /api/apps", s.apps)
+	mux.HandleFunc("GET /api/prefs", s.prefs)
+	mux.HandleFunc("POST /api/prefs", s.savePrefs)
+	mux.HandleFunc("GET /api/fs/raw", s.fsRaw)
+	mux.HandleFunc("GET /api/fs/grep", s.fsGrep)
+	mux.HandleFunc("POST /api/fs/drop", s.fsDrop)
 }
 
 func (s *Server) terms(w http.ResponseWriter) *term.Manager {
@@ -387,7 +393,10 @@ func (s *Server) termWS(w http.ResponseWriter, r *http.Request) {
 
 	backlog, ch, unsub := sess.Subscribe()
 	defer unsub()
-	hello, _ := json.Marshal(term.Event{Type: "hello", Info: sess.Info()})
+	hello, _ := json.Marshal(struct {
+		term.Event
+		Again bool `json:"again"` // drawn before: the questions in the output have their answers
+	}{term.Event{Type: "hello", Info: sess.Info()}, sess.View()})
 	if err := c.Write(ctx, websocket.MessageText, hello); err != nil {
 		return
 	}
@@ -402,6 +411,10 @@ func (s *Server) termWS(w http.ResponseWriter, r *http.Request) {
 		if err := c.Write(ctx, websocket.MessageBinary, backlog); err != nil {
 			return
 		}
+	}
+	// What comes from here on is happening now.
+	if err := c.Write(ctx, websocket.MessageText, []byte(`{"type":"live"}`)); err != nil {
+		return
 	}
 	go func() {
 		defer cancel()
@@ -579,14 +592,18 @@ func (s *Server) fsRead(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "binary file", http.StatusUnsupportedMediaType)
 		return
 	}
-	writeJSON(w, map[string]any{"path": p, "content": string(b), "mtime": st.ModTime().UnixNano(), "size": st.Size()}, nil)
+	writeJSON(w, map[string]any{"path": p, "content": string(b), "mtime": stamp(st), "size": st.Size()}, nil)
 }
+
+// stamp is when a file changed, as text: a number in JavaScript cannot hold the
+// nanoseconds, and the rounding read as someone else having changed the file.
+func stamp(st os.FileInfo) string { return strconv.FormatInt(st.ModTime().UnixNano(), 10) }
 
 func (s *Server) fsWrite(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Path    string `json:"path"`
 		Content string `json:"content"`
-		MTime   int64  `json:"mtime"` // what the editor loaded; 0 = new file
+		MTime   string `json:"mtime"` // what the editor loaded; "" = new file
 		Force   bool   `json:"force"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxEdit+64<<10)).Decode(&in); err != nil {
@@ -605,7 +622,7 @@ func (s *Server) fsWrite(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		// Someone else (Claude, a formatter, git) changed it since it was opened.
-		if !in.Force && in.MTime != 0 && st.ModTime().UnixNano() != in.MTime {
+		if !in.Force && in.MTime != "" && stamp(st) != in.MTime {
 			http.Error(w, "changed on disk", http.StatusConflict)
 			return
 		}
@@ -616,9 +633,9 @@ func (s *Server) fsWrite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	st, _ := os.Stat(p)
-	var mt int64
+	var mt string
 	if st != nil {
-		mt = st.ModTime().UnixNano()
+		mt = stamp(st)
 	}
 	writeJSON(w, map[string]any{"ok": true, "mtime": mt}, nil)
 }
@@ -1069,7 +1086,7 @@ func (s *Server) fsStat(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"exists": false}, nil)
 		return
 	}
-	writeJSON(w, map[string]any{"exists": true, "mtime": st.ModTime().UnixNano(), "size": st.Size(), "dir": st.IsDir()}, nil)
+	writeJSON(w, map[string]any{"exists": true, "mtime": stamp(st), "size": st.Size(), "dir": st.IsDir()}, nil)
 }
 
 // runnable are extensions Windows would run rather than show: a click must not
@@ -1095,43 +1112,46 @@ func OpenableFile(target string) (string, error) {
 	return p, nil
 }
 
-// OpenLocal opens a file in its default app, as Explorer does.
-func OpenLocal(path string) error { return openLocal(path) }
-
-// open shows a web link in the browser, or a file (an image, a PDF, a video)
-// in its default app. Programs and scripts are refused.
+// open shows a web link in a browser, or a file (an image, a PDF, a video) in
+// an app: the default one or the one asked for. The default app never gets a
+// program or a script: it would run it.
 func (s *Server) open(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Target string `json:"target"`
-		Check  bool   `json:"check"` // only say whether it may be opened
+		Target
+		Check bool `json:"check"` // only say whether it may be opened
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&in); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	web := strings.HasPrefix(in.Target, "https://") || strings.HasPrefix(in.Target, "http://")
-	if !web {
-		p, err := OpenableFile(in.Target)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusForbidden)
-			return
-		}
-		if in.Check { // the window opens it itself, in front
-			writeJSON(w, map[string]any{"ok": true, "path": p}, nil)
-			return
-		}
-		open := openLocal
-		if s.OpenLocal != nil {
-			open = s.OpenLocal
-		}
-		writeJSON(w, map[string]bool{"ok": true}, open(p))
+	argv, err := in.command(s.dataDir)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusForbidden)
 		return
 	}
-	if s.Open == nil {
-		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+	if in.Check { // the window opens it itself, in front
+		writeJSON(w, map[string]any{"ok": true, "path": in.Target.Target}, nil)
 		return
 	}
-	writeJSON(w, map[string]bool{"ok": true}, s.Open(in.Target))
+	switch {
+	case argv != nil:
+		run := startApp
+		if s.OpenApp != nil {
+			run = s.OpenApp
+		}
+		err = run(argv)
+	case isWeb(in.Target.Target):
+		if s.Open == nil {
+			http.Error(w, "unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		err = s.Open(in.Target.Target)
+	case s.OpenLocal != nil:
+		err = s.OpenLocal(in.Target.Target)
+	default:
+		err = openLocal(in.Target.Target)
+	}
+	writeJSON(w, map[string]bool{"ok": true}, err)
 }
 
 func truncate(s string, n int) string {

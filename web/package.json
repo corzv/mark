@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "watch": "node build.mjs --watch"
+    "watch": "node build.mjs --watch",
+    "test": "node --test --test-concurrency=3 test/"
   },
   "devDependencies": {
     "@codemirror/commands": "^6.11.2",
@@ -19,18 +20,22 @@
     "@codemirror/lang-sql": "^6.10.0",
     "@codemirror/lang-yaml": "^6.1.4",
     "@codemirror/language": "^6.13.1",
+    "@codemirror/legacy-modes": "^6.5.5",
     "@codemirror/search": "^6.7.3",
     "@codemirror/state": "^6.7.6",
     "@codemirror/theme-one-dark": "^6.1.3",
     "@codemirror/view": "^6.44.3",
-    "@xterm/addon-fit": "^0.11.0",
-    "@xterm/addon-search": "^0.16.0",
-    "@xterm/addon-serialize": "^0.14.0",
-    "@xterm/addon-unicode11": "^0.9.0",
-    "@xterm/addon-web-links": "^0.12.0",
-    "@xterm/addon-webgl": "^0.19.0",
-    "@xterm/xterm": "^6.0.0",
+    "@lezer/highlight": "^1.2.5",
+    "@xterm/addon-fit": "0.12.0-beta.333",
+    "@xterm/addon-search": "0.17.0-beta.331",
+    "@xterm/addon-serialize": "0.15.0-beta.331",
+    "@xterm/addon-unicode11": "0.10.0-beta.331",
+    "@xterm/addon-web-links": "0.13.0-beta.331",
+    "@xterm/addon-webgl": "0.20.0-beta.330",
+    "@xterm/xterm": "6.1.0-beta.337",
     "codemirror": "^6.0.2",
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "marked": "^18.4.2",
+    "playwright-core": "^1.66.1"
   }
 }

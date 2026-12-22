@@ -171,17 +171,21 @@ La ventana está en inglés; lo que Mark escribe por WhatsApp va en español.
 
 ### Terminal
 
-Una terminal que trabaja por carpetas, no por proyectos. Cada pestaña es una consola real de Windows (ConPTY) dibujada con xterm.js, así que `claude`, `vim` o un build se comportan como en cualquier terminal.
+Una terminal que trabaja por carpetas, no por proyectos. Cada pestaña es una consola real de Windows (ConPTY) dibujada con xterm.js, así que `claude`, `vim` o un build se comportan como en cualquier terminal. Mark trae la consola actual de Microsoft, como Windows Terminal y VS Code: la de Windows pierde los pegados, `Shift+Enter`, el progreso y los avisos (`MARK_SYSTEM_CONPTY=1` vuelve a ella).
 
 - **Pestañas.** Cada una es una tarjeta con su carpeta y su rama de git, que puedes colorear, fijar, renombrar y arrastrar. Después de un reinicio se abren otra vez en sus carpetas, con su salida anterior arriba.
-- **Una sola caja.** Debajo de la terminal, con el mouse funcionando: clic para mover el cursor, seleccionar, varias líneas (`Shift+Enter`), y `Enter` lo ejecuta. Sugiere desde tu historial mientras escribes (`Tab` o `→` lo acepta). Mientras corre un programa se hace a un lado y el teclado es del programa; `Ctrl+G` la abre de nuevo, que es la forma de escribirle prompts largos a Claude Code. `Ctrl+I` le manda a Mark lo que escribas.
-- **Archivos.** *Editor* muestra los archivos de la carpeta con su estado de git. Las rutas que imprime la terminal (`src/app.ts:42:7`, `C:\…\main.go`) se abren con un clic, en esa línea, como pestañas junto a la terminal; `Ctrl+P` busca cualquier archivo. El editor respeta los saltos de línea del archivo, guarda con `Ctrl+S` y recarga lo que cambió en disco (Claude, git, un formateador), o te avisa si tienes cambios sin guardar. Las imágenes y documentos se abren en su propia app; los programas nunca se ejecutan con un clic.
-- **Bloques.** Con la integración cada comando es un bloque con una línea arriba y cuánto tardó: `Ctrl+↑`/`Ctrl+↓` saltan entre ellos y los que fallaron se ven en rojo en la barra de desplazamiento. `Ctrl+Shift+F` busca en la salida.
+- **Una sola caja.** Debajo de la terminal, con el mouse funcionando: clic para mover el cursor, seleccionar, varias líneas (`Shift+Enter`), y `Enter` lo ejecuta. Sugiere desde tu historial mientras escribes (`Tab` o `→` lo acepta). Mientras corre un comando sigues escribiendo ahí: `Enter` deja el siguiente en fila, a la vista y con opción de quitarlo, y se ejecuta cuando vuelve el prompt; `Ctrl+C` detiene lo que corre. La caja solo se hace a un lado cuando un programa está leyendo el teclado (vim, un menú, una pregunta), y `Esc` se lo da a uno que no lo pidió. Varias líneas pegadas en un prompt también esperan en la caja. `Ctrl+G` la abre de nuevo, que es la forma de escribirle prompts largos a Claude Code. `Ctrl+I` le manda a Mark lo que escribas.
+- **Archivos.** *Editor* muestra los archivos de la carpeta con su estado de git. Las rutas que imprime la terminal (`src/app.ts:42:7`, `C:\…\main.go`) se abren con un clic, en esa línea, como pestañas junto a la terminal; `Ctrl+P` busca cualquier archivo (`nombre:42` en esa línea) y `Ctrl+Shift+H` busca dentro de ellos. Los archivos que sueltas en la terminal escriben su ruta. El editor respeta los saltos de línea del archivo, guarda con `Ctrl+S` y recarga lo que cambió en disco (Claude, git, un formateador), o te avisa si tienes cambios sin guardar. Los programas nunca se ejecutan con un clic.
+- **Abrir con.** Imágenes, PDF, video y Markdown se ven dentro de Mark; el botón de vista previa (`Ctrl+Shift+V`) muestra un README en un panel junto a su texto, mientras escribes. En los ajustes (`Ctrl+,`) eliges qué abre cada tipo de archivo, el código (el editor de Mark, VS Code, Cursor, JetBrains… en la línea correcta) y los enlaces (cualquier navegador que tengas), o agregas una app tuya; *Open with* está también en el menú de cada archivo y enlace.
+- **Código a color.** Palabras clave, tipos, funciones, parámetros, textos y claves tienen cada uno su color, con cursivas, paréntesis coloreados por profundidad y guías de sangría, en más de 25 lenguajes y en los bloques de código de una vista previa. En los ajustes cambias la paleta (Monokai Pro, Spectrum, Ristretto, Dracula, VS Code) y el tamaño de letra del código y de las terminales, cada uno por su lado.
+- **Bloques.** Con la integración cada comando es un bloque con una línea arriba y cuánto tardó: `Ctrl+↑`/`Ctrl+↓` saltan entre ellos y los que fallaron se ven en rojo en la barra de desplazamiento. `Ctrl+Shift+F` busca en la salida, y con clic derecho copias un comando o su salida.
+- **Te llama.** Si termina un comando largo, o un programa te necesita, mientras miras otra cosa, su pestaña se marca y te avisa; el progreso se ve en la pestaña.
 - **Claude Code en una pestaña.** *Claude Code here*, en el menú de pestaña nueva, lo abre en tu cuenta actual, con el guard y los hooks de git de Mark.
 - **Llévatela.** Pulsa el botón de WhatsApp de la barra superior (o envía `/term N`) y Mark te escribe: desde ahí tus mensajes, notas de voz y archivos van a esa terminal. De Claude Code recibes sus respuestas y una línea por herramienta, leídas del transcript de la sesión, y mientras WhatsApp la sigue cada herramienta pasa por la política de Mark: lo riesgoso espera tu *si* o tu código, igual que en las sesiones de Mark. Las preguntas de opción múltiple llegan numeradas: responde con `/k 1`. En una shell recibes la salida de cada comando cuando vuelve el prompt. `/pantalla` muestra lo que se ve en la terminal; `/term off` la suelta.
-- **Ligera.** Una terminal vive mientras su pestaña está abierta: cerrar la pestaña, o Mark, la termina junto con todo lo que inició (un job de Windows, así que no queda nada aunque Mark muera). Nada corre en segundo plano por su cuenta.
+- **Independiente de Mark.** Las consolas viven en un proceso pequeño y aparte. Reinicia Mark, actualízalo o deja que se caiga: lo que corre en una terminal sigue, y la pestaña vuelve con todo lo que imprimió mientras tanto, hasta con lo que estabas escribiendo.
+- **Ligera.** Una terminal vive mientras su pestaña está abierta: cerrar la pestaña, o la ventana de Mark, la termina junto con todo lo que inició (un job de Windows, así que no queda nada). Si Mark se detiene y no vuelve en media hora, sus terminales también terminan.
 
-Teclas: `Ctrl+Shift+T` pestaña nueva · `Ctrl+Shift+W` cerrar · `Ctrl+Tab` / `Ctrl+1…9` cambiar · `Ctrl+B` panel de archivos · `Ctrl+P` abrir archivo · `Ctrl+=`/`Ctrl+-` tamaño del texto · `Ctrl+C` copia si hay selección y si no interrumpe · `Ctrl+V` pega.
+Teclas: `Ctrl+Shift+T` pestaña nueva · `Ctrl+Shift+W` cerrar · `Ctrl+Tab` / `Ctrl+1…9` cambiar · `Ctrl+B` panel de archivos · `Ctrl+P` o `Ctrl+Shift+O` abrir archivo · `Ctrl+Shift+H` buscar en archivos · `Ctrl+R` tus comandos · `Ctrl+,` ajustes · `Ctrl+=`/`Ctrl+-` tamaño del texto · `Ctrl+C` copia si hay selección y si no interrumpe · `Ctrl+V` pega. Mientras corre un programa, sus teclas `Ctrl` son suyas (se puede cambiar); `Ctrl+G`, `Ctrl+Tab` y `Ctrl+Shift+…` siguen siendo de Mark.
 
 La shell por defecto es PowerShell 7 (si no, Windows PowerShell); cámbiala con `terminal.shell` en la config. El código de la vista está en [`web/`](../web): ahí corre `npm install && npm run build` después de cambiarlo (el build va en el repo, así que `go build` no necesita Node).
 
@@ -201,11 +205,27 @@ Las capturas usan datos inventados.
 
 ### Identidad
 
-Mark se ve como una terminal que creció: un wordmark de pixel sacado de la fuente figlet *ANSI Shadow*, con su sombra en ámbar. Por dentro se lee como un editor de código: grises neutros, filas densas y texto en [Geist y Geist Mono](https://vercel.com/font) (licencia SIL Open Font, dentro del ejecutable). El color solo comunica: ámbar para Mark y lo que está en curso, verde para lo listo, rojo para lo que te necesita y cian para las preguntas. Los gráficos de grano se dibujan en vivo con números reales. Los logos de los servicios son los reales.
+Mark se ve como una terminal que creció: un wordmark de pixel sacado de la fuente figlet *ANSI Shadow*, con su sombra en ámbar. Por dentro se lee como un editor de código: los grises ciruela de Monokai Pro, filas densas y texto en [Geist y Geist Mono](https://vercel.com/font) (licencia SIL Open Font, dentro del ejecutable). El color solo comunica: amarillo para Mark, lo seleccionado y lo que está en curso, verde para lo listo, rojo para lo que te necesita y cian para las preguntas. Los gráficos de grano se dibujan en vivo con números reales. Los logos de los servicios son los reales.
 
 El ícono de la app es una tecla con la M de pixel, por la tecla que mantienes para hablar. Las versiones de 16 y 24 px están dibujadas a mano para que la M se vea nítida en la barra de tareas. Los archivos están en [brand/](../brand) y [assets/mark.ico](../assets/mark.ico).
 
-Mark arranca al iniciar sesión en Windows, bajo un supervisor que lo reinicia si se cierra. A propósito no es un servicio de Windows: los servicios no tienen escritorio, y sin él no funcionarían la tecla de voz, las bocinas ni la automatización del navegador. Los registros están en `~/.mark/mark.log` y `~/.mark/supervisor.log`. Para detenerlo usa `~/.mark/bin/stop-mark.ps1`, y para volver a iniciarlo, `Start-ScheduledTask -TaskName Mark`.
+Mark arranca al iniciar sesión en Windows, bajo un supervisor que lo reinicia si se cierra. A propósito no es un servicio de Windows: los servicios no tienen escritorio, y sin él no funcionarían la tecla de voz, las bocinas ni la automatización del navegador. Los registros están en `~/.mark/mark.log`, `~/.mark/supervisor.log`, `~/.mark/terminals.log` y `~/.mark/update.log`. Para detenerlo usa `~/.mark/bin/stop-mark.ps1`, y para volver a iniciarlo, `Start-ScheduledTask -TaskName Mark`.
+
+### Mark se cambia a sí mismo
+
+Pídele a Mark un cambio sobre sí mismo: edita su propio código, lo compila, corre sus pruebas, lo instala y se reinicia; después sigue en la misma conversación y te dice cómo quedó. Con la configuración es igual. Desde una terminal, incluidas las de Mark:
+
+```powershell
+~/.mark/bin/mark.exe update    # compila, prueba, instala y reinicia
+~/.mark/bin/mark.exe restart   # solo reinicia
+```
+
+Las dos están también en la paleta de la ventana (Ctrl+K), y `/restart` funciona en WhatsApp.
+
+- **Nada roto entra.** Una versión que no compila, falla una prueba o no puede arrancar con tu configuración no se instala.
+- **Se deshace sola.** Si el Mark nuevo no responde tras el reinicio, o muere enseguida, vuelve la versión anterior (o la configuración anterior) sin que hagas nada.
+- **Espera.** El reinicio ocurre cuando termina la tarea en curso. Tus terminales no se tocan.
+- **Tú decides.** Instalar un Mark nuevo pide tu código de la app autenticadora y muestra qué entra; igual las opciones que deciden a quién obedece Mark o qué puede hacer. Las demás piden un sí. Las personas de la agenda no tienen estas herramientas.
 
 Todas las opciones están explicadas en [config.example.yaml](../config.example.yaml).
 
@@ -221,6 +241,7 @@ Todas las opciones están explicadas en [config.example.yaml](../config.example.
 | [`internal/grants`](../internal/grants) · [`internal/access`](../internal/access) · [`internal/catalog`](../internal/catalog) | Permisos y niveles del equipo, y qué hacen las herramientas de cada conexión |
 | [`internal/guard`](../internal/guard) | El hook que mantiene a Claude lejos de credenciales y carpetas personales |
 | [`internal/gitguard`](../internal/gitguard) | Limpieza de atribución y hooks de git |
+| [`internal/selfupdate`](../internal/selfupdate) | Mark compilándose, instalándose, reiniciándose y configurándose, con vuelta atrás |
 | [`internal/term`](../internal/term) · [`internal/termlink`](../internal/termlink) · [`web`](../web) | Las terminales de la ventana (ConPTY), WhatsApp siguiendo una de ellas y la vista de terminal (xterm.js, CodeMirror) |
 | [`internal/voice`](../internal/voice) · [`internal/desktop`](../internal/desktop) | whisper.cpp, edge-tts, la barra flotante (WebView2) y voz con tecla |
 | [`internal/gmail`](../internal/gmail) · [`internal/connections`](../internal/connections) | Gmail multicuenta y config MCP por cuenta |
@@ -232,6 +253,9 @@ Go puro, sin cgo: SQLite es [modernc.org/sqlite](https://modernc.org/sqlite) y e
 
 ```powershell
 go test ./...
+
+# La ventana en un navegador real (Edge), con terminales reales y datos desechables
+cd web; npm test
 
 # De punta a punta contra Claude Code real (cuesta un poco)
 $env:MARK_SMOKE = "1"; $env:MARK_SMOKE_CONFIG_DIR = "$HOME\.claude-personal"

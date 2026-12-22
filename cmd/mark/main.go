@@ -5,6 +5,10 @@
 //	mark secret set|get-names|delete NAME manage encrypted secrets
 //	mark gmail-auth ALIAS                 connect a Gmail account
 //	mark console                          Mark's window: banner, status and live activity
+//	mark restart                          restart Mark; its terminals go on
+//	mark update                           build Mark from its source, install it and restart
+//	mark check                            whether Mark could start with its config
+//	mark terminals, mark watch            processes Mark starts for itself (internal)
 //	mark hook pre-tool-use                Claude Code hook: keeps Claude off credentials (internal)
 package main
 
@@ -19,12 +23,14 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -46,6 +52,7 @@ import (
 	"mark/internal/projects"
 	"mark/internal/qrpage"
 	"mark/internal/secret"
+	"mark/internal/selfupdate"
 	"mark/internal/store"
 	"mark/internal/term"
 	"mark/internal/termlink"
@@ -67,6 +74,10 @@ func main() {
 	terminal := fs.Bool("terminal", false, "console: show the terminal view instead of the window")
 	_ = fs.Parse(args)
 
+	if sub == "asker" { // asks consoles who reads the keyboard; its output is the answers
+		term.ServeAsker(os.Stdin, os.Stdout)
+		return
+	}
 	level := slog.LevelInfo
 	if *debug {
 		level = slog.LevelDebug
@@ -90,11 +101,19 @@ func main() {
 		err = gmailAuth(*configPath, fs.Args())
 	case "console":
 		err = runConsole(*configPath, *terminal)
+	case "terminals":
+		err = runTerminals(*configPath)
+	case "watch":
+		err = runWatch(*configPath)
+	case "check":
+		err = runCheck(*configPath)
+	case "restart", "update":
+		err = runSelf(*configPath, sub)
 	case "hook":
 		runHook(*configPath, fs.Args())
 		return
 	default:
-		err = fmt.Errorf("unknown command %q (commands: console, totp-setup, secret, gmail-auth, hook)", sub)
+		err = fmt.Errorf("unknown command %q (commands: console, restart, update, check, totp-setup, secret, gmail-auth, hook)", sub)
 	}
 	if err != nil {
 		log.Error("mark stopped", "err", err)
@@ -167,12 +186,13 @@ func run(configPath string, log *slog.Logger) error {
 		style = string(raw)
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	sigCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	ctx, cancel := context.WithCancel(ctx)
+	ctx, cancel := context.WithCancel(sigCtx)
 	defer cancel()
+	var closing atomic.Bool // on purpose: the terminals end too
 	// The window closing stops Mark for good: the flag keeps the supervisor from restarting it.
-	shutdown := func() { _ = os.WriteFile(console.StopFlag(), nil, 0o600); cancel() }
+	shutdown := func() { closing.Store(true); _ = os.WriteFile(console.StopFlag(), nil, 0o600); cancel() }
 
 	mcpSrv, err := mcpserver.Listen(log)
 	if err != nil {
@@ -259,6 +279,11 @@ func run(configPath string, log *slog.Logger) error {
 	}, projects.Exec, log)
 	projectIndex.Start(ctx)
 	deps.Projects = projectIndex
+	me, err := itself(cfg)
+	if err != nil {
+		return err
+	}
+	deps.Self = &selfHost{Mark: me, cfg: cfg, stop: cancel}
 	v := cfg.Voice
 	tr, err := voice.NewTranscriber(v.WhisperCLI, v.WhisperModel, v.Language, v.FFmpeg)
 	if err != nil {
@@ -319,15 +344,33 @@ func run(configPath string, log *slog.Logger) error {
 		os.WriteFile(p, []byte(shellClaudeSettings(exe, hookArgs, cfg.Permissions.Timeout)), 0o600) == nil {
 		terms.Env = append(terms.Env, "MARK_CLAUDE_SETTINGS="+p)
 	}
-	defer terms.CloseAll()
+	terms.Host = hostTerminals(cfg)
+	terms.Asker = func() *exec.Cmd { return exec.Command(exe, "asker") }
+	// Closing Mark ends its terminals. Restarting it, or a failure, leaves them
+	// in their host for the next one.
+	defer func() {
+		if closing.Load() || sigCtx.Err() != nil {
+			terms.CloseAll()
+		} else {
+			terms.Detach()
+		}
+	}()
+	kept := terms.Reattach()
 	claudeTerms := &claudeTerminals{cfg: cfg, terms: terms, runner: runner, br: br, log: log,
 		settings: terminalHookSettings(exe, hookArgs, cfg.Permissions.Timeout), gitEnv: gitguard.Env(os.Environ(), hooksDir)}
 	link := &termlink.Link{Terms: terms, Say: br.Say, Approve: br.ApproveTerminal, ProgressEvery: cfg.Chat.ProgressInterval, Log: log,
 		ConfigDir: func(account string) string { a, _ := cfg.Account(account); return a.ConfigDir }}
 	br.SetTerminals(link)
+	for _, t := range kept {
+		if t.Remote != "" { // WhatsApp was following it
+			if _, err := link.Attach(t.ID); err != nil {
+				log.Warn("terminal not followed again", "id", t.ID, "err", err)
+			}
+		}
+	}
 	if err := startWindow(ctx, windowDeps{cfg: cfg, store: st, bridge: br, desk: desk, tr: tr, sp: sp, vault: vault,
 		wa: waState, mcpURL: mcpSrv.URL(), started: time.Now(), log: log, shutdown: shutdown, delegates: delegates,
-		terms: terms, claude: claudeTerms.open, hook: link.HandleHook, follow: func(id string, on bool) {
+		terms: terms, build: selfupdate.Version(exe), claude: claudeTerms.open, hook: link.HandleHook, follow: func(id string, on bool) {
 			if !on {
 				id = ""
 			}
@@ -340,6 +383,18 @@ func run(configPath string, log *slog.Logger) error {
 	if err := client.Start(ctx, br.HandleIncoming, br.Announce); err != nil {
 		return err
 	}
+	go func() {
+		st, ok := me.TakeResume(ctx)
+		if !ok {
+			return
+		}
+		for end := time.Now().Add(time.Minute); time.Now().Before(end); time.Sleep(time.Second) {
+			if s, _ := waState.get(); s == "connected" || ctx.Err() != nil {
+				break
+			}
+		}
+		br.Resumed(st)
+	}()
 	log.Info("mark is running", "owner", cfg.OwnerPhone, "data_dir", cfg.DataDir)
 
 	<-ctx.Done()

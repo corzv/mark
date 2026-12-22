@@ -61,6 +61,14 @@ var Builtins = []Rule{
 		`\brailway\s+(down|delete)\b`, `\bgh\s+repo\s+delete\b`,
 		`\b(npm|pnpm|yarn|bun)\s+publish\b`,
 	}, "|")},
+	// Mark installs itself through update_mark, which shows what goes in; the
+	// same by hand asks for the same.
+	{Tool: shells, Level: TOTP, Reason: "reemplaza a Mark", Match: strings.Join([]string{
+		`(^|[;&|]\s*|[/\\])mark(\.exe)?["']?\s+update\b`,
+		`(^|[;&|]\s*|-file\s+|\b(pwsh|powershell)(\.exe)?["']?\s+)["']?[^\s"';|]*(scripts[/\\]install|stop-mark)\.ps1`,
+	}, "|")},
+	{Tool: `^mcp__mark__update_mark$`, Level: TOTP, Reason: "reemplaza a Mark"},
+	{Tool: `^mcp__mark__set_config$`, Level: Ask, Reason: "cambia la configuración de Mark"},
 	// Merging a PR is free for the owner (asking Mark to merge is the order); people in
 	// the agenda still confirm merges with their own code (grants).
 	{Tool: shells, Match: `\bgit\s+push\b`, Level: Ask, Reason: "publica cambios"},

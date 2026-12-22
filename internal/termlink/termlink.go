@@ -265,7 +265,7 @@ func (l *Link) watchShell(ctx context.Context, f *follow) {
 				in.State == term.StateUnknown && quiet > 2500*time.Millisecond ||
 				in.State == term.StateExited
 			if done {
-				l.Say(commandOutput(f.s.Screen(), cmd))
+				l.Say(commandOutput(f.s.Screen(), cmd, f.s.BarePrompt()))
 				break
 			}
 			if !warned && time.Since(start) > 30*time.Second {
@@ -277,8 +277,8 @@ func (l *Link) watchShell(ctx context.Context, f *follow) {
 }
 
 // commandOutput picks from a screen what follows the line where cmd was typed,
-// without the new prompt.
-func commandOutput(screen, cmd string) string {
+// without the new prompt (bare: it shows none).
+func commandOutput(screen, cmd string, bare bool) string {
 	lines := strings.Split(screen, "\n")
 	first := strings.TrimSpace(strings.SplitN(cmd, "\n", 2)[0])
 	from := -1
@@ -292,7 +292,7 @@ func commandOutput(screen, cmd string) string {
 		from = max(0, len(lines)-30)
 	}
 	out := lines[from:]
-	if n := len(out); n > 0 {
+	if n := len(out); n > 0 && !bare {
 		out = out[:n-1] // the prompt that came back
 	}
 	text := strings.TrimRight(strings.Join(out, "\n"), "\n ")
