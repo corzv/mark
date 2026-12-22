@@ -499,6 +499,9 @@ func (p Project) String() string {
 	for _, l := range p.Local {
 		sb.WriteString("\n  local folder: " + l)
 	}
+	if n := len(p.Vercel) + len(p.Railway); n > 1 {
+		fmt.Fprintf(&sb, "\n  this repo deploys to %d places (listed below): a merge goes to all of them; approve, follow and report every one", n)
+	}
 	for _, v := range p.Vercel {
 		fmt.Fprintf(&sb, "\n  Vercel %s/%s", v.Team, v.Name)
 		if v.Root != "" {

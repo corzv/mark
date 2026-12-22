@@ -2,6 +2,7 @@ package bridge
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -269,7 +270,7 @@ func (b *Bridge) startDelegateLocked(p store.Person) (*dsession, []string, error
 		SessionID:            sid,
 		ConfigDir:            b.defaultAccountDir(),
 		WorkDir:              workDir,
-		SystemPrompt:         prompts.Delegate(b.cfg.OwnerName, p.Name, describeAccess(set, conns, b.grantsEnv().Owner), b.cfg.TeamNotes) + githubLine(p),
+		SystemPrompt:         prompts.Delegate(b.cfg.OwnerName, b.grantsEnv().Owner.GitHub, p.Name, describeAccess(set, conns, b.grantsEnv().Owner), b.cfg.TeamNotes) + githubLine(p),
 		Model:                b.cfg.Claude.Model,
 		MCPConfig:            mcpConfig,
 		PermissionPromptTool: mcpserver.ApproveTool,
@@ -515,6 +516,24 @@ func (b *Bridge) endDelegate(s *dsession, status string) {
 // in the thread (a run per request, each message in contact_messages), where
 // the owner reads it without it crowding their own session.
 func (b *Bridge) mirror(store.Person, bool, string) {}
+
+// noteDelegate leaves a step of Mark's own in the person's current turn, as a
+// line of its trace in the thread (a confirmation with their code, for one),
+// instead of writing to the owner's WhatsApp.
+func (b *Bridge) noteDelegate(p store.Person, kind, text string) {
+	b.Log.Info("delegate note", "person", p.Name, "kind", kind, "text", text)
+	var runID int64
+	b.dmu.Lock()
+	if s := b.dsess[p.ID]; s != nil {
+		runID = s.runID
+	}
+	b.dmu.Unlock()
+	if runID == 0 {
+		return
+	}
+	in, _ := json.Marshal(map[string]string{"kind": kind, "text": text})
+	_ = b.Store.LogTool(runID, "mark:"+kind, string(in))
+}
 
 // sendToPerson writes to someone in the agenda, split like any chat reply, and
 // mirrors it to the owner.

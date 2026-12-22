@@ -135,7 +135,7 @@ func (b *Bridge) askPersonCode(ctx context.Context, p store.Person, input map[st
 	auth, _ := b.Store.PersonAuth(p.ID)
 	v := b.personVerifier(p.ID)
 	if auth.State == store.AuthActive && v != nil && b.recentCode(p.ID) {
-		b.reply(fmt.Sprintf("ℹ️ *%s* · %s (confirmó con su código hace poco)\n%s", p.Name, reason, detail))
+		b.noteDelegate(p, "code_recent", reason)
 		return true, input, ""
 	}
 	if auth.State != store.AuthActive || v == nil {
@@ -163,7 +163,7 @@ func (b *Bridge) askPersonCode(ctx context.Context, p store.Person, input map[st
 		case code := <-ch:
 			if v.Verify(code) {
 				b.setCodeOK(p.ID, true)
-				b.reply(fmt.Sprintf("ℹ️ *%s* confirmó con su código · %s\n%s", p.Name, reason, detail))
+				b.noteDelegate(p, "code", reason)
 				return true, input, ""
 			}
 			if tries >= maxPersonCodeTries {

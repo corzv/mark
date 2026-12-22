@@ -311,7 +311,7 @@ func (b *Bridge) startProcLocked() ([]string, error) {
 		SessionID:          sessionID,
 		ConfigDir:          acc.ConfigDir,
 		WorkDir:            b.projectDir(),
-		AppendSystemPrompt: b.Style + prompts.Context(b.cfg.OwnerName, b.knownContacts()) + b.githubLogins() + prompts.Shipping(b.cfg.OwnerName, "") + prompts.TeamNotes(b.cfg.OwnerName, b.cfg.TeamNotes),
+		AppendSystemPrompt: b.Style + prompts.Context(b.cfg.OwnerName, b.knownContacts()) + b.githubLogins() + prompts.Shipping(b.cfg.OwnerName, b.grantsEnv().Owner.GitHub, "") + prompts.TeamNotes(b.cfg.OwnerName, b.cfg.TeamNotes),
 		AllowedTools:       b.cfg.Claude.AllowedTools,
 		DisallowedTools:    []string{"AskUserQuestion"}, // replaced by mcp__mark__ask_user
 		Model:              b.cfg.Claude.Model,

@@ -328,7 +328,9 @@ func TestLevels(t *testing.T) {
 	if !<-done {
 		t.Fatal("merge with Sam's code must run")
 	}
-	h.waitMsg(t, "*Sam* confirmó con su código")
+	if strings.Contains(h.msg.all(), "confirmó con su código") {
+		t.Fatal("Sam's confirmations stay in the thread, not in the owner's WhatsApp")
+	}
 	if strings.Contains(h.msg.all(), "Aprobación #") {
 		t.Fatal("Sam's code actions must not ask the owner")
 	}

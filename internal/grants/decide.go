@@ -386,7 +386,7 @@ func decideRailway(args []string) Decision {
 		if strings.HasPrefix(a, "-") {
 			if !strings.Contains(a, "=") && slices.Contains([]string{"-s", "--service", "-e", "--environment", "-p", "--project",
 				"--limit", "-m", "--message", "-w", "--workspace", "--commit", "--name", "-f", "--file", "--var", "--raw-var",
-				"--variables", "--operation-name"}, a) {
+				"--variables", "--operation-name", "-n", "--lines", "--since", "--until", "--filter", "-d", "--deployment"}, a) {
 				i++ // skip its value
 			}
 			continue
@@ -423,6 +423,9 @@ func decideRailway(args []string) Decision {
 		return code("deploy")
 	case "metrics":
 		return free("consulta")
+	case "logs", "log":
+		// Reading a deploy's logs, by its id or not, changes nothing.
+		return free("ver logs")
 	}
 	return decideGeneric("railway", args)
 }
