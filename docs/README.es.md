@@ -23,8 +23,8 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="how-it-works-dark.svg">
-    <img src="how-it-works-light.svg" alt="Cómo funciona Mark: le escribes por WhatsApp o le hablas en la PC; mark maneja una sesión viva de Claude Code en tu PC; cada herramienta pasa por el servidor MCP de mark y la política de aprobación, que te pregunta cuando hace falta" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="how-it-works.es-dark.svg">
+    <img src="how-it-works.es-light.svg" alt="La arquitectura de Mark: tú y tu equipo escriben por WhatsApp, o usas la ventana, la barra flotante o tu voz; el bridge maneja una sesión viva de Claude Code en tu PC; cada herramienta pasa por el servidor MCP Mark y la política, que te pregunta cuando hace falta; las terminales corren en su propio proceso, y cada persona del equipo tiene una sesión aislada con sus permisos" width="100%">
   </picture>
 </p>
 
