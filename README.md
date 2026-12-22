@@ -171,17 +171,21 @@ The window is in English; what Mark writes on WhatsApp is in Spanish.
 
 ### Terminal
 
-A terminal that works by folder, not by project. Each tab is a real Windows pseudo console (ConPTY) drawn with xterm.js, so `claude`, `vim`, `htop` or a build behave as in any terminal.
+A terminal that works by folder, not by project. Each tab is a real Windows pseudo console (ConPTY) drawn with xterm.js, so `claude`, `vim`, `htop` or a build behave as in any terminal. Mark brings Microsoft's current console, as Windows Terminal and VS Code do: the one in Windows drops pastes, `Shift+Enter`, progress and notifications (`MARK_SYSTEM_CONPTY=1` goes back to it).
 
 - **Tabs.** Each one is a card with its folder and git branch, which you can color, pin, rename and drag. After a restart they open again in their folders, with their earlier output above.
-- **One input.** Under the terminal, where the mouse works: click to move the cursor, select, write several lines (`Shift+Enter`), and `Enter` runs it. It suggests from your history as you type (`Tab` or `→` takes it). While a program runs it steps aside and the program has the keyboard; `Ctrl+G` opens it again, which is how you write long prompts to Claude Code. `Ctrl+I` sends what you type to Mark instead.
-- **Files.** *Editor* shows the folder's files, with their git state. Paths printed in the terminal (`src/app.ts:42:7`, `C:\…\main.go`) open on click, at that line, as tabs next to the terminal; `Ctrl+P` finds any file. The editor keeps the file's line endings, saves with `Ctrl+S` and reloads files changed on disk (by Claude, git or a formatter), or warns when you have unsaved edits. Images and documents open in their own app; programs never run from a click.
-- **Blocks.** With shell integration each command is a block with a rule above and how long it took: `Ctrl+↑`/`Ctrl+↓` jump between them, and failed ones show red on the scrollbar. `Ctrl+Shift+F` searches the output.
+- **One input.** Under the terminal, where the mouse works: click to move the cursor, select, write several lines (`Shift+Enter`), and `Enter` runs it. It suggests from your history as you type (`Tab` or `→` takes it). While a command runs you keep writing there: `Enter` leaves the next one in line, where you can see it or remove it, and it runs when the prompt is back; `Ctrl+C` stops what runs. The input steps aside only for a program that is reading the keyboard (vim, a menu, a question), and `Esc` gives it to one that did not ask. Several lines pasted at a prompt wait in the input too. `Ctrl+G` opens it again, which is how you write long prompts to Claude Code. `Ctrl+I` sends what you type to Mark instead.
+- **Files.** *Editor* shows the folder's files, with their git state. Paths printed in the terminal (`src/app.ts:42:7`, `C:\…\main.go`) open on click, at that line, as tabs next to the terminal; `Ctrl+P` finds any file (`name:42` at that line) and `Ctrl+Shift+H` searches inside them. Files dropped on the terminal write their path. The editor keeps the file's line endings, saves with `Ctrl+S` and reloads files changed on disk (by Claude, git or a formatter), or warns when you have unsaved edits. Programs never run from a click.
+- **Open with.** Pictures, PDFs, video and Markdown preview inside Mark; the preview button (`Ctrl+Shift+V`) shows a README in a panel beside its text, as you type. In the settings (`Ctrl+,`) you choose what opens each kind of file, code (Mark's editor, VS Code, Cursor, JetBrains… at the right line) and links (any browser you have), or add an app of your own; *Open with* is also in the menu of every file and link.
+- **Code in color.** Keywords, types, functions, parameters, strings and keys each have their own color, with italics, brackets colored by depth and indent guides, in over 25 languages and in the code blocks of a preview. The settings change the palette (Monokai Pro, Spectrum, Ristretto, Dracula, VS Code) and the type size of code and terminals, each on its own.
+- **Blocks.** With shell integration each command is a block with a rule above and how long it took: `Ctrl+↑`/`Ctrl+↓` jump between them, and failed ones show red on the scrollbar. `Ctrl+Shift+F` searches the output, and a right click copies a command or its output.
+- **It calls you.** A long command that ends, or a program that asks for you, while you look at something else marks its tab and notifies you; progress shows on the tab.
 - **Claude Code in a tab.** *Claude Code here*, in the new-tab menu, starts it on your current account, with Mark's guard and git hooks.
 - **Take it with you.** Press the WhatsApp button in the top bar (or send `/term N`) and Mark writes to you: from then on your messages, voice notes and files go to that terminal. For Claude Code you get its replies and a line per tool from the session's transcript, and while WhatsApp follows it every tool call goes through Mark's policy, so what is risky waits for your *si* or your code as in Mark's own sessions. Claude's multiple-choice questions arrive numbered: answer with `/k 1`. In a shell you get each command's output when the prompt comes back. `/pantalla` shows what the terminal shows; `/term off` gives it back.
-- **Light.** A terminal lives while its tab is open: closing the tab, or Mark, ends it and everything it started (a Windows job, so nothing is left behind even if Mark is killed). Nothing runs in the background on its own.
+- **Independent of Mark.** The consoles live in a small process of their own. Restart Mark, update it, or let it crash: what runs in a terminal goes on, and the tab comes back with everything it printed meanwhile, down to what you were typing.
+- **Light.** A terminal lives while its tab is open: closing the tab, or Mark's window, ends it and everything it started (a Windows job, so nothing is left behind). If Mark stops and does not come back in half an hour, its terminals end too.
 
-Keys: `Ctrl+Shift+T` new tab · `Ctrl+Shift+W` close · `Ctrl+Tab` / `Ctrl+1…9` switch · `Ctrl+B` files panel · `Ctrl+P` open file · `Ctrl+=`/`Ctrl+-` text size · `Ctrl+C` copies with a selection, interrupts without one · `Ctrl+V` pastes.
+Keys: `Ctrl+Shift+T` new tab · `Ctrl+Shift+W` close · `Ctrl+Tab` / `Ctrl+1…9` switch · `Ctrl+B` files panel · `Ctrl+P` or `Ctrl+Shift+O` open file · `Ctrl+Shift+H` search in files · `Ctrl+R` your commands · `Ctrl+,` settings · `Ctrl+=`/`Ctrl+-` text size · `Ctrl+C` copies with a selection, interrupts without one · `Ctrl+V` pastes. While a program runs, its `Ctrl` keys are its own (a setting); `Ctrl+G`, `Ctrl+Tab` and `Ctrl+Shift+…` stay Mark's.
 
 The default shell is PowerShell 7 (then Windows PowerShell); set `terminal.shell` in the config to change it. The view's code is in [`web/`](web): `npm install && npm run build` there after changing it (the build is committed, so `go build` needs no Node).
 
@@ -201,11 +205,27 @@ Screenshots use made-up data.
 
 ### Identity
 
-Mark looks like a terminal that grew up: a pixel wordmark cut from the *ANSI Shadow* figlet font, with its shadow in amber. Inside, it reads like a code editor: neutral greys, dense rows, and text in [Geist and Geist Mono](https://vercel.com/font) (SIL Open Font License, shipped inside the binary). Color carries meaning only: amber for Mark and what is running, green for ready, red for what needs you, cyan for questions. The grainy pictures are drawn live from real numbers. Service logos are the real ones.
+Mark looks like a terminal that grew up: a pixel wordmark cut from the *ANSI Shadow* figlet font, with its shadow in amber. Inside, it reads like a code editor: Monokai Pro's plum greys, dense rows, and text in [Geist and Geist Mono](https://vercel.com/font) (SIL Open Font License, shipped inside the binary). Color carries meaning only: yellow for Mark, what is selected and what is running, green for ready, red for what needs you, cyan for questions. The grainy pictures are drawn live from real numbers. Service logos are the real ones.
 
 The app icon is a keycap with the pixel M, for the key you hold to talk. The 16 and 24 px versions are drawn by hand so the M stays sharp in the taskbar. Files are in [brand/](brand) and [assets/mark.ico](assets/mark.ico).
 
-Mark runs when you log in to Windows, under a supervisor that restarts it if it ever exits. It is not a Windows service on purpose: services have no desktop, so the hotkey, the speakers and browser automation wouldn't work. Logs live in `~/.mark/mark.log` and `~/.mark/supervisor.log`. To stop it, run `~/.mark/bin/stop-mark.ps1`; to start it again, `Start-ScheduledTask -TaskName Mark`.
+Mark runs when you log in to Windows, under a supervisor that restarts it if it ever exits. It is not a Windows service on purpose: services have no desktop, so the hotkey, the speakers and browser automation wouldn't work. Logs live in `~/.mark/mark.log`, `~/.mark/supervisor.log`, `~/.mark/terminals.log` and `~/.mark/update.log`. To stop it, run `~/.mark/bin/stop-mark.ps1`; to start it again, `Start-ScheduledTask -TaskName Mark`.
+
+### Mark changes itself
+
+Ask Mark for a change to itself and it edits its own source, builds it, runs its tests, installs it and restarts, then goes on with the same conversation and tells you how it went. Settings work the same way. From a terminal, Mark's included:
+
+```powershell
+~/.mark/bin/mark.exe update    # build, test, install and restart
+~/.mark/bin/mark.exe restart   # only restart
+```
+
+Both are in the window's palette too (Ctrl+K), and `/restart` works on WhatsApp.
+
+- **Nothing broken gets in.** A build that does not compile, fails a test or can't start with your config is not installed.
+- **It undoes itself.** If the new Mark does not answer after the restart, or dies right away, the previous version (or the previous config) comes back on its own.
+- **It waits.** The restart happens when the running task ends. Your terminals are not touched.
+- **You decide.** Installing a new Mark asks for your authenticator code and shows what goes in; so do the settings that decide who Mark obeys or what it may do. Other settings ask for a yes. People in the agenda have none of these tools.
 
 Every setting is documented in [config.example.yaml](config.example.yaml).
 
@@ -221,6 +241,7 @@ Every setting is documented in [config.example.yaml](config.example.yaml).
 | [`internal/grants`](internal/grants) · [`internal/access`](internal/access) · [`internal/catalog`](internal/catalog) | The team's permissions and levels, and what each connection's tools do |
 | [`internal/guard`](internal/guard) | The hook that keeps Claude off credentials and personal folders |
 | [`internal/gitguard`](internal/gitguard) | Attribution scrubbing and git hooks |
+| [`internal/selfupdate`](internal/selfupdate) | Mark building, installing, restarting and configuring itself, with a way back |
 | [`internal/term`](internal/term) · [`internal/termlink`](internal/termlink) · [`web`](web) | The window's terminals (ConPTY), WhatsApp following one of them, and the terminal view (xterm.js, CodeMirror) |
 | [`internal/voice`](internal/voice) · [`internal/desktop`](internal/desktop) | whisper.cpp, edge-tts, the floating bar (WebView2) and push-to-talk |
 | [`internal/gmail`](internal/gmail) · [`internal/connections`](internal/connections) | Multi-account Gmail and per-account MCP config |
@@ -232,6 +253,9 @@ Pure Go, no cgo: SQLite is [modernc.org/sqlite](https://modernc.org/sqlite) and 
 
 ```powershell
 go test ./...
+
+# The window in a real browser (Edge), with real terminals on throwaway data
+cd web; npm test
 
 # End to end against the real Claude Code (costs a little)
 $env:MARK_SMOKE = "1"; $env:MARK_SMOKE_CONFIG_DIR = "$HOME\.claude-personal"

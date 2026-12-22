@@ -1,0 +1,4 @@
+# Read by bash as is, and binaries.
+*.sh text eol=lf
+*.dll binary
+*.exe binary

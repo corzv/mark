@@ -51,11 +51,14 @@ func TestParseKeys(t *testing.T) {
 
 func TestCommandOutput(t *testing.T) {
 	screen := "PS C:\\x> old\nold out\nPS C:\\x> git status\nOn branch main\nnothing to commit\nPS C:\\x>"
-	got := commandOutput(screen, "git status")
+	got := commandOutput(screen, "git status", false)
 	if got != "```\nOn branch main\nnothing to commit\n```" {
 		t.Fatalf("%q", got)
 	}
-	if got := commandOutput("PS C:\\x> cd y\nPS C:\\y>", "cd y"); !strings.Contains(got, "sin salida") {
+	if got := commandOutput("PS C:\\x> cd y\nPS C:\\y>", "cd y", false); !strings.Contains(got, "sin salida") {
+		t.Fatalf("%q", got)
+	}
+	if got := commandOutput("~\necho a\na", "echo a", true); got != "```\na\n```" {
 		t.Fatalf("%q", got)
 	}
 }

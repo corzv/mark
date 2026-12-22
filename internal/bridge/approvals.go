@@ -12,8 +12,10 @@ import (
 	"mark/internal/claude"
 	"mark/internal/gitguard"
 	"mark/internal/guard"
+	"mark/internal/mcpserver"
 	"mark/internal/pending"
 	"mark/internal/policy"
+	"mark/internal/selfupdate"
 )
 
 const maxBadCodes = 3
@@ -64,12 +66,17 @@ func (b *Bridge) approve(ctx context.Context, tool string, input map[string]any,
 			}
 		}
 	}
+	if tool == mcpserver.SetConfigTool && dec.Level != policy.Deny {
+		if setting, _ := input["setting"].(string); selfupdate.Sensitive(setting) {
+			dec = policy.Decision{Level: policy.TOTP, Reason: "decide a quién obedezco o qué puedo hacer"}
+		}
+	}
 	b.Log.Info("approval", "tool", tool, "level", dec.Level, "reason", dec.Reason)
 	switch dec.Level {
 	case policy.Allow:
 		return true, input, "", false
 	case policy.Deny:
-		notify("error", fmt.Sprintf("⛔ Bloqueé %s (%s).", toolDetail(tool, input), dec.Reason))
+		notify("error", fmt.Sprintf("⛔ Bloqueé %s (%s).", b.selfDetail(tool, input), dec.Reason))
 		return false, nil, "Blocked by the owner's policy: " + dec.Reason + ". Do not retry it another way.", false
 	}
 	needTOTP := dec.Level == policy.TOTP
@@ -82,7 +89,7 @@ func (b *Bridge) approve(ctx context.Context, tool string, input map[string]any,
 	// the same work don't ask again. Not when the session read outside content:
 	// that content could be what asks for the next step.
 	if needTOTP && !tainted && b.recentCode(ownerCode) {
-		detail := toolDetail(tool, input)
+		detail := b.selfDetail(tool, input)
 		notify("note", "🔓 "+detail+" ("+dec.Reason+"): aprobada con tu código de hace unos minutos.")
 		b.Alerts.Send("Acción crítica aprobada", detail, true)
 		return true, input, "", true
@@ -90,7 +97,7 @@ func (b *Bridge) approve(ctx context.Context, tool string, input map[string]any,
 
 	item := b.pending.Add(&pending.Item{
 		Kind: pending.Approval, NeedTOTP: needTOTP, Tool: tool,
-		Detail: toolDetail(tool, input), Reason: dec.Reason,
+		Detail: b.selfDetail(tool, input), Reason: dec.Reason,
 	})
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "🔐 *Aprobación #%d* · %s\n%s", item.ID, dec.Reason, item.Detail)

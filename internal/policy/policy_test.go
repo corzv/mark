@@ -19,6 +19,14 @@ func TestEvaluate(t *testing.T) {
 		want  Level
 	}{
 		{"Bash", map[string]any{"command": "go test ./..."}, Allow},
+		{"mcp__mark__update_mark", map[string]any{}, TOTP},
+		{"mcp__mark__set_config", map[string]any{"setting": "terminal.shell"}, Ask},
+		{"PowerShell", map[string]any{"command": `.\scripts\install.ps1`}, TOTP},
+		{"Bash", map[string]any{"command": "cd x && pwsh -NoProfile -File scripts/install.ps1"}, TOTP},
+		{"PowerShell", map[string]any{"command": `& "$HOME\.mark\bin\mark.exe" update`}, TOTP},
+		{"Bash", map[string]any{"command": "go run ./cmd/mark update"}, TOTP},
+		{"Bash", map[string]any{"command": "cat scripts/install.ps1"}, Allow},
+		{"Bash", map[string]any{"command": "git commit -m 'docs: mark update'"}, Allow},
 		{"Bash", map[string]any{"command": "rm -rf node_modules"}, TOTP},
 		{"Bash", map[string]any{"command": "rm file.txt"}, Allow},
 		{"Bash", map[string]any{"command": "git push origin main"}, Ask},

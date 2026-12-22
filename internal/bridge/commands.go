@@ -28,6 +28,7 @@ const helpText = `*Comandos*
 /suspend NOMBRE|todos · /resume NOMBRE · /cut CONEXIÓN · /catalog
 /term [N|off] · ver las terminales de la ventana, seguir una desde aquí o soltarla
 /k TECLAS · teclas para la terminal que sigues (/k 1, /k esc) · /pantalla [N] · lo que muestra
+/restart · me reinicio (tus terminales siguen)
 /help · esta ayuda
 
 Aprobaciones: responde *si*/*no*, o tu código de 6 dígitos en las críticas. Con varias abiertas: *si 3*.
@@ -109,6 +110,12 @@ func (b *Bridge) runCommand(say func(string), text string) {
 		b.keysCommand(say, args)
 	case "/pantalla", "/screen":
 		b.screenCommand(say, args)
+	case "/restart":
+		if err := b.Restart("restart", nil); err != nil {
+			say("⚠️ No puedo reiniciarme: " + err.Error())
+			return
+		}
+		say("🔄 Me reinicio en cuanto termine lo que está en curso. Tus terminales siguen abiertas.")
 	case "/env":
 		say("Le pasé a tu sesión los nombres de las variables; los valores se quedan con Mark.")
 		go b.ownerEnv(text, originBar)

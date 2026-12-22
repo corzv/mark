@@ -119,6 +119,8 @@ type Deps struct {
 	GrantsEnv func() grants.Env
 	// Projects is the map of projects behind find_project (nil: no index).
 	Projects ProjectIndex
+	// Self changes and restarts Mark (nil: it can't).
+	Self Self
 }
 
 const (
@@ -172,6 +174,8 @@ type Bridge struct {
 	badCodes   int
 	totpActive *totp.Verifier
 	staleSeen  int
+	change     *selfChange // to Mark itself, waiting for a restart (self.go)
+	selfMu     sync.Mutex  // held while a new Mark is built
 
 	// Sessions of people in the agenda (delegates.go).
 	dmu   sync.Mutex

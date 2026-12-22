@@ -6,6 +6,7 @@ $dir = Join-Path $HOME ".mark"
 $exe = Join-Path $dir "bin\mark.exe"
 $log = Join-Path $dir "mark.log"
 $stopFlag = Join-Path $dir "stop"
+$restartFlag = Join-Path $dir "restart" # Mark, or its updater, wants it started now
 $supLog = Join-Path $dir "supervisor.log"
 
 $mutex = New-Object System.Threading.Mutex($false, "Local\MarkSupervisor")
@@ -13,7 +14,7 @@ if (-not $mutex.WaitOne(0)) {
     Write-Host "Mark supervisor is already running."
     exit 0
 }
-Remove-Item $stopFlag -ErrorAction SilentlyContinue
+Remove-Item $stopFlag, $restartFlag -ErrorAction SilentlyContinue
 
 # Open Mark's window once per logon. markw.exe has no console, so no terminal opens.
 if ($env:MARK_NO_CONSOLE -ne "1") {
@@ -36,8 +37,14 @@ try {
         }
         if (((Get-Date) - $started).TotalMinutes -gt 10) { $delay = 5 } # it ran fine for a while
         Add-Content $supLog "$(Get-Date -Format s) mark exited (code $($p.ExitCode)); restarting in $delay s"
-        Start-Sleep -Seconds $delay
-        $delay = [Math]::Min($delay * 2, 300)
+        $until = (Get-Date).AddSeconds($delay)
+        while ((Get-Date) -lt $until -and -not (Test-Path $restartFlag) -and -not (Test-Path $stopFlag)) { Start-Sleep -Milliseconds 200 }
+        if (Test-Path $stopFlag) { # the window closed meanwhile
+            Add-Content $supLog "$(Get-Date -Format s) stopped on request"
+            break
+        }
+        if (Test-Path $restartFlag) { Remove-Item $restartFlag -ErrorAction SilentlyContinue; $delay = 5 }
+        else { $delay = [Math]::Min($delay * 2, 300) }
     }
 }
 finally {

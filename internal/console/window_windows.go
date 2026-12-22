@@ -97,6 +97,7 @@ type window struct {
 	web     *edge.Chromium
 	current string // the URL being shown, "" while waiting for Mark
 	started bool
+	downAt  time.Time // since when Mark does not answer
 }
 
 var theWindow *window
@@ -106,7 +107,7 @@ var theWindow *window
 //go:embed icon.png
 var icon []byte
 
-var waitingHTML = `<!doctype html><html><body style="margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0b0a09;color:#eeebe5;font:13px 'Cascadia Mono',Consolas,monospace">
+var waitingHTML = `<!doctype html><html><body style="margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#19181a;color:#fcfcfa;font:13px 'Cascadia Mono',Consolas,monospace">
 <style>@keyframes glow{50%{opacity:.55}}</style>
 <img src="data:image/png;base64,` + base64.StdEncoding.EncodeToString(icon) + `" width="96" height="96" alt="Mark" style="image-rendering:pixelated;animation:glow 1.6s ease-in-out infinite">
 <div style="margin-top:22px;letter-spacing:.04em">Starting Mark…</div>
@@ -157,7 +158,7 @@ func (w *window) create() error {
 	_ = windows.GetModuleHandleEx(0, nil, &inst)
 	cls, _ := windows.UTF16PtrFromString(className)
 	cursor, _, _ := procLoadCursor.Call(0, 32512)
-	bg, _, _ := windows.NewLazySystemDLL("gdi32.dll").NewProc("CreateSolidBrush").Call(0x000c0b0b)
+	bg, _, _ := windows.NewLazySystemDLL("gdi32.dll").NewProc("CreateSolidBrush").Call(0x001a1819)
 	wc := wndClassEx{WndProc: windows.NewCallback(wndProc), Instance: inst, ClassName: cls, Cursor: windows.Handle(cursor), Background: windows.Handle(bg),
 		Icon: appIcon(inst, 11, 96), IconSm: appIcon(inst, 49, 96)}
 	wc.Size = uint32(unsafe.Sizeof(wc))
@@ -183,7 +184,7 @@ func (w *window) create() error {
 	w.hwnd = hwnd
 	w.setIcons()
 	dark := uint32(1)
-	caption := uint32(0x00100e0e) // #0e0e10, the page's title bar
+	caption := uint32(0x00221f22) // #221f22, the page's title bar
 	procDwmSetAttribute.Call(hwnd, 20, uintptr(unsafe.Pointer(&dark)), 4)
 	procDwmSetAttribute.Call(hwnd, 35, uintptr(unsafe.Pointer(&caption)), 4)
 	procDwmSetAttribute.Call(hwnd, 34, uintptr(unsafe.Pointer(&caption)), 4)
@@ -201,9 +202,12 @@ func (w *window) create() error {
 	w.web = web
 	if c := web.GetController(); c != nil {
 		if c2 := c.GetICoreWebView2Controller2(); c2 != nil {
-			_ = c2.PutDefaultBackgroundColor(edge.COREWEBVIEW2_COLOR{A: 255, R: 0x0b, G: 0x0b, B: 0x0c})
+			_ = c2.PutDefaultBackgroundColor(edge.COREWEBVIEW2_COLOR{A: 255, R: 0x19, G: 0x18, B: 0x1a})
 		}
 	}
+	// "Paste" in the terminal's menu reads the clipboard: the page is Mark's own,
+	// so WebView2 needs no question about it.
+	web.SetPermission(edge.CoreWebView2PermissionKindClipboardRead, edge.CoreWebView2PermissionStateAllow)
 	if s, err := web.GetSettings(); err == nil {
 		_ = s.PutAreDevToolsEnabled(false)
 		_ = s.PutIsStatusBarEnabled(false)
@@ -215,8 +219,8 @@ func (w *window) create() error {
 	// can't bring it there).
 	web.MessageCallback = func(msg string) {
 		var m struct {
-			Open   string `json:"open"`
-			Reveal string `json:"reveal"`
+			Open   *ui.Target `json:"open"`
+			Reveal string     `json:"reveal"`
 		}
 		if json.Unmarshal([]byte(msg), &m) != nil {
 			return
@@ -227,8 +231,8 @@ func (w *window) create() error {
 			}
 			return
 		}
-		if p, err := ui.OpenableFile(m.Open); m.Open != "" && err == nil {
-			_ = ui.OpenLocal(p)
+		if m.Open != nil {
+			_ = ui.OpenTarget(w.cfg.DataDir, *m.Open)
 		}
 	}
 	web.Resize()
@@ -244,6 +248,18 @@ func (w *window) connect() {
 	url := ""
 	if err == nil && processAlive(info.PID) && reachable(info.URL) {
 		url = info.URL + "/?t=" + info.Token
+	}
+	if url != "" {
+		w.downAt = time.Time{}
+	} else if w.current != "" {
+		// Mark is restarting: it comes back at the same address, and the page,
+		// with what is open and half typed in it, waits.
+		if w.downAt.IsZero() {
+			w.downAt = time.Now()
+		}
+		if time.Since(w.downAt) < time.Minute {
+			return
+		}
 	}
 	if w.started && url == w.current {
 		return

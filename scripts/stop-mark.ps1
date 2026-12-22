@@ -1,4 +1,5 @@
-# Stops Mark on purpose (the supervisor won't restart it). Start again with:
+# Stops Mark on purpose (the supervisor won't restart it). Its terminals live in
+# a process of their own and wait for it half an hour. Start again with:
 #   Start-ScheduledTask -TaskName Mark
 $dir = Join-Path $HOME ".mark"
 New-Item -ItemType File -Force (Join-Path $dir "stop") | Out-Null

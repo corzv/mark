@@ -14,6 +14,7 @@ import (
 	"golang.org/x/sys/windows"
 
 	"mark/internal/config"
+	"mark/internal/term"
 	"mark/internal/ui"
 )
 
@@ -34,6 +35,21 @@ func markUp(cfg *config.Config) (ui.Info, bool) {
 	return info, err == nil && processAlive(info.PID) && reachable(info.URL)
 }
 
+// Up is the PID of the Mark that answers.
+func Up(cfg *config.Config) (int, bool) {
+	info, ok := markUp(cfg)
+	return info.PID, ok
+}
+
+// Alive reports whether a process runs.
+func Alive(pid int) bool { return processAlive(pid) }
+
+// Start starts Mark: its supervisor does if it is waiting to, or its task.
+func Start(cfg *config.Config) {
+	_ = os.WriteFile(RestartFlag(), nil, 0o600)
+	startMark(cfg)
+}
+
 // startMark starts Mark if it is not running. The scheduled task runs the
 // supervisor (it ignores the request while one already runs); without the task,
 // as in a development build, it starts this executable directly.
@@ -49,6 +65,10 @@ func startMark(cfg *config.Config) {
 		return
 	}
 	exe = filepath.Join(filepath.Dir(exe), "mark.exe") // the window may run from markw.exe
+	if _, err := os.Stat(exe); err != nil {
+		home, _ := config.HomeDir() // the watcher of an update runs from a copy
+		exe = filepath.Join(home, "bin", "mark.exe")
+	}
 	args := []string{}
 	if p := cfg.Path(); p != "" {
 		args = append(args, "-config", p)
@@ -70,6 +90,7 @@ func startMark(cfg *config.Config) {
 // and kills the process tree if it is still there.
 func stopMark(cfg *config.Config) {
 	_ = os.WriteFile(StopFlag(), nil, 0o600) // the supervisor must not bring it back
+	defer term.StopHost(cfg.DataDir)         // Mark ends its terminals; this is for when it was not there
 	info, err := ui.ReadInfo(cfg.DataDir)
 	if err != nil || !processAlive(info.PID) {
 		return

@@ -2,8 +2,9 @@
 // pseudo consoles, which the window draws (xterm.js over a websocket) and Mark
 // itself can type into, so a session started at the desk can go on from WhatsApp.
 //
-// A terminal lives while its tab is open: closing the tab, or Mark, kills it and
-// everything it started. Nothing keeps running in the background on its own.
+// A terminal lives while its tab is open: closing the tab, or Mark's window,
+// kills it and everything it started. Restarting Mark does not: the consoles
+// live in a process of their own (host.go) and Mark takes them up again.
 package term
 
 import (
@@ -15,6 +16,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -46,14 +48,19 @@ const (
 
 // Info describes a terminal for the window and for WhatsApp.
 type Info struct {
-	ID       string    `json:"id"`
-	Title    string    `json:"title"`
-	Kind     string    `json:"kind"` // shell | claude
-	Shell    string    `json:"shell,omitempty"`
-	Cwd      string    `json:"cwd"`
-	State    State     `json:"state"`
-	ExitCode int       `json:"exitCode"`
-	Started  time.Time `json:"started"`
+	ID       string `json:"id"`
+	Title    string `json:"title"`
+	Kind     string `json:"kind"` // shell | claude
+	Shell    string `json:"shell,omitempty"`
+	Cwd      string `json:"cwd"`
+	State    State  `json:"state"`
+	ExitCode int    `json:"exitCode"`
+	// Reading: what runs is waiting for keys, not only taking its time.
+	Reading bool `json:"reading,omitempty"`
+	// Prompts counts the times the shell came back to its prompt: a command that
+	// ends before anyone sees it run still shows.
+	Prompts int       `json:"prompts"`
+	Started time.Time `json:"started"`
 	// LastOutput is when the terminal last printed something.
 	LastOutput time.Time `json:"lastOutput"`
 	// Claude is the Claude Code session id when Kind is claude.
@@ -119,6 +126,12 @@ type Manager struct {
 	Log    *slog.Logger
 	// OnChange, if set, hears every event of every terminal (WhatsApp follows them).
 	OnChange func(Event)
+	// Host starts the process the consoles live in, apart from Mark (nil: they
+	// live in this one, and end with it).
+	Host Host
+	// Asker starts the process that asks consoles who reads the keyboard (nil: a
+	// question left on the screen is the only hint).
+	Asker Asker
 	// Env is added to every terminal's environment (MARK_CLAUDE_SETTINGS…).
 	Env []string
 
@@ -128,7 +141,13 @@ type Manager struct {
 	st        state
 	saveTimer *time.Timer
 	restoring bool
+	ask       asker
+	hostAt    []byte // the host's address file, as last read
 }
+
+// ConsoleDir is where Mark's own console goes instead of the data folder (for
+// tests, whose data folder is deleted while the console is still loaded).
+var ConsoleDir string
 
 // NewManager returns a manager; shell is the default shell ("" picks pwsh, then
 // Windows PowerShell).
@@ -141,6 +160,7 @@ func NewManager(dataDir, shell string, log *slog.Logger) *Manager {
 	go func() {
 		for range time.Tick(5 * time.Second) {
 			m.keepOutput()
+			m.keepHost()
 		}
 	}()
 	return m
@@ -156,19 +176,30 @@ type Session struct {
 	in Info
 
 	backlog  []byte
-	key      string // names the output kept for next time
-	prev     []byte // output from before Mark restarted, shown above
-	shown    []byte // what the window draws, as lines (it sends it); kept for next time
+	resized  time.Time // when the console last changed size
+	asked    time.Time // when the console asked where the cursor is; zero once answered
+	nudge    bool      // its bash has yet to notice the new size
+	held     [][]byte  // keys waiting for it to settle
+	runs     int       // counts the times it left the prompt
+	replayed bool      // taking in what it printed before, which starts nothing
+	began    bool      // the shell said the command started
+	bare     bool      // the prompt it waits at shows nothing
+	modes    modes     // what programs turned on, now
+	base     modes     // the same, where the backlog starts
+	viewed   bool      // a window has drawn it already
+	greeted  bool      // the console's own question at the start was answered
+	key      string    // names the output kept for next time
+	prev     []byte    // output from before Mark restarted, shown above
+	shown    []byte    // what the window draws, as lines (it sends it); kept for next time
 	shownSeq int
 	savedSeq int    // the shownSeq kept on disk
 	carry    []byte // an unfinished OSC sequence from the last read
 	// screen is a copy of what the terminal shows, so Mark can read it (WhatsApp's
 	// /pantalla) without the window.
-	screen  vt10x.Terminal
-	partial []byte // the start of a UTF-8 rune the screen has not taken yet
-	subs    map[chan Msg]struct{}
-	closed  bool
-	done    chan struct{}
+	screen *mirror
+	subs   map[chan Msg]struct{}
+	closed bool
+	done   chan struct{}
 }
 
 // Create starts a terminal.
@@ -211,7 +242,7 @@ func (m *Manager) Create(spec Spec) (*Session, error) {
 	}
 	env = append(env, m.Env...)
 	env = append(env, spec.Env...)
-	p, err := startPTY(argv, cwd, dedupeEnv(env), cols, rows)
+	p, err := m.start(id, argv, cwd, dedupeEnv(env), cols, rows, spec.Prev)
 	if err != nil {
 		return nil, err
 	}
@@ -222,27 +253,43 @@ func (m *Manager) Create(spec Spec) (*Session, error) {
 			title = shellName
 		}
 	}
-	s := &Session{m: m, p: p, subs: map[chan Msg]struct{}{}, done: make(chan struct{}), screen: vt10x.New(vt10x.WithSize(cols, rows)),
+	s := &Session{m: m, p: p, subs: map[chan Msg]struct{}{}, done: make(chan struct{}), screen: newMirror(cols, rows),
 		key: newKey(), prev: spec.Prev,
 		in: Info{ID: id, Title: title, Kind: kind, Shell: shellName, Cwd: cwd, Started: time.Now(), LastOutput: time.Now(),
 			Claude: spec.Claude, Account: spec.Account, ClaudeDir: spec.ClaudeDir, Branch: gitBranch(cwd), Cols: cols, Rows: rows, Color: spec.Color, Pinned: spec.Pinned, Order: m.next * 10}}
 	m.mu.Lock()
 	m.terms[id] = s
 	m.mu.Unlock()
-	go s.read()
-	go func() {
-		<-p.Exited()
-		s.mu.Lock()
-		s.in.State, s.in.ExitCode = StateExited, p.ExitCode()
-		s.mu.Unlock()
-		s.emit("exit")
-	}()
+	s.run()
+	s.note()
 	m.visit(cwd)
 	m.mu.Lock()
 	m.saveLater()
 	m.mu.Unlock()
 	m.Log.Info("terminal opened", "id", id, "kind", kind, "cmd", argv[0], "cwd", cwd)
 	return s, nil
+}
+
+// run follows the console: what it prints, and its end.
+func (s *Session) run() {
+	s.mu.Lock()
+	state := s.in.State
+	if state == StateRunning || state == StateUnknown {
+		s.away() // it may be waiting for keys already (a profile that asks something)
+		s.began = state == StateRunning
+	}
+	s.mu.Unlock()
+	go s.read()
+	if state == StateExited {
+		return
+	}
+	go func() {
+		<-s.p.Exited()
+		s.mu.Lock()
+		s.in.State, s.in.ExitCode = StateExited, s.p.ExitCode()
+		s.mu.Unlock()
+		s.emit("exit")
+	}()
 }
 
 // Get returns an open terminal.
@@ -321,28 +368,128 @@ func (s *Session) Write(b []byte) (int, error) {
 	changed := false
 	if s.in.State == StatePrompt && bytes.ContainsAny(b, "\r\n") {
 		s.in.State, changed = StateRunning, true
+		s.away()
 	}
 	s.mu.Unlock()
 	if changed {
 		s.emit("state")
 	}
+	return len(b), s.typed(b)
+}
+
+// cursorReply is the terminal's answer to "where is the cursor?" (askCursor).
+var cursorReply = regexp.MustCompile(`^\x1b\[\d+;\d+R$`)
+
+const (
+	askCursor = "\x1b[6n"
+	askWho    = "\x1b[c" // the console, as it starts: what terminal is this?
+	replyWho  = "\x1b[?61;4c"
+)
+
+// typed sends keys to the console, at a moment it can take them. While it waits
+// to know where the cursor is, what reaches it gets out of order. And Git Bash
+// notices a new size, which the window sets each time the input comes and goes,
+// at the next key, and drops that key: a harmless one goes first. Keys wait, in
+// order, a moment at most.
+func (s *Session) typed(b []byte) error {
+	if cursorReply.Match(b) {
+		_, err := s.p.Write(b)
+		s.mu.Lock()
+		s.asked = time.Time{}
+		s.mu.Unlock()
+		return err
+	}
+	s.mu.Lock()
+	wait := s.busyFor()
+	if wait <= 0 && len(s.held) == 0 && !s.nudge {
+		s.mu.Unlock()
+		_, err := s.put(b)
+		return err
+	}
+	if len(s.held) == 0 {
+		go s.release()
+	}
+	s.held = append(s.held, append([]byte(nil), b...))
+	s.mu.Unlock()
+	return nil
+}
+
+// busyFor is how long the console may still need. Callers hold s.mu.
+func (s *Session) busyFor() time.Duration {
+	wait := 400*time.Millisecond - time.Since(s.asked)
+	if s.in.Shell == "bash" {
+		wait = max(wait, 120*time.Millisecond-time.Since(s.resized))
+	}
+	return wait
+}
+
+// release types what was held, in order.
+func (s *Session) release() {
+	for {
+		s.mu.Lock()
+		if len(s.held) == 0 || s.closed {
+			s.held = nil
+			s.mu.Unlock()
+			return
+		}
+		b, wait, nudge := s.held[0], s.busyFor(), s.nudge
+		s.nudge = nudge && wait > 0
+		s.mu.Unlock()
+		if wait > 0 {
+			time.Sleep(min(wait, 5*time.Millisecond)) // the answer may come sooner
+			continue
+		}
+		if nudge {
+			_, _ = s.p.Write([]byte{0x1e}) // Ctrl+^, which integration.sh makes silent
+			time.Sleep(30 * time.Millisecond)
+		}
+		_, _ = s.put(b)
+		s.mu.Lock()
+		if len(s.held) > 0 {
+			s.held = s.held[1:] // only now: what comes meanwhile queues behind it
+		}
+		s.mu.Unlock()
+	}
+}
+
+// put writes keys to the console.
+func (s *Session) put(b []byte) (int, error) {
+	if bytes.IndexByte(b, 3) >= 0 { // Ctrl+C
+		s.m.ask.hush()
+	}
 	return s.p.Write(b)
 }
 
 // Paste types text as one bracketed paste, so a multi-line message arrives whole
-// in a shell or in Claude Code instead of running line by line.
+// in a shell or in Claude Code instead of running line by line. An escape in the
+// text could end the paste early and run what follows: it is dropped.
 func (s *Session) Paste(text string) error {
-	text = strings.ReplaceAll(text, "\r\n", "\n")
+	text = strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\x1b", "")
 	if !strings.Contains(text, "\n") {
-		_, err := s.p.Write([]byte(text))
-		return err
+		return s.typed([]byte(text))
 	}
-	_, err := s.p.Write([]byte("\x1b[200~" + strings.ReplaceAll(text, "\n", "\r") + "\x1b[201~"))
-	return err
+	return s.typed([]byte("\x1b[200~" + strings.ReplaceAll(text, "\n", "\r") + "\x1b[201~"))
+}
+
+// ready waits, half a second at most, until the shell reads its line: between
+// showing its prompt and that moment, what arrives is echoed out of place.
+func (s *Session) ready() {
+	for end := time.Now().Add(500 * time.Millisecond); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		s.mu.Lock()
+		at := s.in.State == StatePrompt && s.in.Kind != "claude"
+		s.mu.Unlock()
+		if !at {
+			return
+		}
+		if reading, known := s.m.ask.ask(s.m.Asker, s.p.PID()); reading || !known {
+			return
+		}
+	}
 }
 
 // Submit types text and presses Enter.
 func (s *Session) Submit(text string) error {
+	s.ready()
 	if err := s.Paste(text); err != nil {
 		return err
 	}
@@ -362,7 +509,9 @@ func (s *Session) Resize(cols, rows int) error {
 	same := s.in.Cols == cols && s.in.Rows == rows
 	s.in.Cols, s.in.Rows = cols, rows
 	if !same {
-		s.feedScreen(func() { s.screen.Resize(cols, rows) })
+		s.resized = time.Now()
+		s.nudge = s.in.Shell == "bash" && s.in.State == StatePrompt
+		s.screen.resize(cols, rows)
 	}
 	s.mu.Unlock()
 	if same {
@@ -391,14 +540,20 @@ func (s *Session) SetClaude(id string) {
 	}
 }
 
+// BarePrompt says whether the prompt it waits at shows nothing on the screen
+// (Mark's PowerShell blocks): the last line is then output, not a prompt.
+func (s *Session) BarePrompt() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.bare
+}
+
 // Screen is the text the terminal shows now, without colors, trailing spaces
 // or empty lines at the end.
 func (s *Session) Screen() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var out string
-	s.feedScreen(func() { out = s.screen.String() })
-	lines := strings.Split(out, "\n")
+	lines := strings.Split(s.screen.String(), "\n")
 	for i := range lines {
 		lines[i] = strings.TrimRight(lines[i], " \x00")
 	}
@@ -406,19 +561,6 @@ func (s *Session) Screen() string {
 		lines = lines[:len(lines)-1]
 	}
 	return strings.Join(lines, "\n")
-}
-
-// feedScreen runs f on the screen copy; a sequence it chokes on resets it
-// instead of taking the terminal down. Callers hold s.mu.
-func (s *Session) feedScreen(f func()) {
-	defer func() {
-		if r := recover(); r != nil {
-			s.m.Log.Warn("terminal screen copy reset", "id", s.in.ID, "panic", r)
-			s.screen = vt10x.New(vt10x.WithSize(s.in.Cols, s.in.Rows))
-			s.partial = nil
-		}
-	}()
-	f()
 }
 
 // SetLook changes the tab's color and pin (nil: unchanged).
@@ -436,9 +578,16 @@ func (s *Session) SetLook(color *string, pinned *bool) {
 
 // Reorder sets the tabs' order as the list shows it (ids, top to bottom).
 func (m *Manager) Reorder(ids []string) {
+	var moved []*Session
+	defer func() {
+		for _, s := range moved {
+			s.note()
+		}
+	}()
 	m.mu.Lock()
 	for i, id := range ids {
 		if s := m.terms[id]; s != nil {
+			moved = append(moved, s)
 			s.mu.Lock()
 			s.in.Order = i
 			s.mu.Unlock()
@@ -463,7 +612,7 @@ func (s *Session) Subscribe() ([]byte, <-chan Msg, func()) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	ch := make(chan Msg, 512)
-	backlog := append([]byte(nil), s.backlog...)
+	backlog := append(s.base.sequence(), s.backlog...)
 	if s.closed {
 		close(ch)
 		return backlog, ch, func() {}
@@ -477,6 +626,16 @@ func (s *Session) Subscribe() ([]byte, <-chan Msg, func()) {
 		}
 		s.mu.Unlock()
 	}
+}
+
+// View says whether a window drew this terminal before, and marks it drawn. Its
+// output then holds questions (colors, cursor, keyboard) that were answered
+// back then: answering them again would type junk into what runs now.
+func (s *Session) View() (again bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	again, s.viewed = s.viewed, true
+	return again
 }
 
 // SetShown records what the window draws for this terminal, as plain lines
@@ -505,9 +664,28 @@ func (s *Session) Tail(n int) []byte {
 	return append([]byte(nil), s.backlog[len(s.backlog)-n:]...)
 }
 
+// keepUp waits, a moment at most, for a viewer with a lot still to draw. The
+// console's pipe fills meanwhile and the program printing waits, as in any
+// terminal; without it a big log would throw the viewer out to start over.
+func (s *Session) keepUp() {
+	for i := 0; i < 400; i++ {
+		s.mu.Lock()
+		behind := false
+		for ch := range s.subs {
+			behind = behind || len(ch) > cap(ch)/2
+		}
+		s.mu.Unlock()
+		if !behind {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
 func (s *Session) read() {
 	buf := make([]byte, 32<<10)
 	for {
+		s.keepUp()
 		n, err := s.p.Read(buf)
 		if n > 0 {
 			s.output(append([]byte(nil), buf[:n]...))
@@ -524,23 +702,38 @@ func (s *Session) output(data []byte) {
 	s.mu.Lock()
 
 	s.in.LastOutput = time.Now()
+	// The console asks the terminal who it is as it starts, and holds the
+	// program until it knows. The window may not be there yet: Mark answers.
+	if !s.greeted && len(s.backlog) < 4096 {
+		if i := bytes.Index(data, []byte(askWho)); i >= 0 {
+			s.greeted = true
+			data = append(append([]byte(nil), data[:i]...), data[i+len(askWho):]...)
+			go func() { _, _ = s.p.Write([]byte(replyWho)) }()
+		}
+	}
+	// It asks where the cursor is too, and waits. The window answers; with none,
+	// Mark does, and the question is not left for a window to answer later.
+	mine := false
+	if bytes.Contains(data, []byte(askCursor)) {
+		s.asked = time.Now()
+		if mine = len(s.subs) == 0; mine {
+			data = bytes.ReplaceAll(data, []byte(askCursor), nil)
+		}
+	}
+	s.modes.feed(data)
 	s.backlog = append(s.backlog, data...)
 	if len(s.backlog) > backlogSize {
-		cut := len(s.backlog) - backlogSize
-		// Start the kept part at a line so a viewer doesn't begin inside an escape sequence.
-		if i := bytes.IndexByte(s.backlog[cut:], '\n'); i >= 0 && i < 4096 {
-			cut += i + 1
-		}
+		cut := cutAt(s.backlog)
+		s.base.feed(s.backlog[:cut])
 		s.backlog = append([]byte(nil), s.backlog[cut:]...)
 	}
-	s.feedScreen(func() {
-		buf := append(s.partial, data...)
-		n, _ := s.screen.Write(buf)
-		s.partial = append([]byte(nil), buf[n:]...)
-		if len(s.partial) > 8 {
-			s.partial = nil
-		}
-	})
+	if !s.screen.feed(data) {
+		s.m.Log.Warn("terminal screen copy reset", "id", s.in.ID)
+	}
+	if mine {
+		row, col := s.screen.cursor()
+		go func() { _ = s.typed([]byte(fmt.Sprintf("\x1b[%d;%dR", row, col))) }()
+	}
 	events := s.scanOSC(data)
 	for ch := range s.subs {
 		select {
@@ -554,6 +747,16 @@ func (s *Session) output(data []byte) {
 	for _, e := range events {
 		s.emit(e)
 	}
+}
+
+// cutAt is where to start the part of a backlog that is kept: at a line, so a
+// viewer doesn't begin inside an escape sequence.
+func cutAt(backlog []byte) int {
+	cut := len(backlog) - backlogSize
+	if i := bytes.IndexByte(backlog[cut:], '\n'); i >= 0 && i < 4096 {
+		cut += i + 1
+	}
+	return cut
 }
 
 // scanOSC follows the shell-integration marks in the output: OSC 7 (folder),
@@ -626,10 +829,13 @@ func (s *Session) applyOSC(seq string) string {
 			// Back at the prompt: a checkout may have changed the branch.
 			b := s.in.Branch
 			if mark != "B" {
+				s.bare = mark == "P"
 				s.in.Branch = gitBranch(s.in.Cwd)
 			}
 			if s.in.State != StatePrompt {
 				s.in.State = StatePrompt
+				s.in.Reading = false
+				s.in.Prompts++
 				return "state"
 			}
 			if s.in.Branch != b {
@@ -638,8 +844,11 @@ func (s *Session) applyOSC(seq string) string {
 		case "C":
 			if s.in.State != StateRunning {
 				s.in.State = StateRunning
+				s.away()
+				s.began = true
 				return "state"
 			}
+			s.began = true
 		}
 	case "1337":
 		// OSC 1337;MarkAccount=<name>;<dir>: the tab's Claude account, from
@@ -681,6 +890,7 @@ func (s *Session) emit(typ string) {
 		s.m.saveLater()
 		s.m.mu.Unlock()
 	}
+	s.note()
 	if f := s.m.OnChange; f != nil {
 		f(ev)
 	}
@@ -766,3 +976,5 @@ func gitBranch(dir string) string {
 	}
 	return ""
 }
+
+func newScreen(cols, rows int) vt10x.Terminal { return vt10x.New(vt10x.WithSize(cols, rows)) }

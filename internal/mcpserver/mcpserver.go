@@ -34,6 +34,7 @@ var SafeTools = []string{
 	"mcp__mark__show_on_screen", "mcp__mark__list_secrets", "mcp__mark__write_secret_env",
 	"mcp__mark__gmail_search", "mcp__mark__gmail_read", "mcp__mark__gmail_draft",
 	"mcp__mark__notes_list", "mcp__mark__notes_add", "mcp__mark__notes_done", FindProjectTool, EnvTool, SetEnvTool,
+	"mcp__mark__read_config", RestartTool,
 }
 
 // SetEnvTool stores the variables someone pasted with /env (values Mark holds; Claude never sees them).
@@ -433,6 +434,10 @@ func (s *Server) Serve(host Host, mail Mail) {
 	}
 	if e, ok := host.(EnvSetter); ok {
 		addSetEnv(server, e.SetEnv)
+	}
+
+	if m, ok := host.(Self); ok {
+		addSelf(server, m)
 	}
 
 	mcp.AddTool(server, &mcp.Tool{

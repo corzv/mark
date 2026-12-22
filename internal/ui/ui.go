@@ -97,7 +97,11 @@ type Server struct {
 	Team    TeamAdmin
 	// Shutdown stops Mark and everything it runs (the window closing, when Mark lives with it).
 	Shutdown func()
-	Log      *slog.Logger
+	// Restart starts Mark again; Update builds and installs a new one first.
+	Restart func(what string) error
+	Update  func(ctx context.Context) error
+	Build   string // names this build, so a page from another one reloads
+	Log     *slog.Logger
 	// Terms are the window's terminals; Claude opens one running Claude Code.
 	Terms  *term.Manager
 	Claude func(term.Spec) (*term.Session, error)
@@ -105,6 +109,8 @@ type Server struct {
 	// its default app (nil: the system's, as Explorer does).
 	Open      func(target string) error
 	OpenLocal func(path string) error
+	// OpenApp starts a program on something (nil: really).
+	OpenApp func(argv []string) error
 	// Hook answers a Claude Code hook from a terminal (`mark hook terminal`).
 	Hook func(ctx context.Context, id string, body []byte) ([]byte, error)
 	// Follow lets WhatsApp follow terminal id, or stops following when on is false.
@@ -115,6 +121,9 @@ type Server struct {
 
 	statusMu sync.Mutex
 	status   map[string]json.RawMessage // terminal id → Claude Code's last status line JSON
+
+	dataDir string
+	prefsMu sync.Mutex
 
 	token string
 	addr  string
@@ -148,8 +157,19 @@ func (s *Server) Start(ctx context.Context, dataDir string) error {
 	if _, err := rand.Read(buf); err != nil {
 		return err
 	}
-	s.token = hex.EncodeToString(buf)
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	s.token, s.dataDir = hex.EncodeToString(buf), dataDir
+	// Where the Mark before this one was, so that a restart does not reload the
+	// page: its file is only there when that one did not close on purpose.
+	var ln net.Listener
+	err := errors.New("no Mark before")
+	if was, werr := ReadInfo(dataDir); werr == nil && len(was.Token) == len(s.token) {
+		if ln, err = net.Listen("tcp", strings.TrimPrefix(was.URL, "http://")); err == nil {
+			s.token = was.Token
+		}
+	}
+	if err != nil {
+		ln, err = net.Listen("tcp", "127.0.0.1:0")
+	}
 	if err != nil {
 		return err
 	}
@@ -175,6 +195,8 @@ func (s *Server) Start(ctx context.Context, dataDir string) error {
 	mux.HandleFunc("DELETE /api/accounts/{name}", s.removeAccount)
 	mux.HandleFunc("POST /api/accounts/{name}/login", s.loginAccount)
 	mux.HandleFunc("POST /api/shutdown", s.shutdown)
+	mux.HandleFunc("POST /api/restart", s.restart)
+	mux.HandleFunc("POST /api/update", s.update)
 	mux.HandleFunc("POST /api/people", s.savePerson)
 	mux.HandleFunc("POST /api/people/{name}/grants", s.setGrants)
 	mux.HandleFunc("POST /api/people/{name}/onboarding", s.onboarding)
@@ -244,7 +266,7 @@ func (s *Server) guard(next http.Handler) http.Handler {
 
 func (s *Server) index(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' ws://"+s.addr)
+	w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; frame-src 'self'; font-src 'self'; connect-src 'self' ws://"+s.addr)
 	_, _ = w.Write(indexHTML)
 }
 
@@ -279,7 +301,7 @@ func (s *Server) state(w http.ResponseWriter, _ *http.Request) {
 	if s.System != nil {
 		system = s.System()
 	}
-	writeJSON(w, map[string]any{"now": time.Now(), "bridge": snapshotEN(s.Bridge.Snapshot()), "system": system, "today": t}, err)
+	writeJSON(w, map[string]any{"now": time.Now(), "bridge": snapshotEN(s.Bridge.Snapshot()), "system": system, "today": t, "build": s.Build}, err)
 }
 
 // icon is the app icon (brand/mark-icon.png), at the heart of the system view.
@@ -559,7 +581,36 @@ func (s *Server) shutdown(w http.ResponseWriter, _ *http.Request) {
 		f.Flush()
 	}
 	s.Log.Info("shutdown requested by the window")
+	_ = os.Remove(InfoPath(s.dataDir))
 	go s.Shutdown()
+}
+
+// restart starts Mark again once it is idle; its terminals go on. After
+// `mark update` put a new one in place, what is "update".
+func (s *Server) restart(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		What string `json:"what"`
+	}
+	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&in)
+	if s.Restart == nil {
+		http.Error(w, "not available", http.StatusNotImplemented)
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true}, s.Restart(in.What))
+}
+
+// update builds Mark from its source, puts it in place and restarts. It answers
+// once the build is in place, or with why it is not.
+func (s *Server) update(w http.ResponseWriter, r *http.Request) {
+	if s.Update == nil {
+		http.Error(w, "not available", http.StatusNotImplemented)
+		return
+	}
+	if err := s.Update(context.WithoutCancel(r.Context())); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true}, nil)
 }
 
 func (s *Server) saveConn(w http.ResponseWriter, r *http.Request) {

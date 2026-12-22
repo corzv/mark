@@ -121,6 +121,7 @@ const helpEN = "*Commands*\n" +
 	"`/suspend NAME|all`, `/resume NAME`, `/cut CONNECTION`, `/catalog`\n" +
 	"`/term [N|off]` lists the window's terminals, follows one on WhatsApp or lets it go\n" +
 	"`/k KEYS` presses keys in the followed terminal, `/screen [N]` shows it\n" +
+	"`/restart` restarts Mark (your terminals go on)\n" +
 	"`/help` this help"
 
 const agendaHelpEN = "*Agenda* (the people Mark knows)\n" +
@@ -141,6 +142,13 @@ var messages = [][2]string{
 	// tasks and session
 	{"⏹️ Cancelado. La sesión sigue; el próximo mensaje la retoma.", "⏹️ Cancelled. The session stays; the next message picks it up."},
 	{"No hay nada en curso.", "There is nothing running."},
+	{"🔄 Me reinicio en cuanto termine lo que está en curso. Tus terminales siguen abiertas.", "🔄 I restart as soon as what is running ends. Your terminals stay open."},
+	{"⚠️ No puedo reiniciarme: %s", "⚠️ I can't restart: %s"},
+	{"⚠️ No pude reiniciarme: %s", "⚠️ I could not restart: %s"},
+	{"✅ Ya reinicié, con los cambios puestos.", "✅ Restarted, with the changes in."},
+	{"reemplaza a Mark", "replaces Mark"},
+	{"cambia la configuración de Mark", "changes Mark's settings"},
+	{"decide a quién obedezco o qué puedo hacer", "decides who I obey or what I may do"},
 	{"🧹 Sesión limpia. El próximo mensaje empieza desde cero, con las mismas indicaciones y configuración.", "🧹 Session cleared. The next message starts over, with the same instructions and settings."},
 	{"🧹 Corté la tarea en curso y limpié la sesión. El próximo mensaje empieza desde cero, con las mismas indicaciones y configuración.", "🧹 Stopped the running task and cleared the session. The next message starts over, with the same instructions and settings."},
 	{"🆕 Sesión nueva. El próximo mensaje empieza desde cero.", "🆕 New session. The next message starts over."},

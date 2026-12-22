@@ -5,6 +5,7 @@ package term
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"strconv"
 	"sync"
@@ -16,6 +17,7 @@ import (
 
 // conpty is a process running on a Windows pseudo console.
 type conpty struct {
+	con     console
 	hpc     windows.Handle
 	in      *os.File // we write the keyboard here
 	out     *os.File // the console's screen output comes from here
@@ -51,9 +53,15 @@ func jobObject() windows.Handle {
 	return job
 }
 
-func startPTY(argv []string, dir string, env []string, cols, rows int) (pty, error) {
+// startPTY runs argv on a pseudo console; dataDir is where Mark keeps its own
+// console ("" uses the one in Windows).
+func startPTY(argv []string, dir string, env []string, cols, rows int, dataDir string, log *slog.Logger) (pty, error) {
 	if len(argv) == 0 {
 		return nil, errors.New("no command")
+	}
+	con, err := loadConsole(dataDir)
+	if err != nil {
+		log.Warn("Mark's own console is not available, using the one in Windows", "err", err)
 	}
 	var ptyIn, inW, outR, ptyOut windows.Handle
 	if err := windows.CreatePipe(&ptyIn, &inW, nil, 0); err != nil {
@@ -64,8 +72,13 @@ func startPTY(argv []string, dir string, env []string, cols, rows int) (pty, err
 		windows.CloseHandle(inW)
 		return nil, fmt.Errorf("pipe: %w", err)
 	}
-	var hpc windows.Handle
-	if err := windows.CreatePseudoConsole(coord(cols, rows), ptyIn, ptyOut, 0, &hpc); err != nil {
+	hpc, err := con.open(coord(cols, rows), ptyIn, ptyOut)
+	if err != nil && con.own {
+		log.Warn("Mark's own console did not start, using the one in Windows", "err", err)
+		con = console{}
+		hpc, err = con.open(coord(cols, rows), ptyIn, ptyOut)
+	}
+	if err != nil {
 		for _, h := range []windows.Handle{ptyIn, inW, outR, ptyOut} {
 			windows.CloseHandle(h)
 		}
@@ -75,9 +88,9 @@ func startPTY(argv []string, dir string, env []string, cols, rows int) (pty, err
 	windows.CloseHandle(ptyIn)
 	windows.CloseHandle(ptyOut)
 
-	p := &conpty{hpc: hpc, in: os.NewFile(uintptr(inW), "pty-in"), out: os.NewFile(uintptr(outR), "pty-out"), exited: make(chan struct{})}
+	p := &conpty{con: con, hpc: hpc, in: os.NewFile(uintptr(inW), "pty-in"), out: os.NewFile(uintptr(outR), "pty-out"), exited: make(chan struct{})}
 	fail := func(err error) (pty, error) {
-		windows.ClosePseudoConsole(hpc)
+		con.shut(hpc)
 		p.in.Close()
 		p.out.Close()
 		return nil, err
@@ -108,6 +121,9 @@ func startPTY(argv []string, dir string, env []string, cols, rows int) (pty, err
 			return fail(err)
 		}
 	}
+	// A process started in a group of its own, as the terminals' host is, ignores
+	// Ctrl+C, and so does all it starts: nothing in the terminal would stop.
+	procCtrlHandler.Call(0, 0)
 	block := envBlock(env)
 	var pi windows.ProcessInformation
 	flags := uint32(windows.EXTENDED_STARTUPINFO_PRESENT | windows.CREATE_UNICODE_ENVIRONMENT)
@@ -134,7 +150,7 @@ func coord(cols, rows int) windows.Coord {
 func (p *conpty) Read(b []byte) (int, error)  { return p.out.Read(b) }
 func (p *conpty) Write(b []byte) (int, error) { return p.in.Write(b) }
 func (p *conpty) Resize(cols, rows int) error {
-	return windows.ResizePseudoConsole(p.hpc, coord(cols, rows))
+	return p.con.setSize(p.hpc, coord(cols, rows))
 }
 func (p *conpty) PID() int                { return int(p.pid) }
 func (p *conpty) Exited() <-chan struct{} { return p.exited }
@@ -150,7 +166,7 @@ func (p *conpty) Close() error {
 			killTree(int(p.pid))
 		}
 		p.in.Close()
-		windows.ClosePseudoConsole(p.hpc)
+		p.con.shut(p.hpc)
 		p.out.Close()
 		windows.CloseHandle(p.proc)
 	})
