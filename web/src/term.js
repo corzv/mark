@@ -176,7 +176,7 @@ function layout() {
   if (head) { head.appendChild(T.root.querySelector(".tv-sidetop")); T.head = head; }
   wire();
   applySide();
-  T.prism = startPrism(q(".tv-bg"), { fps: 20 });
+  T.prism = startPrism(q(".tv-bg"), { fps: () => (q(".tv").classList.contains("prog") ? 8 : 20) }); // barely seen under a program's screen
   applyBg();
 }
 
@@ -627,7 +627,25 @@ function follow(tab, on) {
   post(`/api/term/${tab.id}/follow`, { on }).then(() => toast(on ? "I wrote to you on WhatsApp: follow this terminal there." : "WhatsApp let go of the terminal.", true)).catch((e) => toast(e.message));
 }
 
-function showPane(tab) { for (const t of T.tabs) t.el.classList.toggle("on", t === tab); }
+function showPane(tab) {
+  const back = !tab.el.classList.contains("on");
+  for (const t of T.tabs) t.el.classList.toggle("on", t === tab);
+  if (back && tab.id) catchUp(tab);
+}
+// catchUp draws a terminal in the same frame that shows it. xterm.js does not draw
+// one that is hidden, and sees a frame late that it shows: until then it has the
+// picture from when you left, then jumps. There is no public call for it; without
+// this one it only does that again.
+function catchUp(tab) {
+  try {
+    const r = tab.term._core._renderService;
+    r._handleIntersectionChange({ isIntersecting: true });
+    // Its canvas may still hold that picture, and drawing adds to what is there.
+    for (const c of tab.el.querySelectorAll(".xterm-screen canvas")) { const gl = c.getContext("webgl2"); if (gl) gl.clear(gl.COLOR_BUFFER_BIT); }
+    r.refreshRows(0, tab.term.rows - 1, true);
+    anchor(tab);
+  } catch (e) { /* its own way, a frame later */ }
+}
 function showMain(kind) { q(".tv-left").hidden = kind !== "term"; q(".tv-ed").hidden = kind !== "file"; }
 
 // ---------- items: terminals and files ----------
@@ -2330,6 +2348,11 @@ function wire() {
   });
   addEventListener("focus", () => { if (T.cur && T.cur.attn) { T.cur.attn = false; renderTabs(); } });
   new ResizeObserver(() => refit()).observe(q(".tv-stack"));
+  // Lists are drawn again on every change, and views are hidden and shown: what
+  // pulses or turns all follows one clock, so it goes on instead of starting over.
+  document.addEventListener("animationstart", (e) => {
+    for (const a of e.target.getAnimations()) if (a.effect.getComputedTiming().iterations === Infinity) a.startTime = 0;
+  });
   document.addEventListener("keydown", (e) => {
     if (!T.root.offsetParent || e.target.closest(".xterm,.tv-in,.mk-ask,.mk-set,.tv-menu")) return; // those call globalKey themselves
     // In the editor only the view's own shortcuts are taken; the rest is typing.

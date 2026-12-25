@@ -212,3 +212,18 @@ test("code is told apart by color, and the settings change it", () => open({ she
   await page.locator('[data-k="t:codeColors"]').selectOption("dracula"); await is("Greet", "rgb(80, 250, 123) normal");
   await page.locator('[data-k="t:italics"]').click(); await is("string", "rgb(139, 233, 253) normal");
 }));
+
+test("animations go on when tabs and views change", () => open({ shell: "cmd" }, async ({ page, file, run, until, state }) => {
+  await run(`node "${file("wait.mjs", "setTimeout(() => {}, 60000);")}"`);
+  await until(async () => (await state()) === "running");
+  await page.keyboard.press("Control+Shift+T");
+  await until(async () => (await page.locator(".tv-vtab").count()) === 2);
+  // the pulse of a running tab follows one clock, though the list is drawn again
+  const clock = () => page.evaluate(() => { const l = [...document.querySelectorAll(".tv-vtabs .tv-st.run")].flatMap((e) => e.getAnimations()); return l.length > 0 && l.every((a) => a.startTime === 0); });
+  for (const i of [0, 1, 0]) { await page.locator(".tv-vtab").nth(i).click(); await until(clock, "the pulse goes on"); }
+  // the background is not emptied and made anew: that would reset its context
+  await page.evaluate(() => { document.querySelector(".tv-bg").getContext("2d").lineWidth = 7; });
+  await page.evaluate(() => show("hilo")); await sleep(300);
+  await page.evaluate(() => show("terminal")); await sleep(300);
+  assert.equal(await page.evaluate(() => document.querySelector(".tv-bg").getContext("2d").lineWidth), 7);
+}));
