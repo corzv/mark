@@ -2,16 +2,17 @@
 // ASCII, live. A wireframe prism turns slowly; a white beam goes in and a
 // rainbow comes out; small shapes drift around, stars twinkle, and the prism is
 // reflected faintly below. It draws on a canvas behind the (translucent)
-// terminal, at a low frame rate, and stops while it can't be seen.
+// terminal, at a low frame rate, and stops while it can't be seen; then it goes
+// on from where it was.
 
 const RAMP = " .,:;i!|+=*#%&@";
 const DENSE = "$8%B@&#0$8%";
 const STARS = [".", "+", "·", "*"];
 const BANDS = [[255, 72, 72], [255, 150, 60], [255, 226, 80], [90, 220, 110], [80, 150, 255], [170, 110, 255]];
 
-export function startPrism(canvas, { fps = 20, cellW = 8, cellH = 14 } = {}) {
+export function startPrism(canvas, { fps = () => 20, cellW = 8, cellH = 14 } = {}) {
   const ctx = canvas.getContext("2d", { alpha: true });
-  let cols = 0, rows = 0, bright, colR, colG, colB, glyph, seed, stars = [], timer = 0, running = false, t0 = performance.now();
+  let cols = 0, rows = 0, bright, colR, colG, colB, glyph, seed, stars = [], timer = 0, raf = 0, running = false, t = 0, last = 0;
   const shapes = Array.from({ length: 8 }, (_, i) => ({
     kind: i % 3, // tetra, cube, little prism
     orbit: 3.2 + (i % 4) * 0.7, phase: (i / 8) * Math.PI * 2, height: ((i * 37) % 7) / 3.5 - 1, speed: 0.05 + (i % 3) * 0.02,
@@ -22,8 +23,10 @@ export function startPrism(canvas, { fps = 20, cellW = 8, cellH = 14 } = {}) {
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = canvas.clientWidth, h = canvas.clientHeight;
-    if (!w || !h) return;
-    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    if (!w || !h) return false;
+    const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+    if (bright && canvas.width === pw && canvas.height === ph) return false; // hidden and shown again: the same picture goes on
+    canvas.width = pw; canvas.height = ph;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     cols = Math.ceil(w / cellW); rows = Math.ceil(h / cellH);
     const n = cols * rows;
@@ -31,6 +34,7 @@ export function startPrism(canvas, { fps = 20, cellW = 8, cellH = 14 } = {}) {
     glyph = new Array(n); seed = new Uint8Array(n);
     for (let i = 0; i < n; i++) seed[i] = (Math.random() * 255) | 0;
     stars = Array.from({ length: Math.round(n / 90) }, () => ({ x: (Math.random() * cols) | 0, y: (Math.random() * rows) | 0, p: Math.random() * 6, s: 0.5 + Math.random() * 1.5 }));
+    return true;
   }
 
   // ---- 3D ----
@@ -131,10 +135,9 @@ export function startPrism(canvas, { fps = 20, cellW = 8, cellH = 14 } = {}) {
     return s.map((v) => v / ids.length);
   }
 
-  function frame(now) {
+  function frame() {
     if (!bright || canvas.clientWidth / cellW > cols + 1 || canvas.clientHeight / cellH > rows + 1) resize();
     if (!bright) return; // not laid out yet
-    const t = (now - t0) / 1000;
     bright.fill(0); glyph.fill(undefined);
 
     // stars
@@ -196,16 +199,18 @@ export function startPrism(canvas, { fps = 20, cellW = 8, cellH = 14 } = {}) {
 
   function loop() {
     if (!running) return;
-    if (!document.hidden && canvas.offsetParent) frame(performance.now());
-    timer = setTimeout(() => requestAnimationFrame(loop), 1000 / fps);
+    const now = performance.now();
+    if (!document.hidden && canvas.offsetParent) { t += Math.min(now - last, 200) / 1000; frame(); } // time not seen does not count
+    last = now;
+    timer = setTimeout(() => { raf = requestAnimationFrame(loop); }, 1000 / fps());
   }
 
-  const ro = new ResizeObserver(() => resize());
+  const ro = new ResizeObserver(() => { if (resize() && running) frame(); }); // a new size empties the canvas
   ro.observe(canvas);
   resize();
   return {
-    start() { if (!running) { running = true; loop(); } },
-    stop() { running = false; clearTimeout(timer); ctx.clearRect(0, 0, canvas.width, canvas.height); },
+    start() { if (!running) { running = true; last = performance.now(); loop(); } },
+    stop() { running = false; clearTimeout(timer); cancelAnimationFrame(raf); },
     get running() { return running; },
   };
 }

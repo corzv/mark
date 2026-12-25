@@ -5,7 +5,7 @@
   "scripts": {
     "build": "node build.mjs",
     "watch": "node build.mjs --watch",
-    "test": "node --test --test-concurrency=3 test/"
+    "test": "node --test --test-concurrency=3 \"test/*.test.mjs\""
   },
   "devDependencies": {
     "@codemirror/commands": "^6.11.2",
